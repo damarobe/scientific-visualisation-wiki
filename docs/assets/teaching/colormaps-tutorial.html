@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colour Maps and Colorization — Student Tutorial</title>
+<meta name="description" content="Interactive tutorial on colour maps for scientific visualization: perceptual uniformity, rainbow problems, sequential, diverging, cyclic and qualitative maps, colour-vision deficiency, range mapping, classes, multichannel composites and shading.">
+<style>
+:root{
+  --bg:#ffffff; --fg:#1b1d22; --muted:#626873; --faint:#a9aeb7; --rule:#e3e5e9; --panel:#f7f8fa; --panel2:#eef0f4;
+  --accent:#1f5fbf;
+  --c-x:#2c6fd6;   /* inputs */
+  --c-h:#e07b16;   /* hidden state */
+  --c-y:#1f9a63;   /* outputs */
+  --c-w:#7b52c7;   /* weights / parameters */
+  --c-g:#cf3349;   /* gradients */
+  --c-c:#0e8f9c;   /* LSTM cell state */
+  --hl:#fff3d6;
+  --serif: "Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Times New Roman",serif;
+  --sans: system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono: ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --col: 700px; --wide: 1060px;
+}
+html[data-theme="dark"]{
+  --bg:#121418; --fg:#e7e9ee; --muted:#a3a9b4; --faint:#5d636e; --rule:#2b2f37; --panel:#1a1d23; --panel2:#23272f;
+  --accent:#7fb0ff; --c-x:#6ea4ff; --c-h:#ffa34d; --c-y:#4fd193; --c-w:#b493ff; --c-g:#ff6b80; --c-c:#3fd0dc; --hl:#3a321c;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{transition:none!important;animation:none!important} }
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--serif);font-size:19px;line-height:1.62;-webkit-font-smoothing:antialiased;transition:background .25s,color .25s}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+a:hover{border-bottom-color:var(--accent)}
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:var(--c-h);z-index:50}
+.topbar{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--rule);font-family:var(--sans);font-size:14px}
+.topbar .in{max-width:var(--wide);margin:0 auto;padding:8px 20px;display:flex;align-items:center;gap:14px}
+.topbar .brand{font-weight:650;letter-spacing:.01em;color:var(--fg)}
+.topbar .sp{flex:1}
+.btn{font:500 13px/1 var(--sans);color:var(--fg);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:7px 10px;cursor:pointer;min-height:32px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--panel2)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn[aria-pressed="true"]{background:var(--panel2);border-color:var(--faint)}
+header.hero{max-width:var(--wide);margin:0 auto;padding:64px 20px 24px}
+header.hero .kicker{font:600 13px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--c-h)}
+header.hero h1{font:700 clamp(36px,6vw,62px)/1.05 var(--sans);letter-spacing:-.02em;margin:10px 0 14px;max-width:900px}
+header.hero .sub{font:400 clamp(19px,2.4vw,24px)/1.4 var(--serif);color:var(--muted);max-width:820px;margin:0}
+header.hero .meta{font:13px var(--sans);color:var(--muted);margin-top:22px;display:flex;gap:18px;flex-wrap:wrap}
+.layout{position:relative}
+main{max-width:var(--col);margin:0 auto;padding:0 20px 80px}
+main > p, main > ul, main > ol{margin:0 0 1.05em}
+h2{font:700 30px/1.2 var(--sans);letter-spacing:-.01em;margin:2.4em 0 .6em;scroll-margin-top:70px}
+h2 .n{color:var(--faint);font-weight:600;margin-right:.45em}
+h3{font:650 21px/1.3 var(--sans);margin:1.8em 0 .5em;scroll-margin-top:70px}
+.abstract{border-left:3px solid var(--c-h);padding:4px 0 4px 20px;margin:18px 0 30px;color:var(--fg)}
+.abstract h2{margin:0 0 6px;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.callout{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:14px 18px;margin:1.4em 0;font-size:17px}
+.callout b.lead{font-family:var(--sans);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px}
+.steps-row{display:flex;gap:10px;flex-wrap:wrap;margin:-.2em 0 1.2em;font:600 13px var(--sans);color:var(--muted)}
+.steps-row span{border:1px solid var(--rule);border-radius:999px;padding:3px 11px}
+.steps-row span i{font-style:normal;color:var(--c-h);margin-right:5px}
+/* math */
+.m{font-family:var(--serif);font-style:italic;white-space:nowrap}
+.m .u, .eq .u{font-style:normal}
+.vb{font-weight:700;font-style:italic}
+.mb{font-weight:700;font-style:normal}
+sub,sup{font-size:.72em;line-height:0}
+.eq{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;margin:1.1em 0;padding:12px 70px 12px 16px;background:transparent;border-radius:6px;font-family:var(--serif);font-style:italic;font-size:20px;overflow-x:auto}
+.eq:hover{background:var(--panel)}
+.eq .eq-num{position:absolute;right:12px;font-style:normal;color:var(--muted);font-size:16px}
+.eq .copy{position:absolute;right:48px;opacity:0;font:500 11px var(--sans);font-style:normal;padding:3px 7px;border:1px solid var(--rule);background:var(--bg);color:var(--muted);border-radius:4px;cursor:pointer}
+.eq:hover .copy,.eq .copy:focus-visible{opacity:1}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .15em}
+.frac > span:first-child{border-bottom:1px solid currentColor;padding:0 .2em}
+.frac > span{line-height:1.25}
+.big{font-size:1.5em;font-style:normal;vertical-align:-.12em}
+.sm-stack{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 .1em}
+.sm-stack small{font-size:.55em;font-style:italic}
+/* legend chips */
+.chip{display:inline-block;width:.8em;height:.8em;border-radius:2px;vertical-align:-.05em;margin-right:.25em}
+.k-x{color:var(--c-x)} .k-h{color:var(--c-h)} .k-y{color:var(--c-y)} .k-w{color:var(--c-w)} .k-g{color:var(--c-g)} .k-c{color:var(--c-c)}
+/* figures */
+figure.fig{margin:2.2em calc(50% - min(50vw, var(--wide)/2) + 0px);padding:0 20px;max-width:none;scroll-margin-top:60px}
+figure.fig > .fi{max-width:var(--wide);margin:0 auto;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:14px 0 10px;background:var(--bg)}
+.fig-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-family:var(--sans)}
+.fig-head .num{font-weight:700;font-size:14px;color:var(--fg)}
+.fig-head .ttl{font-weight:600;font-size:15px;color:var(--muted)}
+.fig-head .tools{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.fig-head .tools .btn{font-size:12px;padding:5px 8px;min-height:28px}
+.params{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;font:13px var(--sans);color:var(--muted);margin:10px 0 4px;padding:8px 12px;background:var(--panel);border-radius:8px}
+.params label{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.params output{font-family:var(--mono);font-size:12.5px;color:var(--fg);min-width:3.6em;display:inline-block}
+.params input[type=range]{width:120px;accent-color:var(--c-h)}
+.params input[type=number]{width:72px;font:13px var(--mono);padding:4px 6px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg)}
+.params select{font:13px var(--sans);padding:4px 6px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);min-height:30px}
+.params .status{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.viz{width:100%;margin:6px 0 0;touch-action:manipulation}
+.viz svg{-webkit-user-select:none;user-select:none}
+.viz svg{width:100%;height:auto;display:block;overflow:visible}
+.below{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.steptext{font:15px/1.5 var(--sans);min-height:4.6em;padding:8px 2px 2px;color:var(--fg)}
+.steptext h4{margin:0 0 3px;font-size:15px;font-weight:650}
+.steptext h4 .sn{color:var(--c-h);font-variant-numeric:tabular-nums;margin-right:6px}
+.steptext p{margin:0;color:var(--muted)}
+.steptext p b{color:var(--fg);font-weight:600}
+.steptext .mono{font-family:var(--mono);font-size:13px;color:var(--fg)}
+.ctrl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:13px var(--sans);color:var(--muted);padding:6px 0 2px}
+.ctrl .btn{min-width:34px;justify-content:center}
+.ctrl .ind{font-variant-numeric:tabular-nums;min-width:6.5em;text-align:center;color:var(--fg)}
+.ctrl input[type=range]{flex:1;min-width:120px;accent-color:var(--c-h)}
+.ctrl select{font:13px var(--sans);padding:4px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);min-height:32px}
+figcaption{font:italic 15.5px/1.5 var(--serif);color:var(--muted);margin-top:8px;max-width:900px}
+figcaption b{font-style:normal;font-family:var(--sans);font-size:14px;color:var(--fg)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font:12.5px var(--sans);color:var(--muted);margin:4px 0 0}
+.fig:fullscreen{background:var(--bg);overflow:auto;margin:0;padding:20px}
+.fig:fullscreen > .fi{max-width:1400px}
+/* SVG semantic styles */
+svg text{font-family:var(--sans)}
+.t{fill:var(--fg);font-size:15px}
+.tm{fill:var(--muted);font-size:13px}
+.ts{font-size:12px}
+.tl{font-size:17px;font-weight:600}
+.tser{font-family:var(--serif)!important;font-style:italic}
+.mono{font-family:var(--mono)!important}
+.ln{stroke:var(--fg);stroke-width:1.5;fill:none}
+.lnm{stroke:var(--faint);stroke-width:1.2;fill:none}
+.grid{stroke:var(--rule);stroke-width:1;fill:none}
+.box{fill:var(--bg);stroke:var(--fg);stroke-width:1.5}
+.boxp{fill:var(--panel);stroke:var(--faint);stroke-width:1}
+.fx{fill:var(--c-x)} .fh{fill:var(--c-h)} .fy{fill:var(--c-y)} .fw{fill:var(--c-w)} .fg{fill:var(--c-g)} .fc{fill:var(--c-c)} .ff{fill:var(--fg)} .fm{fill:var(--muted)} .fb{fill:var(--bg)} .fp{fill:var(--panel)} .fhl{fill:var(--hl)}
+.sx{stroke:var(--c-x)} .sh{stroke:var(--c-h)} .sy{stroke:var(--c-y)} .sw{stroke:var(--c-w)} .sg{stroke:var(--c-g)} .sc{stroke:var(--c-c)} .sf{stroke:var(--fg)} .sm{stroke:var(--faint)}
+.nofill{fill:none}
+.halo{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.flow{stroke-dasharray:8 5;animation:dashflow .8s linear infinite}
+@keyframes dashflow{to{stroke-dashoffset:-13}}
+.hit{cursor:crosshair}
+/* layout: toc */
+nav.toc{font:14px/1.45 var(--sans)}
+nav.toc ol{list-style:none;margin:0;padding:0}
+nav.toc li{margin:0}
+nav.toc a{display:block;padding:3px 0 3px 10px;border:0;border-left:2px solid transparent;color:var(--muted)}
+nav.toc a.active{color:var(--fg);border-left-color:var(--c-h)}
+nav.toc .tt{font-weight:650;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.toc-side{position:fixed;top:90px;left:max(16px, calc(50% - var(--col)/2 - 280px));width:220px;max-height:calc(100vh - 120px);overflow:auto;display:none}
+@media (min-width:1360px){ .toc-side{display:block} .toc-inline{display:none} }
+.toc-side{opacity:0;pointer-events:none;transition:opacity .25s}
+.toc-side.show{opacity:1;pointer-events:auto}
+@media (max-width:780px){ .viz{overflow-x:auto;-webkit-overflow-scrolling:touch} .viz svg{min-width:740px} .topbar .brand{font-size:13px} }
+.toc-inline{margin:0 0 26px;border:1px solid var(--rule);border-radius:8px;padding:8px 14px}
+.toc-inline summary{cursor:pointer;font:600 14px var(--sans)}
+.refs{font-size:15.5px;line-height:1.5;padding-left:1.6em}
+.refs li{margin-bottom:.55em}
+.refs .doi{font-family:var(--mono);font-size:12.5px}
+table.cmp{border-collapse:collapse;width:100%;font:14.5px/1.4 var(--sans);margin:1.2em 0}
+table.cmp th,table.cmp td{border-bottom:1px solid var(--rule);padding:7px 8px;text-align:left;vertical-align:top}
+table.cmp th{font-weight:650;color:var(--muted);font-size:12.5px;letter-spacing:.05em;text-transform:uppercase}
+@media (max-width:560px){table.cmp{font-size:13px}table.cmp th,table.cmp td{padding:6px 4px}table.cmp th{font-size:11px;letter-spacing:0}}
+footer{border-top:1px solid var(--rule);font:13px var(--sans);color:var(--muted);text-align:center;padding:28px 20px 40px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);font:13px var(--sans);padding:8px 14px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
+.toast.on{opacity:1}
+@media (max-width:640px){
+  body{font-size:17.5px}
+  .eq{font-size:17px;padding-right:44px;justify-content:flex-start}
+  .eq .copy{display:none}
+  .params input[type=range]{width:100px}
+  .params label{white-space:normal;flex-wrap:wrap}
+  .params select{max-width:calc(100vw - 150px)}
+  .ctrl .btn{min-width:40px;min-height:38px}
+  h2{font-size:25px}
+}
+@media print{
+  .topbar,#progress,.toc-side,.toc-inline,.ctrl,.params,.fig-head .tools,.eq .copy,.toast{display:none!important}
+  body{font-size:11.5pt;background:#fff;color:#000}
+  figure.fig{margin:1.2em 0;padding:0;break-inside:avoid}
+  figure.fig > .fi{border:0}
+  a{border:0;color:#000}
+  h2{break-after:avoid}
+  .steptext{min-height:0}
+}
+
+.goals{margin:.3em 0 .6em;padding-left:1.2em}
+.goals li{margin:.15em 0}
+.hint{font:15px/1.5 var(--sans);color:var(--muted);margin:.4em 0 0}
+.code{font:13.5px/1.55 var(--mono);background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 16px;margin:1em 0;overflow-x:auto;white-space:pre}
+.eq-words{font:600 17px/1.5 var(--sans);text-align:center;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;margin:1em 0}
+.params input[type=text]{font:13px var(--mono);padding:5px 7px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);max-width:100%}
+.params label.wide{flex-basis:100%}
+.params [hidden]{display:none!important}
+.params label.wide input{flex:1}
+.gen{font:14px var(--sans);margin:6px 0 0;padding:10px 12px;border:1px solid var(--rule);border-radius:8px}
+.gen-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap;color:var(--muted)}
+.gen-row input[type=range]{width:120px;accent-color:var(--c-h)}
+.gen-row output{font:12.5px var(--mono);color:var(--fg)}
+.gen-out{font:15px/1.6 var(--mono);margin-top:8px;word-break:break-word;color:var(--fg);min-height:1.6em}
+.gen-out .gen-prefix{background:var(--hl);border-radius:3px;padding:0 2px}
+.quiz{display:grid;gap:14px;margin:1em 0}
+.quiz fieldset{border:1px solid var(--rule);border-radius:10px;padding:12px 16px 10px;margin:0;font:15.5px/1.45 var(--sans)}
+.quiz legend{font-weight:650;padding:0 6px}
+.quiz label{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border-radius:6px;cursor:pointer}
+.quiz label:hover{background:var(--panel)}
+.quiz input{margin-top:3px;accent-color:var(--c-h)}
+.quiz label.right{background:color-mix(in srgb,var(--c-y) 16%,transparent)}
+.quiz label.wrong{background:color-mix(in srgb,var(--c-g) 14%,transparent)}
+.quiz .fb{font-size:14.5px;color:var(--muted);margin:6px 8px 2px;min-height:0}
+.quiz .fb b{color:var(--fg)}
+.quiz-score{font:600 15px var(--sans);display:flex;gap:14px;align-items:center}
+dl.gloss{font-size:17px;margin:.6em 0}
+dl.gloss dt{font:650 15.5px var(--sans);margin-top:.7em}
+dl.gloss dd{margin:.1em 0 0 0;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="progress" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+<div class="topbar"><div class="in">
+  <span class="brand">Colour Maps and Colorization</span><span class="sp"></span>
+  <button class="btn" id="themeBtn" aria-pressed="false" aria-label="Toggle dark mode">◐ Dark</button>
+  <button class="btn" id="printBtn" aria-label="Print or save as PDF">⎙ PDF</button>
+</div></div>
+
+<header class="hero">
+  <div class="kicker">Student tutorial · Scientific visualization</div>
+  <h1>Colour Maps and Colorization for Scientific Visualization</h1>
+  <p class="sub">Colour is the most common way to show a third variable on a map, an image or a surface, and also one of the easiest ways to distort data. This tutorial shows how colour maps work, how to test them, how to choose sequential, diverging, cyclic and qualitative colours, how to design for colour-vision deficiency, how to map skewed data ranges, when to use classes, how to colour several channels, and how context and shading change what we see.</p>
+  <div class="meta"><span>Prerequisites: images and heat maps, basic statistics</span><span>8 interactive demos + quiz</span><span>≈ 50 min</span></div>
+</header>
+
+<div class="layout">
+<nav class="toc toc-side" aria-label="Table of contents"><div class="tt">Contents</div><ol id="tocSide"></ol></nav>
+<main id="main">
+<details class="toc-inline"><summary>Contents</summary><nav class="toc" aria-label="Table of contents (inline)"><ol id="tocInline"></ol></nav></details>
+
+<section class="abstract" id="abstract" aria-labelledby="abs-h">
+<h2 id="abs-h">What you will learn</h2>
+<ul class="goals">
+<li>To describe colours by <b>lightness, hue and chroma</b> and to measure colour differences (ΔE) in CIELAB.</li>
+<li>To test a colour map with its <b>lightness profile</b> and a <b>ripple test image</b>, and to recognise the defects of rainbow maps.</li>
+<li>To choose <b>sequential, diverging, cyclic or qualitative</b> colours according to the data type.</li>
+<li>To check figures for <b>colour-vision deficiency</b> and choose safe palettes and channel colours.</li>
+<li>To map skewed data ranges, choose <b>classes</b>, and combine colour with <b>shading</b> without confusing the reader.</li>
+</ul>
+<p class="hint">All data are synthetic and generated in your browser. Every number in the figure texts is computed from the data shown.</p>
+</section>
+
+<h2 id="s1"><span class="n">1</span>Describing and measuring colour</h2>
+<p>Screens mix red, green and blue light, but RGB numbers do not match how we perceive colour. Perceptual colour spaces describe a colour by its <b>lightness</b> (how light or dark), <b>hue</b> (red, yellow, green, blue…) and <b>chroma</b> (how vivid). In CIELAB, lightness L* runs from 0 (black) to 100 (white), and the distance between two colours, ΔE, roughly measures how different they look; a ΔE of about 2.3 is just noticeable. Lightness is the strongest cue for order and shape; hue is good for telling categories apart.</p>
+<div class="eq-words">colour map: data value → position t in [0, 1] → colour · good map for ordered data: lightness changes monotonically, and equal data steps give roughly equal ΔE</div>
+
+<h2 id="s2"><span class="n">2</span>Why the rainbow misleads</h2>
+<p>Rainbow colour maps such as “jet” sweep through saturated hues. Their lightness goes up and down, so bright bands appear where the data have no edge, and in some ranges large data changes produce hardly any visible change. Perceptually uniform maps such as viridis were designed to avoid both problems.</p>
+
+<figure class="fig" id="fig1"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 1.</span><span class="ttl">One field, three colour maps, and their lightness profiles</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Colour map (last step) <select data-p="map"><option value="grey">grey</option><option value="jet">jet</option><option value="hsv">HSV rainbow</option><option value="viridis">viridis</option><option value="inferno" selected>inferno</option><option value="cividis">cividis</option></select></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig1-desc"><desc id="fig1-desc">A smooth synthetic field with a small hidden bump shown in grey, jet and viridis colour maps, each with a plot of lightness L* along the colour map and of the colour difference per data unit, and a comparison of all three lightness profiles.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 1.</b> L* and ΔE (CIE 1976) computed from sRGB with a D65 white point. ΔE per unit = colour difference between points 8/255 apart on the map, divided by their distance. The bump has height 0.035 on a 0–1 field.</figcaption>
+</div></figure>
+
+<h2 id="s3"><span class="n">3</span>Testing a colour map</h2>
+<p>A colour map can be tested with an image whose content is known. A ramp with a fine sine ripple of constant amplitude should look equally rippled along its whole length; where the ripple vanishes, the colour map hides data; where it is exaggerated, the map creates contrast that is not in the data.</p>
+
+<figure class="fig" id="fig2"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 2.</span><span class="ttl">A ripple test image and colour contrast along the ramp</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Colour map (last step) <select data-p="map"><option value="grey">grey</option><option value="jet">jet</option><option value="hsv">HSV rainbow</option><option value="viridis">viridis</option><option value="inferno">inferno</option><option value="cividis" selected>cividis</option></select></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig2-desc"><desc id="fig2-desc">A test image consisting of a horizontal ramp with a superimposed sine ripple that fades from top to bottom, rendered in grey, jet, HSV and viridis, with plots of the colour difference produced by a small ripple at each position along the ramp.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 2.</b> Test image after Kovesi (2015): value = ramp + a(y) sin(2πx/10 px), with a(y) falling from 0.05 to 0. The curve shows ΔE between t − 0.02 and t + 0.02 at each ramp position t.</figcaption>
+</div></figure>
+
+<h2 id="s4"><span class="n">4</span>Match the colour map to the data</h2>
+<p>The data type decides the kind of colour map. <b>Sequential</b> maps (light to dark) suit ordered data from low to high. <b>Diverging</b> maps (two hues meeting at a light neutral) suit data with a meaningful midpoint, such as anomalies or differences. <b>Cyclic</b> maps, whose ends meet, suit angles, phases and times of day. <b>Qualitative</b> palettes of distinct hues suit unordered categories.</p>
+
+<figure class="fig" id="fig3"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 3.</span><span class="ttl">Sequential, diverging, cyclic and qualitative colours</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Midpoint of the diverging map (last step) <input type="range" data-p="mid" min="-1" max="2" step="0.1" value="1"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig3-desc"><desc id="fig3-desc">A synthetic temperature-anomaly field in a sequential and in a diverging colour map, a wind-direction field in a linear and in a cyclic colour map, and land-cover classes in a sequential map and in a qualitative palette.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 3.</b> False edges: horizontally adjacent cells whose directions differ by less than 10° but whose colours differ by ΔE &gt; 30. The cyclic map is a circle in the CIELAB a*–b* plane at L* = 62.</figcaption>
+</div></figure>
+
+<h2 id="s5"><span class="n">5</span>Colour-vision deficiency</h2>
+<p>People with a red–green colour-vision deficiency have difficulty telling some reds, oranges, browns and greens apart; rarer tritan deficiencies affect blue–yellow. Colour choices that rely only on red versus green exclude these readers. Simulating deficiencies and checking colour differences under simulation is a quick test.</p>
+
+<figure class="fig" id="fig4"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 4.</span><span class="ttl">A heat map and a scatter plot under simulated colour-vision deficiency</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Vision (last step) <select data-p="cvd"><option value="none">normal</option><option value="deutan">deuteranopia</option><option value="protan" selected>protanopia</option><option value="tritan">tritanopia</option></select></label>
+    <label>Colours <select data-p="set"><option value="bad" selected>red–green + default hues</option><option value="good">orange–purple + Okabe–Ito</option></select></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig4-desc"><desc id="fig4-desc">A synthetic gene-expression heat map in a red–yellow–green diverging map and a six-group scatter plot in default hues, shown with normal vision and with simulated deuteranopia, then with an orange–purple map and the Okabe–Ito palette, and a bar chart of the smallest colour difference between groups under each deficiency.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 4.</b> Simulation: Machado, Oliveira and Fernandes (2009), severity 1.0, applied in linear RGB. Map ends: colours at 10 % and 90 % of the diverging map. Default hues: ColorBrewer Set1.</figcaption>
+</div></figure>
+
+<h2 id="s6"><span class="n">6</span>Mapping the data range</h2>
+<p>A colour map has a limited number of distinguishable colours, and the mapping from data to colour decides where they are spent. With skewed data, a linear minimum-to-maximum mapping wastes most colours on a few extreme values. Clipping, logarithmic or asinh stretches and histogram equalisation redistribute the colours; each must be documented in the colour bar.</p>
+
+<figure class="fig" id="fig5"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 5.</span><span class="ttl">A telescope image with four intensity mappings</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Mapping (last step) <select data-p="scale"><option value="lin">linear, min–max</option><option value="clip">linear, clipped</option><option value="asinh" selected>asinh</option><option value="histeq">histogram equalisation</option></select></label>
+    <label>Upper limit <input type="range" data-p="clip" min="95" max="100" step="0.1" value="99"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig5-desc"><desc id="fig5-desc">A synthetic astronomical image with faint nebulosity and bright stars, shown in the inferno colour map with a linear minimum-to-maximum mapping, a clipped linear mapping, an asinh stretch and histogram equalisation, each with a histogram of how pixels are distributed over the colour map.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 5.</b> Lower limit: 0.5 percentile. asinh stretch: asinh((I − lower)/3) ÷ asinh((upper − lower)/3). Nebula contrast: ΔE between the colour of the nebula centre and the median sky colour.</figcaption>
+</div></figure>
+
+<h2 id="s7"><span class="n">7</span>Continuous colour or classes?</h2>
+<p>A continuous colour map shows every gradient but allows only approximate reading of values. Grouping values into a few classes makes the legend easy to match, at the cost of detail within each class. How the class breaks are chosen (equal intervals, quantiles or others) can change a map’s message completely.</p>
+
+<figure class="fig" id="fig6"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 6.</span><span class="ttl">Rainfall: continuous, equal-interval, quantile and contour classes</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Classes (last step) <input type="range" data-p="n" min="2" max="12" step="1" value="7"><output></output></label>
+    <label>Breaks <select data-p="method"><option value="eq">equal intervals</option><option value="quant" selected>quantiles</option></select></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig6-desc"><desc id="fig6-desc">A synthetic, strongly skewed rainfall field shown with a continuous viridis map, with five equal-interval classes, with five quantile classes and with nine classes separated by contour lines, each with a legend giving the share of the area in every class.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 6.</b> Class colours are evenly spaced samples of viridis. RMS error: root mean square difference between each cell’s value and the midpoint of its class. Contour lines are drawn along cell edges where the class changes.</figcaption>
+</div></figure>
+
+<h2 id="s8"><span class="n">8</span>Colouring several channels</h2>
+<p>Multichannel images from microscopes, satellites and scanners are often shown as colour composites, with each channel assigned to a primary colour. Overlap then appears as a mixed colour, but the result depends on the reader’s colour vision. Choosing complementary colours such as magenta and green and providing single-channel panels keeps composites readable.</p>
+
+<figure class="fig" id="fig7"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 7.</span><span class="ttl">Three fluorescence channels as grey panels and colour composites</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Channel colours (last step) <select data-p="scheme"><option value="rgb">red / green / blue</option><option value="mg" selected>magenta / green / grey-blue</option></select></label>
+    <label>Vision <select data-p="cvd"><option value="none">normal</option><option value="deutan">deuteranopia</option><option value="protan" selected>protanopia</option><option value="tritan">tritanopia</option></select></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig7-desc"><desc id="fig7-desc">Synthetic fluorescence microscopy channels for nuclei and two partly co-localised proteins, shown as three grey images, as a red–green–blue composite with normal vision and with simulated deuteranopia, and as a magenta–green composite.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 7.</b> Composite colour = sum of channel intensity × channel colour, clipped to 255. ΔE values compare full-intensity A-only, B-only and A+B colours after simulation.</figcaption>
+</div></figure>
+
+<h2 id="s9"><span class="n">9</span>Context and shading</h2>
+<p>Perceived colour depends on its surroundings, and lightness also carries shape when surfaces are shaded. A colour map that encodes values by lightness then competes with shading. Assigning shape to lightness and values to hue, or using contour lines and labels, avoids the conflict.</p>
+
+<figure class="fig" id="fig8"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 8.</span><span class="ttl">Simultaneous contrast and colour on shaded terrain</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Colour map (last step) <select data-p="cmap"><option value="viridis">viridis</option><option value="isolum" selected>isoluminant hues</option><option value="jet">jet</option><option value="none">none (grey)</option></select></label>
+    <label>Light from <input type="range" data-p="az" min="0" max="359" step="1" value="135"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig8-desc"><desc id="fig8-desc">Pairs of identical grey and identical viridis squares on dark and light surrounds, then a synthetic terrain shown with hill-shading only, with a viridis elevation map multiplied by the shading, and with an isoluminant hue map multiplied by the shading.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 8.</b> Shading = cos of the angle between the surface normal and a light 45° above the horizon; displayed colour = map colour × (0.4 + 0.6 × shading). Correlations use 1,500 evenly spaced pixels.</figcaption>
+</div></figure>
+
+<h2 id="s10"><span class="n">10</span>Choosing colours</h2>
+<div style="overflow-x:auto"><table class="cmp" aria-label="Colour map types compared">
+<thead><tr><th>Type</th><th>Use for</th><th>Good examples</th><th>Avoid</th><th>Tips</th></tr></thead>
+<tbody>
+<tr><td><b>Sequential</b></td><td>ordered data, low to high</td><td>viridis, cividis, inferno, single-hue light-to-dark</td><td>jet, HSV rainbow</td><td>lightness must change monotonically</td></tr>
+<tr><td><b>Diverging</b></td><td>data with a meaningful midpoint</td><td>blue–white–red, orange–purple, cool–warm</td><td>red–green; midpoint not at the reference value</td><td>symmetric limits; neutral colour at the midpoint</td></tr>
+<tr><td><b>Cyclic</b></td><td>angles, phases, time of day</td><td>perceptually even cyclic maps</td><td>linear maps (false seam)</td><td>ends must match</td></tr>
+<tr><td><b>Qualitative</b></td><td>unordered categories</td><td>Okabe–Ito, ColorBrewer Dark2</td><td>sequential ramps; more than ~8 colours</td><td>add labels or shapes</td></tr>
+<tr><td><b>Classed</b></td><td>reading values, thresholds</td><td>5–9 steps of a sequential map</td><td>breaks chosen without stating them</td><td>state the method; consider contours</td></tr>
+<tr><td><b>Non-linear scale</b></td><td>skewed data</td><td>log, asinh, clipped ranges</td><td>unlabelled stretches</td><td>non-linear ticks; mark saturated ends</td></tr>
+<tr><td><b>Multichannel composite</b></td><td>co-localisation of channels</td><td>magenta / green, plus grey panels</td><td>red / green only</td><td>show single channels too</td></tr>
+<tr><td><b>Colour + shading</b></td><td>surfaces, terrain</td><td>hue-based maps with shading; contours</td><td>lightness-based maps with strong shading</td><td>one signal per perceptual channel</td></tr>
+</tbody></table></div>
+<div class="callout"><b class="lead">Checklist for colour in scientific figures</b>
+1. Decide the data type: sequential, diverging, cyclic or categorical. 2. Use a perceptually uniform map; check its lightness profile. 3. Never use rainbow maps for quantitative ordered data. 4. Put the neutral colour of a diverging map at the meaningful reference value. 5. Check the figure under simulated colour-vision deficiency and in greyscale. 6. Choose and document the data-to-colour mapping (limits, clipping, non-linear scale). 7. State class breaks and their method. 8. Always include a colour bar or legend with units.</div>
+
+<h2 id="s11"><span class="n">11</span>Check your understanding</h2>
+<p>Choose an answer to see immediate feedback.</p>
+<div id="quiz" class="quiz"></div>
+
+<h2 id="s12"><span class="n">12</span>Summary</h2>
+<ol>
+<li>Colours are best described by lightness, hue and chroma; ΔE in CIELAB approximates perceived difference.</li>
+<li>Rainbow maps vary lightness non-monotonically and unevenly, creating false edges and hiding real features.</li>
+<li>Perceptually uniform maps (viridis, cividis, inferno) give monotonic lightness and nearly even colour steps.</li>
+<li>Ripple test images and lightness profiles reveal colour-map defects quickly.</li>
+<li>Diverging maps need their midpoint at the reference value; cyclic data need cyclic maps; categories need distinct hues.</li>
+<li>Red–green contrasts fail for many readers; simulate deficiencies and choose safe palettes.</li>
+<li>Skewed data need clipping or non-linear scales, documented in the colour bar.</li>
+<li>Classes make values easier to read; the break method changes the message.</li>
+<li>Composites of several channels should use colour-blind-safe colours and be backed by grey panels.</li>
+<li>Context changes perceived colour, and shading competes with lightness-based colour maps.</li>
+</ol>
+
+<h3 id="glossary">Glossary</h3>
+<dl class="gloss">
+<dt>Colour map</dt><dd>A function that assigns a colour to each data value.</dd>
+<dt>Lightness (L*)</dt><dd>Perceived lightness in CIELAB, from 0 (black) to 100 (white).</dd>
+<dt>Hue</dt><dd>The quality of a colour named red, yellow, green, blue and so on.</dd>
+<dt>Chroma</dt><dd>The colourfulness or vividness of a colour.</dd>
+<dt>CIELAB</dt><dd>A colour space designed so that distances approximate perceived colour differences.</dd>
+<dt>ΔE</dt><dd>The distance between two colours in CIELAB; about 2.3 is just noticeable.</dd>
+<dt>Perceptually uniform</dt><dd>Equal steps in the data give equal perceived colour steps.</dd>
+<dt>Sequential map</dt><dd>A colour map for ordered data, usually light to dark.</dd>
+<dt>Diverging map</dt><dd>Two sequential maps joined at a neutral midpoint.</dd>
+<dt>Cyclic map</dt><dd>A colour map whose first and last colours are the same.</dd>
+<dt>Qualitative palette</dt><dd>A set of distinct colours for unordered categories.</dd>
+<dt>Colour-vision deficiency</dt><dd>Reduced ability to distinguish some colours, most often red from green.</dd>
+<dt>Histogram equalisation</dt><dd>A mapping that gives every colour the same number of pixels.</dd>
+<dt>asinh stretch</dt><dd>A mapping that is linear for small values and logarithmic for large ones.</dd>
+<dt>Class break</dt><dd>A value at which a classed map switches to the next colour.</dd>
+<dt>Simultaneous contrast</dt><dd>The change in a colour’s appearance caused by its surroundings.</dd>
+<dt>Hill-shading</dt><dd>Brightness from the angle between a surface and a light source, used to show shape.</dd>
+</dl>
+
+<h2 id="refs">Further reading</h2>
+<ol class="refs">
+<li>Harrower, M., &amp; Brewer, C. A. (2003). ColorBrewer.org: An online tool for selecting colour schemes for maps. <i>The Cartographic Journal</i>, 40(1), 27–37.</li>
+<li>Lupton, R., Blanton, M. R., Fekete, G., Hogg, D. W., O’Mullane, W., Szalay, A., &amp; Wherry, N. (2004). Preparing red-green-blue images from CCD data. <i>Publications of the Astronomical Society of the Pacific</i>, 116, 133–137.</li>
+<li>Borland, D., &amp; Taylor, R. M. II (2007). Rainbow color map (still) considered harmful. <i>IEEE Computer Graphics and Applications</i>, 27(2), 14–17.</li>
+<li>Machado, G. M., Oliveira, M. M., &amp; Fernandes, L. A. F. (2009). A physiologically-based model for simulation of color vision deficiency. <i>IEEE Transactions on Visualization and Computer Graphics</i>, 15(6), 1291–1298.</li>
+<li>Moreland, K. (2009). Diverging color maps for scientific visualization. In <i>Advances in Visual Computing (ISVC 2009)</i>, LNCS 5876, 92–103.</li>
+<li>Kovesi, P. (2015). Good colour maps: How to design them. <i>arXiv:1509.03700</i>.</li>
+<li>Nuñez, J. R., Anderton, C. R., &amp; Renslow, R. S. (2018). Optimizing colormaps with consideration for color vision deficiency to enable accurate interpretation of scientific data. <i>PLOS ONE</i>, 13(7), e0199239.</li>
+<li>Crameri, F., Shephard, G. E., &amp; Heron, P. J. (2020). The misuse of colour in science communication. <i>Nature Communications</i>, 11, 5444.</li>
+<li>Ware, C., Stone, M., &amp; Szafir, D. A. (2023). Rainbow colormaps are not all bad. <i>IEEE Computer Graphics and Applications</i>, 43(3), 88–93.</li>
+</ol>
+<p style="font-size:15px;color:var(--muted)">All data sets are synthetic and generated in your browser; no data leave your device.</p>
+</main>
+</div>
+<footer>Colour Maps and Colorization — a hands-on tutorial · One self-contained file, works offline · Tip: click a figure, then use ← / → to step and Space to play or pause.</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* ===================== Training core: vanilla RNN & LSTM with exact BPTT ===================== */
+const Train = (() => {
+  function rngFrom(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function gauss(r) { let u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  const sig = z => 1 / (1 + Math.exp(-z));
+
+  // Delayed-recall task: x_0 = [b, 1], x_t = [eps_t, 0] (eps ~ U(-1,1)), target = (b+1)/2 at final step.
+  function makeBatch(r, n, T) {
+    const X = [], Y = [];
+    for (let s = 0; s < n; s++) {
+      const b = r() < 0.5 ? -1 : 1, seq = new Float64Array(2 * T);
+      seq[0] = b; seq[1] = 1;
+      for (let t = 1; t < T; t++) seq[2 * t] = 2 * r() - 1;
+      X.push(seq); Y.push(b > 0 ? 1 : 0);
+    }
+    return { X, Y };
+  }
+
+  // ---------- Vanilla RNN ----------
+  function initRNN(r, H) {
+    const D = 2, P = { Wx: new Float64Array(H * D), Wh: new Float64Array(H * H), bh: new Float64Array(H), wy: new Float64Array(H), by: new Float64Array(1) };
+    for (let i = 0; i < H * D; i++) P.Wx[i] = gauss(r) * Math.sqrt(1 / D);
+    for (let i = 0; i < H * H; i++) P.Wh[i] = gauss(r) * Math.sqrt(1 / H);
+    for (let i = 0; i < H; i++) P.wy[i] = gauss(r) * Math.sqrt(1 / H);
+    return { kind: 'rnn', H, D, P };
+  }
+  function rnnSample(M, x, T, y, G) {
+    const { H, D, P } = M, hs = new Float64Array((T + 1) * H);
+    for (let t = 0; t < T; t++) {
+      for (let i = 0; i < H; i++) {
+        let z = P.bh[i];
+        for (let d = 0; d < D; d++) z += P.Wx[i * D + d] * x[t * D + d];
+        for (let j = 0; j < H; j++) z += P.Wh[i * H + j] * hs[t * H + j];
+        hs[(t + 1) * H + i] = Math.tanh(z);
+      }
+    }
+    let s = P.by[0]; for (let i = 0; i < H; i++) s += P.wy[i] * hs[T * H + i];
+    const p = sig(s), loss = -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
+    if (G) {
+      const ds = p - y; G.by[0] += ds;
+      let dh = new Float64Array(H), dz = new Float64Array(H);
+      for (let i = 0; i < H; i++) { G.wy[i] += ds * hs[T * H + i]; dh[i] = ds * P.wy[i]; }
+      for (let t = T - 1; t >= 0; t--) {
+        for (let i = 0; i < H; i++) { const h = hs[(t + 1) * H + i]; dz[i] = dh[i] * (1 - h * h); }
+        const nh = new Float64Array(H);
+        for (let i = 0; i < H; i++) {
+          G.bh[i] += dz[i];
+          for (let d = 0; d < D; d++) G.Wx[i * D + d] += dz[i] * x[t * D + d];
+          for (let j = 0; j < H; j++) { G.Wh[i * H + j] += dz[i] * hs[t * H + j]; nh[j] += P.Wh[i * H + j] * dz[i]; }
+        }
+        dh = nh;
+      }
+    }
+    return { loss, p };
+  }
+
+  // ---------- LSTM (gate order i, f, g, o) ----------
+  function initLSTM(r, H, forgetBias = 1) {
+    const D = 2, P = { Wx: new Float64Array(4 * H * D), Wh: new Float64Array(4 * H * H), b: new Float64Array(4 * H), wy: new Float64Array(H), by: new Float64Array(1) };
+    for (let i = 0; i < 4 * H * D; i++) P.Wx[i] = gauss(r) * Math.sqrt(1 / D);
+    for (let i = 0; i < 4 * H * H; i++) P.Wh[i] = gauss(r) * Math.sqrt(1 / H);
+    for (let i = 0; i < H; i++) { P.b[H + i] = forgetBias; P.wy[i] = gauss(r) * Math.sqrt(1 / H); }
+    return { kind: 'lstm', H, D, P };
+  }
+  function lstmSample(M, x, T, y, G) {
+    const { H, D, P } = M, H4 = 4 * H;
+    const hs = new Float64Array((T + 1) * H), cs = new Float64Array((T + 1) * H), gates = new Float64Array(T * H4);
+    for (let t = 0; t < T; t++) {
+      for (let k = 0; k < H4; k++) {
+        let a = P.b[k];
+        for (let d = 0; d < D; d++) a += P.Wx[k * D + d] * x[t * D + d];
+        for (let j = 0; j < H; j++) a += P.Wh[k * H + j] * hs[t * H + j];
+        gates[t * H4 + k] = (k >= 2 * H && k < 3 * H) ? Math.tanh(a) : sig(a);
+      }
+      for (let i = 0; i < H; i++) {
+        const gi = gates[t * H4 + i], gf = gates[t * H4 + H + i], gg = gates[t * H4 + 2 * H + i], go = gates[t * H4 + 3 * H + i];
+        const c = gf * cs[t * H + i] + gi * gg;
+        cs[(t + 1) * H + i] = c; hs[(t + 1) * H + i] = go * Math.tanh(c);
+      }
+    }
+    let s = P.by[0]; for (let i = 0; i < H; i++) s += P.wy[i] * hs[T * H + i];
+    const p = sig(s), loss = -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
+    if (G) {
+      const ds = p - y; G.by[0] += ds;
+      let dh = new Float64Array(H), dc = new Float64Array(H);
+      const da = new Float64Array(H4);
+      for (let i = 0; i < H; i++) { G.wy[i] += ds * hs[T * H + i]; dh[i] = ds * P.wy[i]; }
+      for (let t = T - 1; t >= 0; t--) {
+        const ndc = new Float64Array(H);
+        for (let i = 0; i < H; i++) {
+          const gi = gates[t * H4 + i], gf = gates[t * H4 + H + i], gg = gates[t * H4 + 2 * H + i], go = gates[t * H4 + 3 * H + i];
+          const c = cs[(t + 1) * H + i], tc = Math.tanh(c);
+          const dO = dh[i] * tc;
+          const dC = dc[i] + dh[i] * go * (1 - tc * tc);
+          da[i] = dC * gg * gi * (1 - gi);
+          da[H + i] = dC * cs[t * H + i] * gf * (1 - gf);
+          da[2 * H + i] = dC * gi * (1 - gg * gg);
+          da[3 * H + i] = dO * go * (1 - go);
+          ndc[i] = dC * gf;
+        }
+        const nh = new Float64Array(H);
+        for (let k = 0; k < H4; k++) {
+          G.b[k] += da[k];
+          for (let d = 0; d < D; d++) G.Wx[k * D + d] += da[k] * x[t * D + d];
+          for (let j = 0; j < H; j++) { G.Wh[k * H + j] += da[k] * hs[t * H + j]; nh[j] += P.Wh[k * H + j] * da[k]; }
+        }
+        dh = nh; dc = ndc;
+      }
+    }
+    return { loss, p };
+  }
+
+  const sampleFn = M => (M.kind === 'rnn' ? rnnSample : lstmSample);
+  function zerosLike(P) { const G = {}; for (const k in P) G[k] = new Float64Array(P[k].length); return G; }
+
+  function gradBatch(M, batch, T) {
+    const G = zerosLike(M.P), f = sampleFn(M), n = batch.X.length; let L = 0;
+    for (let s = 0; s < n; s++) L += f(M, batch.X[s], T, batch.Y[s], G).loss;
+    for (const k in G) for (let i = 0; i < G[k].length; i++) G[k][i] /= n;
+    return { loss: L / n, G };
+  }
+  function evaluate(M, batch, T) {
+    const f = sampleFn(M); let L = 0, acc = 0;
+    for (let s = 0; s < batch.X.length; s++) { const o = f(M, batch.X[s], T, batch.Y[s], null); L += o.loss; acc += ((o.p > 0.5 ? 1 : 0) === batch.Y[s]) ? 1 : 0; }
+    return { loss: L / batch.X.length, acc: acc / batch.X.length };
+  }
+
+  class Adam {
+    constructor(P, lr, clip = 1) { this.lr = lr; this.clip = clip; this.t = 0; this.m = zerosLike(P); this.v = zerosLike(P); }
+    step(P, G) {
+      let nrm = 0; for (const k in G) for (const g of G[k]) nrm += g * g; nrm = Math.sqrt(nrm);
+      const sc = nrm > this.clip ? this.clip / nrm : 1; this.t++;
+      const b1 = 0.9, b2 = 0.999, c1 = 1 - Math.pow(b1, this.t), c2 = 1 - Math.pow(b2, this.t);
+      for (const k in P) {
+        const p = P[k], g = G[k], m = this.m[k], v = this.v[k];
+        for (let i = 0; i < p.length; i++) {
+          const gi = g[i] * sc; m[i] = b1 * m[i] + (1 - b1) * gi; v[i] = b2 * v[i] + (1 - b2) * gi * gi;
+          p[i] -= this.lr * (m[i] / c1) / (Math.sqrt(v[i] / c2) + 1e-8);
+        }
+      }
+      return nrm;
+    }
+  }
+  const countParams = M => Object.values(M.P).reduce((a, p) => a + p.length, 0);
+  return { rngFrom, gauss, sig, makeBatch, initRNN, initLSTM, rnnSample, lstmSample, gradBatch, evaluate, Adam, zerosLike, countParams };
+})();
+if (typeof module !== 'undefined') module.exports = Train;
+/* ============================ Bertin engine: colour science, colormaps, synthetic data ============================ */
+const BM = (() => {
+  const rng = s => Train.rngFrom(s), gauss = Train.gauss;
+  /* ---------- sRGB <-> CIELAB (D65) ---------- */
+  const s2l = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const l2s = c => 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+  const Xn = 0.95047, Zn = 1.08883;
+  const f = t => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+  const fi = t => (t * t * t > 216 / 24389 ? t * t * t : (116 * t - 16) * 27 / 24389);
+  function rgb2lab(c) {
+    const R = s2l(c[0]), G = s2l(c[1]), B = s2l(c[2]);
+    const X = 0.4124 * R + 0.3576 * G + 0.1805 * B, Y = 0.2126 * R + 0.7152 * G + 0.0722 * B, Z = 0.0193 * R + 0.1192 * G + 0.9505 * B;
+    const fx = f(X / Xn), fy = f(Y), fz = f(Z / Zn);
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+  }
+  function lab2rgb(lab) {
+    const fy = (lab[0] + 16) / 116, fx = fy + lab[1] / 500, fz = fy - lab[2] / 200;
+    const X = Xn * fi(fx), Y = fi(fy), Z = Zn * fi(fz);
+    const R = 3.2406 * X - 1.5372 * Y - 0.4986 * Z, G = -0.9689 * X + 1.8758 * Y + 0.0415 * Z, B = 0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+    return [R, G, B].map(v => Math.round(Math.max(0, Math.min(255, l2s(Math.max(0, v))))));
+  }
+  const Lstar = c => rgb2lab(c)[0];
+  const greyOfL = L => lab2rgb([L, 0, 0]);
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const ramp = stops => { const S = stops.map(hex); return t => { t = Math.max(0, Math.min(1, t)) * (S.length - 1); const i = Math.min(S.length - 2, Math.floor(t)), u = t - i; return [0, 1, 2].map(k => Math.round(S[i][k] + (S[i + 1][k] - S[i][k]) * u)); }; };
+  /* ---------- colormaps: t in [0,1] -> [r,g,b] ---------- */
+  const cl = v => Math.max(0, Math.min(1, v));
+  const CMAPS = {
+    grey: { name: 'grey (value only)', fn: t => greyOfL(10 + 85 * cl(t)) },
+    jet: { name: 'rainbow “jet” (hue)', fn: t => [cl(1.5 - Math.abs(4 * t - 3)), cl(1.5 - Math.abs(4 * t - 2)), cl(1.5 - Math.abs(4 * t - 1))].map(v => Math.round(255 * v)) },
+    viridis: { name: 'viridis (value + hue)', fn: ramp(['#440154', '#482475', '#414487', '#355f8d', '#2a788e', '#21918c', '#22a884', '#44bf70', '#7ad151', '#bddf26', '#fde725']) },
+    rdbu: { name: 'diverging blue–white–red', fn: ramp(['#053061', '#2166ac', '#4393c3', '#92c5de', '#d1e5f0', '#f7f7f7', '#fddbc7', '#f4a582', '#d6604d', '#b2182b', '#67001f']) },
+    isolum: { name: 'isoluminant hue (L* = 65)', fn: t => lab2rgb([65, 38 * Math.cos(Math.PI * (0.15 + 1.6 * cl(t))), 38 * Math.sin(Math.PI * (0.15 + 1.6 * cl(t)))]) }
+  };
+  const cmap = (k, t, classes) => { if (classes > 1) t = (Math.min(classes - 1, Math.floor(cl(t) * classes)) + 0.5) / classes; return CMAPS[k].fn(t); };
+  /* categorical hues (ColorBrewer-like, distinct) */
+  const CAT = ['#1b9e77', '#d95f02', '#7570b3', '#e7298a', '#66a61e', '#e6ab02'].map(hex);
+  /* ---------- Bertin's properties (levels of organisation) ---------- */
+  const VARS = [
+    { k: 'pos', name: 'Position (x, y)', a: 1, s: 1, o: 1, q: 1 },
+    { k: 'size', name: 'Size', a: 0, s: 1, o: 1, q: 1 },
+    { k: 'value', name: 'Value (lightness)', a: 0, s: 1, o: 1, q: 0 },
+    { k: 'texture', name: 'Texture (grain)', a: 1, s: 1, o: 1, q: 0 },
+    { k: 'hue', name: 'Colour (hue)', a: 1, s: 1, o: 0, q: 0 },
+    { k: 'orient', name: 'Orientation', a: 1, s: 2, o: 0, q: 0 },
+    { k: 'shape', name: 'Shape', a: 1, s: 0, o: 0, q: 0 }
+  ];
+  const VAR = Object.fromEntries(VARS.map(v => [v.k, v]));
+  /* ---------- Figure 4: synthetic star catalogue (HR diagram) ---------- */
+  function stars(seed = 7, n = 170) {
+    const r = rng(seed), out = [];
+    for (let i = 0; i < n; i++) {
+      const u = r(); let cls, T, logL;
+      if (u < 0.68) { cls = 0; const lt = 3.5 + 0.9 * Math.pow(r(), 1.6); T = Math.pow(10, lt); logL = 7.2 * Math.log10(T / 5772) + 0.22 * gauss(r); }
+      else if (u < 0.88) { cls = 1; T = 3600 + 1900 * r(); logL = 1.4 + 1.6 * (1 - (T - 3600) / 1900) * r() + 0.3 * r(); }
+      else if (u < 0.93) { cls = 2; T = 3500 + 16000 * r(); logL = 4.4 + 1.0 * r(); }
+      else { cls = 3; T = 6000 + 19000 * r(); const R = 0.009 + 0.006 * r(); logL = 2 * Math.log10(R) + 4 * Math.log10(T / 5772); }
+      const logR = 0.5 * logL - 2 * Math.log10(T / 5772); // Stefan–Boltzmann in solar units
+      out.push({ i, cls, T, logL, logR });
+    }
+    return out;
+  }
+  const CLASSES = ['main sequence', 'giant', 'supergiant', 'white dwarf'];
+  /* ---------- Figure 5: synthetic scalar field (temperature anomaly, °C) ---------- */
+  function field(kind, W = 150, H = 90) {
+    const v = new Float64Array(W * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const x = i / (W - 1), y = j / (H - 1);
+      let z = 1.6 * (x - 0.5) + 0.5 * Math.sin(3.1 * y + 1.2 * x);
+      z += 2.2 * Math.exp(-((x - 0.3) ** 2 + (y - 0.4) ** 2) / 0.012);
+      z -= 1.6 * Math.exp(-((x - 0.72) ** 2 + (y - 0.62) ** 2) / 0.02);
+      z += 0.35 * Math.exp(-((x - 0.62) ** 2 + (y - 0.25) ** 2) / 0.0025); // small, weak feature
+      if (kind === 'ramp') z = 4 * x - 2;
+      v[j * W + i] = z;
+    }
+    return { W, H, v, lo: -2.5, hi: 2.5 };
+  }
+  /* ---------- Figure 6: wind field around a vortex ---------- */
+  function wind(x, y) { // x in [0,300], y in [0,180] (y up); m/s
+    const cx = 160, cy = 95, dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy) + 1e-9, r0 = 32, G = 22;
+    const vt = r < r0 ? G * r / r0 : G * r0 / r;
+    return [-dy / r * vt + 4, dx / r * vt + 1];
+  }
+  /* ---------- Figure 7: districts (Voronoi) with counts, density, land use ---------- */
+  function clipHalf(poly, a, b, c) { // keep a*x + b*y <= c
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const P = poly[i], Q = poly[(i + 1) % poly.length], fp = a * P[0] + b * P[1] - c, fq = a * Q[0] + b * Q[1] - c;
+      if (fp <= 0) out.push(P);
+      if ((fp < 0 && fq > 0) || (fp > 0 && fq < 0)) { const t = fp / (fp - fq); out.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]); }
+    }
+    return out;
+  }
+  const polyArea = p => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; };
+  const centroid = p => { let A = 0, x = 0, y = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], c = a[0] * b[1] - b[0] * a[1]; A += c; x += (a[0] + b[0]) * c; y += (a[1] + b[1]) * c; } return [x / (3 * A), y / (3 * A)]; };
+  function districts(seed = 11, W = 100, H = 60) {
+    const r = rng(seed), seeds = [];
+    // dense near the "city" at (30, 35), sparse elsewhere: small urban districts, large rural ones
+    while (seeds.length < 34) {
+      const near = seeds.length < 12, x = near ? 30 + 13 * gauss(r) : 3 + (W - 6) * r(), y = near ? 33 + 9 * gauss(r) : 3 + (H - 6) * r();
+      if (x < 2 || x > W - 2 || y < 2 || y > H - 2) continue;
+      if (seeds.some(s => Math.hypot(s[0] - x, s[1] - y) < (near ? 5 : 9))) continue;
+      seeds.push([x, y]);
+    }
+    const D = seeds.map((s, i) => {
+      let poly = [[0, 0], [W, 0], [W, H], [0, H]];
+      seeds.forEach((t, j) => { if (j === i) return; const a = t[0] - s[0], b = t[1] - s[1], c = (t[0] * t[0] + t[1] * t[1] - s[0] * s[0] - s[1] * s[1]) / 2; poly = clipHalf(poly, a, b, c); });
+      return { i, seed: s, poly, area: polyArea(poly) };
+    });
+    D.forEach(d => {
+      const c = centroid(d.poly); d.c = c;
+      const dc = Math.hypot(c[0] - 30, c[1] - 33);
+      d.density = Math.round(Math.exp(Math.log(4000) - dc / 11 + 0.35 * gauss(r))); // people per km² (1 unit² = 1 km²)
+      d.pop = Math.round(d.density * d.area);
+      const u = r();
+      d.use = dc < 12 ? 2 : (c[0] > 62 && c[1] > 28 ? (u < 0.75 ? 0 : 1) : c[1] < 14 && c[0] > 55 ? 3 : (u < 0.25 ? 0 : 1));
+      d.forest = d.use === 0 ? 55 + 30 * r() : d.use === 3 ? 20 + 20 * r() : d.use === 2 ? 2 + 8 * r() : 8 + 22 * r();
+    });
+    return { W, H, D };
+  }
+  const USES = ['forest', 'farmland', 'urban', 'wetland'];
+  function classBreaks(vals, k, method) {
+    const s = vals.slice().sort((a, b) => a - b), lo = s[0], hi = s[s.length - 1], br = [];
+    for (let i = 1; i < k; i++) br.push(method === 'equal' ? lo + (hi - lo) * i / k : method === 'log' ? Math.exp(Math.log(lo) + (Math.log(hi) - Math.log(lo)) * i / k) : s[Math.floor(i * s.length / k)]);
+    return br;
+  }
+  const classOf = (v, br) => { let c = 0; while (c < br.length && v >= br[c]) c++; return c; };
+  /* ---------- Figure 8: ocean temperature at several depths ---------- */
+  const DEPTHS = [0, 25, 50, 100, 200, 400];
+  function ocean(seed = 5, months = 36) {
+    const r = rng(seed);
+    return DEPTHS.map(d => {
+      const A = 6 * Math.exp(-d / 70), lag = d / 45, base = 4 + 14 * Math.exp(-d / 160);
+      const pts = []; for (let m = 0; m <= months; m += 0.5) pts.push([m, base + A * Math.sin(2 * Math.PI * (m - 2.5 - lag) / 12) + 0.18 * gauss(r)]);
+      return { d, pts };
+    });
+  }
+  /* ---------- Figure 3: magnitude judgement trials ---------- */
+  function trial(seed) {
+    const r = rng(seed), vals = [];
+    for (let i = 0; i < 5; i++) vals.push(10 + Math.round(85 * r()));
+    let a = Math.floor(r() * 5), b = (a + 1 + Math.floor(r() * 4)) % 5;
+    if (vals[a] === vals[b]) vals[b] = vals[a] - 7;
+    if (vals[a] < vals[b]) [a, b] = [b, a];
+    return { vals, a, b, truth: 100 * vals[b] / vals[a] };
+  }
+  const cmErr = (judged, truth) => Math.log2(Math.abs(judged - truth) + 1 / 8);
+  return { rgb2lab, lab2rgb, Lstar, greyOfL, hex, CMAPS, cmap, CAT, VARS, VAR, stars, CLASSES, field, wind, districts, USES, classBreaks, classOf, polyArea, DEPTHS, ocean, trial, cmErr };
+})();
+/* ============================ Core utilities ============================ */
+const NS = 'http://www.w3.org/2000/svg';
+const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const fmt = (v, d = 2) => {
+  if (!isFinite(v)) return v > 0 ? '∞' : '−∞';
+  const s = (Math.abs(v) < 0.5 * Math.pow(10, -d) ? 0 : v).toFixed(d);
+  return s.replace('-', '−');
+};
+const sci = v => {
+  if (v === 0) return '0';
+  const e = Math.floor(Math.log10(Math.abs(v))), m = v / Math.pow(10, e);
+  if (e >= -2 && e <= 3) return fmt(v, e >= 2 ? 0 : 3 - Math.max(0, e));
+  return `${m.toFixed(2)}×10<sup>${String(e).replace('-', '−')}</sup>`;
+};
+const sciPlain = v => (v === 0 ? '0' : v.toExponential(2));
+
+function S(parent, tag, attrs = {}, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) if (attrs[k] !== undefined && attrs[k] !== null) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+/* math-ish labels: "W_{hh}", "h_t", "x^2", "h_{t−1}" -> tspans with sub/superscripts */
+function setMath(t, str) {
+  while (t.firstChild) t.removeChild(t.firstChild);
+  const re = /([_^])(\{([^}]*)\}|(.))/g;
+  let last = 0, m;
+  const add = (s, kind) => {
+    if (!s) return;
+    const sp = S(t, 'tspan', {}, s);
+    if (kind === '_') { sp.setAttribute('dy', '0.45em'); sp.setAttribute('font-size', '72%'); }
+    if (kind === '^') { sp.setAttribute('dy', '-0.7em'); sp.setAttribute('font-size', '72%'); }
+    if (kind === 'back_') sp.setAttribute('dy', '-0.324em');
+    if (kind === 'back^') sp.setAttribute('dy', '0.5em');
+  };
+  let pendingBack = null;
+  while ((m = re.exec(str))) {
+    const before = str.slice(last, m.index);
+    if (before) { add(before, pendingBack); pendingBack = null; }
+    else if (pendingBack) { add('​', pendingBack); pendingBack = null; }
+    add(m[3] !== undefined ? m[3] : m[4], m[1]);
+    pendingBack = 'back' + m[1];
+    last = re.lastIndex;
+  }
+  const rest = str.slice(last);
+  if (rest) add(rest, pendingBack); else if (pendingBack) add('​', pendingBack);
+  return t;
+}
+function T(parent, x, y, str, cls = 't', attrs = {}) {
+  const t = S(parent, 'text', Object.assign({ x, y, class: cls }, attrs));
+  if (/[_^]/.test(str)) setMath(t, str); else t.textContent = str;
+  if (attrs.fill) t.style.fill = attrs.fill;
+  return t;
+}
+function arrowDefs(svg, pre) {
+  const defs = S(svg, 'defs');
+  for (const c of ['f', 'm', 'x', 'h', 'y', 'w', 'g', 'c']) {
+    const mk = S(defs, 'marker', { id: `${pre}-ah-${c}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' });
+    S(mk, 'path', { d: 'M0,0.8 L10,5 L0,9.2 z', class: 'f' + c });
+  }
+  return c => `url(#${pre}-ah-${c})`;
+}
+function mulberry(seed) { return Train.rngFrom(seed); }
+function lerpState(a, b, p) {
+  if (typeof b === 'number') return typeof a === 'number' && isFinite(a) && isFinite(b) ? a + (b - a) * p : b;
+  if (Array.isArray(b)) return b.map((v, i) => lerpState(Array.isArray(a) ? a[i] : undefined, v, p));
+  if (b && typeof b === 'object') { const o = {}; for (const k in b) o[k] = lerpState(a ? a[k] : undefined, b[k], p); return o; }
+  return b;
+}
+const toastEl = () => document.getElementById('toast');
+let toastTimer = null;
+function toast(msg) { const t = toastEl(); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1600); }
+function download(name, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* ============================ Step controller ============================ */
+class Stepper {
+  constructor(fig, o) {
+    this.fig = fig; this.o = Object.assign({ dwell: 2200, dur: 750 }, o);
+    this.k = 0; this.playing = false; this.speed = 1; this.raf = null; this.timer = null;
+    this.textEl = fig.querySelector('.steptext');
+    this._buildUI();
+    this.cur = this.o.state(0);
+    this._render();
+  }
+  get n() { return this.o.count(); }
+  _btn(parent, label, aria, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.innerHTML = label; b.setAttribute('aria-label', aria); b.title = aria; b.addEventListener('click', fn); parent.appendChild(b); return b; }
+  _buildUI() {
+    const c = this.fig.querySelector('.ctrl'); c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Animation controls');
+    this.bPrev = this._btn(c, '&#9198;', 'Previous step', () => { this.pause(); this.goTo(this.k - 1); });
+    this.bPlay = this._btn(c, '&#9654;', 'Play', () => this.play());
+    this.bPause = this._btn(c, '&#10073;&#10073;', 'Pause', () => this.pause());
+    this.bNext = this._btn(c, '&#9197;', 'Next step', () => { this.pause(); this.goTo(this.k + 1); });
+    this.bReplay = this._btn(c, '&#8635;', 'Replay from the start', () => this.replay());
+    this.bReset = this._btn(c, 'Reset', 'Reset figure and parameters', () => this.reset());
+    this.ind = document.createElement('span'); this.ind.className = 'ind'; this.ind.setAttribute('aria-live', 'off'); c.appendChild(this.ind);
+    this.slider = document.createElement('input'); this.slider.type = 'range'; this.slider.min = 0; this.slider.step = 1; this.slider.setAttribute('aria-label', 'Step');
+    this.slider.addEventListener('input', () => { const v = +this.slider.value; this.pause(); this.goTo(v, { dur: 260 }); });
+    c.appendChild(this.slider);
+    const lab = document.createElement('label'); lab.textContent = 'Speed ';
+    this.sp = document.createElement('select'); this.sp.setAttribute('aria-label', 'Animation speed');
+    for (const v of [0.5, 1, 1.5, 2, 3]) { const op = document.createElement('option'); op.value = v; op.textContent = v + '×'; if (v === 1) op.selected = true; this.sp.appendChild(op); }
+    this.sp.addEventListener('change', () => { this.speed = +this.sp.value; if (this.playing) this._schedule(); });
+    lab.appendChild(this.sp); c.appendChild(lab);
+    const viz = this.fig.querySelector('.viz');
+    viz.tabIndex = 0;
+    viz.setAttribute('aria-label', (this.fig.querySelector('.fig-head .num') || {}).textContent + ' visualization. Use left and right arrow keys to step, space to play or pause.');
+    this.fig.addEventListener('keydown', e => {
+      const tg = e.target.tagName;
+      if (tg === 'INPUT' || tg === 'SELECT' || tg === 'TEXTAREA') return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); this.pause(); this.goTo(this.k + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); this.pause(); this.goTo(this.k - 1); }
+      else if ((e.key === ' ' || e.key === 'Spacebar') && tg !== 'BUTTON') { e.preventDefault(); this.playing ? this.pause() : this.play(); }
+    });
+  }
+  _ui() {
+    const n = this.n; this.k = clamp(this.k, 0, n - 1);
+    this.slider.max = Math.max(0, n - 1); this.slider.value = this.k;
+    this.ind.textContent = `Step ${this.k + 1} / ${n}`;
+    this.bPrev.disabled = this.k <= 0; this.bNext.disabled = this.k >= n - 1;
+    this.bPlay.setAttribute('aria-pressed', this.playing); this.bPause.setAttribute('aria-pressed', !this.playing);
+    const tx = this.o.text(this.k);
+    if (this.textEl) this.textEl.innerHTML = `<h4><span class="sn">${this.k + 1}/${n}</span>${tx.h}</h4><p>${tx.p}</p>`;
+  }
+  _render() { this.o.draw(this.cur, this.k); this._ui(); }
+  goTo(k, opt = {}) {
+    k = clamp(Math.round(k), 0, this.n - 1);
+    if (this.o.beforeStep) this.o.beforeStep(k);
+    const from = this.cur, to = this.o.state(k);
+    this.k = k; this._ui();
+    if (this.raf) cancelAnimationFrame(this.raf), (this.raf = null);
+    const dur = (opt.dur !== undefined ? opt.dur : this.o.dur) / this.speed;
+    if (REDUCED || opt.animate === false || dur <= 0) { this.cur = to; this.o.draw(to, k); return; }
+    const t0 = performance.now();
+    const tick = now => {
+      const p = clamp((now - t0) / dur, 0, 1);
+      this.cur = p >= 1 ? to : lerpState(from, to, ease(p));
+      this.o.draw(this.cur, k);
+      this.raf = p < 1 ? requestAnimationFrame(tick) : null;
+    };
+    this.raf = requestAnimationFrame(tick);
+  }
+  _schedule() {
+    clearTimeout(this.timer);
+    const wait = (this.o.dur + this.o.dwell) / this.speed;
+    this.timer = setTimeout(() => {
+      if (!this.playing) return;
+      if (this.k >= this.n - 1) { this.pause(); return; }
+      this.goTo(this.k + 1); this._schedule();
+    }, wait);
+  }
+  play() {
+    if (this.playing) return;
+    if (this.k >= this.n - 1) this.goTo(0, { animate: false });
+    this.playing = true; this._ui();
+    if (REDUCED) { this.pause(); this.goTo(this.n - 1, { animate: false }); return; }
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { if (!this.playing) return; if (this.k < this.n - 1) this.goTo(this.k + 1); this._schedule(); }, 250);
+  }
+  pause() { this.playing = false; clearTimeout(this.timer); this.timer = null; this._ui(); }
+  replay() { this.pause(); this.goTo(0, { animate: false }); this.play(); }
+  reset() { this.pause(); if (this.o.onReset) this.o.onReset(); this.cur = this.o.state(0); this.k = 0; this.goTo(0, { animate: false }); }
+  refresh(dur = 220) { this.k = clamp(this.k, 0, this.n - 1); this.goTo(this.k, { dur }); }
+}
+
+/* ============================ Parameters ============================ */
+function bindParams(fig, fmts, onChange) {
+  const P = {}, defaults = {}, inputs = {};
+  const read = inp => inp.type === 'checkbox' ? inp.checked : (inp.type === 'range' || inp.type === 'number') ? parseFloat(inp.value) : inp.value;
+  const show = (key) => {
+    const inp = inputs[key], out = inp.parentElement.querySelector('output');
+    if (out) out.textContent = fmts[key] ? fmts[key](P[key]) : String(P[key]);
+  };
+  fig.querySelectorAll('[data-p]').forEach(inp => {
+    const key = inp.dataset.p; inputs[key] = inp; P[key] = read(inp); defaults[key] = P[key]; show(key);
+    const ev = (inp.type === 'range' || inp.type === 'text') ? 'input' : 'change';
+    inp.addEventListener(ev, () => {
+      let v = read(inp);
+      if (inp.type === 'number') { const mn = +inp.min, mx = +inp.max; if (!isFinite(v)) v = defaults[key]; v = clamp(Math.round(v), mn, mx); inp.value = v; }
+      P[key] = v; show(key); onChange(key);
+    });
+  });
+  return {
+    P,
+    set(key, v) { P[key] = v; const inp = inputs[key]; if (inp.type === 'checkbox') inp.checked = v; else inp.value = v; show(key); },
+    reset() { for (const k in defaults) this.set(k, defaults[k]); }
+  };
+}
+
+/* ============================ Export & toolbar ============================ */
+const STYLE_PROPS = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'dominant-baseline', 'visibility', 'display', 'paint-order', 'stroke-linejoin', 'image-rendering'];
+function serializeSVG(svg) {
+  const clone = svg.cloneNode(true);
+  const src = svg.querySelectorAll('*'), dst = clone.querySelectorAll('*');
+  src.forEach((n, i) => {
+    const cs = getComputedStyle(n); let st = '';
+    for (const p of STYLE_PROPS) { const v = cs.getPropertyValue(p); if (v) st += `${p}:${v};`; }
+    dst[i].setAttribute('style', st); dst[i].removeAttribute('class');
+  });
+  const vb = svg.viewBox.baseVal;
+  clone.setAttribute('xmlns', NS); clone.setAttribute('width', vb.width); clone.setAttribute('height', vb.height);
+  const bg = document.createElementNS(NS, 'rect');
+  bg.setAttribute('x', vb.x - 10); bg.setAttribute('y', vb.y - 10); bg.setAttribute('width', vb.width + 20); bg.setAttribute('height', vb.height + 20);
+  bg.setAttribute('fill', getComputedStyle(document.body).backgroundColor);
+  clone.insertBefore(bg, clone.firstChild);
+  clone.setAttribute('viewBox', `${vb.x - 10} ${vb.y - 10} ${vb.width + 20} ${vb.height + 20}`);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+}
+function exportPNG(svg, name) {
+  const str = serializeSVG(svg), vb = svg.viewBox.baseVal, scale = 2;
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement('canvas'); cv.width = (vb.width + 20) * scale; cv.height = (vb.height + 20) * scale;
+    const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, cv.width, cv.height);
+    cv.toBlob(b => { if (b) download(name, b); else toast('PNG export failed'); }, 'image/png');
+  };
+  img.onerror = () => toast('PNG export failed in this browser');
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(str);
+}
+const CSV = {};
+function initToolbars() {
+  document.querySelectorAll('figure.fig').forEach(fig => {
+    const tools = fig.querySelector('.tools'), id = fig.id, svg = fig.querySelector('.viz svg');
+    const mk = (label, aria, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = label; b.title = aria; b.setAttribute('aria-label', aria); b.addEventListener('click', fn); tools.appendChild(b); };
+    if (document.fullscreenEnabled) mk('⛶ Full screen', 'Toggle full-screen view of this figure', () => { if (document.fullscreenElement) document.exitFullscreen(); else fig.requestFullscreen().catch(() => toast('Full screen not available')); });
+    mk('SVG', 'Download this figure as SVG', () => download(`colormaps-${id}.svg`, new Blob([serializeSVG(svg)], { type: 'image/svg+xml' })));
+    mk('PNG', 'Download this figure as PNG', () => exportPNG(svg, `colormaps-${id}.png`));
+    if (CSV[id]) mk('CSV', 'Download the simulation data as CSV', () => download(`colormaps-${id}-data.csv`, new Blob([CSV[id]()], { type: 'text/csv' })));
+  });
+}
+
+/* ============================ Page chrome ============================ */
+function initChrome() {
+  // theme
+  const btn = document.getElementById('themeBtn'), root = document.documentElement;
+  let saved = null; try { saved = localStorage.getItem('rnn-theme'); } catch (e) {}
+  const apply = th => { root.dataset.theme = th; btn.setAttribute('aria-pressed', th === 'dark'); btn.textContent = th === 'dark' ? '◑ Light' : '◐ Dark'; };
+  apply(saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  btn.addEventListener('click', () => { const th = root.dataset.theme === 'dark' ? 'light' : 'dark'; apply(th); try { localStorage.setItem('rnn-theme', th); } catch (e) {} });
+  document.getElementById('printBtn').addEventListener('click', () => window.print());
+  // toc
+  const heads = [...document.querySelectorAll('main h2[id]')].filter(h => h.id !== 'abs-h');
+  for (const ol of [document.getElementById('tocSide'), document.getElementById('tocInline')]) {
+    const add = (id, label) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = '#' + id; a.textContent = label; a.dataset.t = id; li.appendChild(a); ol.appendChild(li); };
+    add('abstract', 'Abstract');
+    heads.forEach(h => add(h.id, h.textContent.replace(/^(\d+)/, '$1 ')));
+  }
+  const links = [...document.querySelectorAll('nav.toc a')], prog = document.getElementById('progress'), side = document.querySelector('.toc-side'), hero = document.querySelector('header.hero');
+  let ticking = false;
+  const onScroll = () => {
+    ticking = false;
+    const de = document.documentElement, max = de.scrollHeight - de.clientHeight, f = max > 0 ? de.scrollTop / max : 0;
+    prog.style.width = (f * 100).toFixed(2) + '%'; prog.setAttribute('aria-valuenow', Math.round(f * 100));
+    let cur = 'abstract';
+    for (const h of heads) if (h.getBoundingClientRect().top < 120) cur = h.id;
+    links.forEach(a => a.classList.toggle('active', a.dataset.t === cur));
+    side.classList.toggle('show', hero.getBoundingClientRect().bottom < 90);
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
+  // copyable equations
+  document.querySelectorAll('.eq[data-tex]').forEach(eq => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'copy'; b.textContent = 'copy TeX'; b.setAttribute('aria-label', 'Copy equation as LaTeX');
+    b.addEventListener('click', () => {
+      const tex = eq.dataset.tex;
+      const done = () => toast('LaTeX copied to clipboard');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(tex).then(done, () => fallback());
+      else fallback();
+      function fallback() { const ta = document.createElement('textarea'); ta.value = tex; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Copy failed'); } ta.remove(); }
+    });
+    eq.appendChild(b);
+    eq.setAttribute('role', 'math'); eq.setAttribute('aria-label', eq.textContent.replace('copy TeX', '').trim());
+  });
+}
+/* ============================ Plot helpers ============================ */
+let CLIPN = 0;
+function plotAxes(g, o) {
+  const px = v => o.x0 + (v - o.xr[0]) / (o.xr[1] - o.xr[0]) * o.w, py = v => o.y0 + o.h - (v - o.yr[0]) / (o.yr[1] - o.yr[0]) * o.h;
+  (o.xt || []).forEach(v => { S(g, 'line', { x1: px(v), x2: px(v), y1: o.y0, y2: o.y0 + o.h, class: 'grid' }); T(g, px(v), o.y0 + o.h + 17, (o.xf || String)(v), 'tm ts', { 'text-anchor': 'middle' }); });
+  (o.yt || []).forEach(v => { S(g, 'line', { x1: o.x0, x2: o.x0 + o.w, y1: py(v), y2: py(v), class: 'grid' }); T(g, o.x0 - 7, py(v) + 4, (o.yf || String)(v), 'tm ts', { 'text-anchor': 'end' }); });
+  S(g, 'rect', { x: o.x0, y: o.y0, width: o.w, height: o.h, class: 'nofill sm' });
+  if (o.xl) T(g, o.x0 + o.w, o.y0 + o.h + 36, o.xl, 'tm ts', { 'text-anchor': 'end' });
+  if (o.yl) T(g, o.x0, o.y0 - 10, o.yl, 'tm ts');
+  const id = 'clp' + (++CLIPN), defs = S(g, 'defs'), cp = S(defs, 'clipPath', { id }); S(cp, 'rect', { x: o.x0, y: o.y0, width: o.w, height: o.h });
+  return { px, py, clip: `url(#${id})`, inv: (X, Y) => [o.xr[0] + (X - o.x0) / o.w * (o.xr[1] - o.xr[0]), o.yr[0] + (o.y0 + o.h - Y) / o.h * (o.yr[1] - o.yr[0])], o };
+}
+function svgPt(svg, e) { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+function curvePath(f, px, py, x0, x1, n = 160) { let d = ''; for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = f(x); if (!isFinite(y)) continue; d += (d ? 'L' : 'M') + px(x).toFixed(1) + ',' + clamp(py(y), -4000, 4000).toFixed(1); } return d; }
+function clearG(g) { while (g.firstChild) g.removeChild(g.firstChild); }
+function dragify(el, svg, onMove, onEnd) {
+  el.style.cursor = 'grab'; el.style.touchAction = 'none';
+  let on = false;
+  el.addEventListener('pointerdown', e => { on = true; el.setPointerCapture(e.pointerId); e.preventDefault(); });
+  el.addEventListener('pointermove', e => { if (!on) return; const p = svgPt(svg, e); onMove(p.x, p.y); });
+  const end = () => { if (on && onEnd) onEnd(); on = false; };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+/* ---------- pixel images drawn through a canvas into an SVG <image> ---------- */
+const PAL = { orange: [232, 122, 20], blue: [45, 110, 225], green: [30, 160, 95], red: [215, 50, 70], purple: [135, 85, 205], yellow: [240, 190, 40], teal: [20, 160, 170], pink: [220, 90, 170], grey: [140, 140, 140] };
+const PAL_LIST = [PAL.orange, PAL.blue, PAL.green, PAL.red, PAL.purple, PAL.yellow, PAL.teal, PAL.pink, [120, 170, 60], [200, 120, 80], [90, 90, 200], [180, 60, 120]];
+const rgbStr = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+function pixImage(parent, x, y, w, h) {
+  const im = S(parent, 'image', { x, y, width: w, height: h, preserveAspectRatio: 'none', style: 'image-rendering:pixelated' });
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d');
+  return {
+    el: im,
+    set(W, H, fn) {
+      cv.width = W; cv.height = H; const d = cx.createImageData(W, H);
+      for (let i = 0; i < W * H; i++) { const c = fn(i); if (!c) continue; d.data[i * 4] = c[0]; d.data[i * 4 + 1] = c[1]; d.data[i * 4 + 2] = c[2]; d.data[i * 4 + 3] = c.length > 3 ? c[3] : 255; }
+      cx.putImageData(d, 0, 0); im.setAttribute('href', cv.toDataURL());
+    },
+    show(on) { im.setAttribute('display', on ? null : 'none'); }
+  };
+}
+const grayC = v => { const g = Math.max(0, Math.min(255, Math.round(v))); return [g, g, g]; };
+function panelTitle(svg, x, y, t) { return T(svg, x, y, t, 't', { 'font-weight': 700, 'font-size': 14 }); }
+/* ============================ Helpers for Gestalt figures ============================ */
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+const rng = seed => Train.rngFrom(seed);
+const gauss = r => { let u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+const C3 = [PAL.blue, PAL.orange, PAL.green, PAL.purple, PAL.red, PAL.teal];
+const col = c => rgbStr(c);
+function panelLines(g, x, y, rows, lh = 19) { rows.forEach((r, i) => { if (!r) return; const t = T(g, x, y + i * lh, r[0], r[1] || 't ts'); if (r[2]) t.setAttribute('font-weight', r[2]); if (r[3]) { t.setAttribute('fill', r[3]); t.style.fill = r[3]; } }); }
+function wrapText(g, x, y, str, maxChars, cls = 't ts', lh = 17) { const words = str.split(' '); let line = '', k = 0; for (const w of words) { if ((line + ' ' + w).trim().length > maxChars) { T(g, x, y + k * lh, line.trim(), cls); k++; line = w; } else line += ' ' + w; } if (line.trim()) { T(g, x, y + k * lh, line.trim(), cls); k++; } return k; }
+const title = (g, x, y, s, o = {}) => T(g, x, y, s, 't', Object.assign({ 'font-weight': 700 }, o));
+const sub = (g, x, y, s, o = {}) => T(g, x, y, s, 'tm ts', o);
+/* a marker of a given shape */
+function mark(g, kind, x, y, s, fill, o = {}) {
+  const a = Object.assign({ fill }, o);
+  if (kind === 'circle') return S(g, 'circle', Object.assign({ cx: x, cy: y, r: s }, a));
+  if (kind === 'square') return S(g, 'rect', Object.assign({ x: x - s * 0.9, y: y - s * 0.9, width: s * 1.8, height: s * 1.8 }, a));
+  if (kind === 'triangle') return S(g, 'path', Object.assign({ d: `M${x},${y - s * 1.15}L${x + s * 1.05},${y + s * 0.8}L${x - s * 1.05},${y + s * 0.8}Z` }, a));
+  if (kind === 'diamond') return S(g, 'path', Object.assign({ d: `M${x},${y - s * 1.2}L${x + s * 1.2},${y}L${x},${y + s * 1.2}L${x - s * 1.2},${y}Z` }, a));
+  if (kind === 'cross') return S(g, 'path', Object.assign({ d: `M${x - s},${y - s}L${x + s},${y + s}M${x - s},${y + s}L${x + s},${y - s}`, stroke: fill, 'stroke-width': 2.2, fill: 'none' }, o));
+  return null;
+}
+const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'cross'];
+const mean = a => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
+const sum = a => a.reduce((s, v) => s + v, 0);
+/* a light frame for a sub-panel */
+const frame = (g, x, y, w, h) => S(g, 'rect', { x, y, width: w, height: h, class: 'fp', rx: 6 });
+/* ============================ Helpers for the antipattern figures: colour science, statistics ============================ */
+// MATLAB-style "jet" rainbow
+function jet(t) { t = clamp(t, 0, 1); const r = clamp(1.5 - Math.abs(4 * t - 3), 0, 1), g = clamp(1.5 - Math.abs(4 * t - 2), 0, 1), b = clamp(1.5 - Math.abs(4 * t - 1), 0, 1); return [Math.round(255 * r), Math.round(255 * g), Math.round(255 * b)]; }
+const greyMap = t => { const v = Math.round(20 + 225 * clamp(t, 0, 1)); return [v, v, v]; };
+const CMAPS = { jet, viridis: t => BM.cmap('viridis', clamp(t, 0, 1)), grey: greyMap, rdbu: t => BM.cmap('rdbu', clamp(t, 0, 1)) };
+const toLin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+const toSrgb = c => { c = clamp(c, 0, 1); return Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)); };
+// CIE L*a*b* (D65) of an sRGB colour
+function lab(rgb) {
+  const [r, g, b] = rgb.map(toLin), X = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, Y = 0.2126 * r + 0.7152 * g + 0.0722 * b, Z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
+  const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  return [116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z))];
+}
+const dE = (a, b) => { const p = lab(a), q = lab(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+// colour-vision-deficiency simulation, Machado, Oliveira & Fernandes (2009), severity 1.0, applied in linear RGB
+const CVD = { deutan: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]], protan: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]] };
+function simCVD(rgb, type) { if (!type || type === 'none') return rgb; const M = CVD[type], l = rgb.map(toLin); return M.map(row => toSrgb(row[0] * l[0] + row[1] * l[1] + row[2] * l[2])); }
+const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+const OKABE = ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7'].map(hex);
+// statistics
+const sd = a => { const m = mean(a); return Math.sqrt(sum(a.map(v => (v - m) ** 2)) / (a.length - 1)); };
+function linfit(x, y) { const mx = mean(x), my = mean(y); let sxy = 0, sxx = 0; x.forEach((v, i) => { sxy += (v - mx) * (y[i] - my); sxx += (v - mx) ** 2; }); const b = sxy / sxx; return { b, a: my - b * mx }; }
+function corr(x, y) { const mx = mean(x), my = mean(y); let sxy = 0, sxx = 0, syy = 0; x.forEach((v, i) => { sxy += (v - mx) * (y[i] - my); sxx += (v - mx) ** 2; syy += (y[i] - my) ** 2; }); return sxy / Math.sqrt(sxx * syy); }
+const T975 = n => { const df = n - 1, t = [0, 12.71, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086]; return df < t.length ? t[df] : 1.96 + 2.4 / df; };
+const BADGE = (g, x, y, ok, txt) => { S(g, 'rect', { x, y: y - 15, width: txt.length * 7.4 + 22, height: 22, rx: 11, fill: ok ? col(PAL.green) : col(PAL.red), 'fill-opacity': 0.15, stroke: ok ? col(PAL.green) : col(PAL.red) }); T(g, x + 11, y + 1, (ok ? '✓ ' : '✗ ') + txt, 't ts', { fill: ok ? col(PAL.green) : col(PAL.red), 'font-weight': 700 }); };
+/* ============================ Statistics helpers for the uncertainty tutorial ============================ */
+const erf = x => { const s = Math.sign(x), a = Math.abs(x), t = 1 / (1 + 0.3275911 * a); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a); return s * y; };
+const normCdf = z => 0.5 * (1 + erf(z / Math.SQRT2));
+const normPdf = z => Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+function normInv(p) { const a = [-3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2, 1.383577518672690e2, -3.066479806614716e1, 2.506628277459239], b = [-5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2, 6.680131188771972e1, -1.328068155288572e1], c = [-7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783], d = [7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996, 3.754408661907416]; const pl = 0.02425; let q, r; if (p < pl) { q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); } if (p > 1 - pl) { q = Math.sqrt(-2 * Math.log(1 - p)); return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); } q = p - 0.5; r = q * q; return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1); }
+/* Student t quantile (Cornish–Fisher expansion; accurate to < 0.5 % for df ≥ 3) */
+function tInv(p, df) { const z = normInv(p), z2 = z * z; return z + (z2 * z + z) / (4 * df) + (5 * z2 * z2 * z + 16 * z2 * z + 3 * z) / (96 * df * df) + (3 * z2 * z2 * z2 * z + 19 * z2 * z2 * z + 17 * z2 * z - 15 * z) / (384 * df ** 3); }
+const sdv = a => { const m = mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / Math.max(1, a.length - 1)); };
+const quant = (sorted, p) => { const x = p * (sorted.length - 1), i = Math.floor(x), u = x - i; return i + 1 < sorted.length ? sorted[i] * (1 - u) + sorted[i + 1] * u : sorted[i]; };
+const sortN = a => Float64Array.from(a).sort();
+const kde = (xs, bw) => x => { let s = 0; for (const v of xs) { const z = (x - v) / bw; s += Math.exp(-0.5 * z * z); } return s / (xs.length * bw * Math.sqrt(2 * Math.PI)); };
+const silverman = xs => { const s = sortN(xs), iqr = quant(s, 0.75) - quant(s, 0.25); return 0.9 * Math.min(sdv(xs), iqr / 1.34) * xs.length ** -0.2; };
+const countModes = (f, lo, hi, n = 200) => { let m = 0, prev = f(lo), cur = f(lo + (hi - lo) / n); for (let i = 2; i <= n; i++) { const nx = f(lo + (hi - lo) * i / n); if (cur > prev && cur >= nx) m++; prev = cur; cur = nx; } return m; };
+const lerpC = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+/* ============================ Colour-map helpers ============================ */
+CVD.tritan = [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.303900]];
+const hsvRGB = h => { h = ((h % 1) + 1) % 1; const i = Math.floor(h * 6) % 6, f = h * 6 - Math.floor(h * 6), q = 1 - f; return [[1, f, 0], [q, 1, 0], [0, 1, f], [0, q, 1], [f, 0, 1], [1, 0, q]][i].map(v => Math.round(255 * v)); };
+const rampHex = stops => { const S = stops.map(hex); return t => { t = clamp(t, 0, 1) * (S.length - 1); const i = Math.min(S.length - 2, Math.floor(t)), u = t - i; return [0, 1, 2].map(k => Math.round(S[i][k] + (S[i + 1][k] - S[i][k]) * u)); }; };
+const labRGB = (L, a, b) => BM.lab2rgb([L, a, b]);
+/* colour maps: t in [0, 1] -> [r, g, b] */
+const CM = {
+  grey: { name: 'grey', kind: 'seq', fn: t => BM.cmap('grey', clamp(t, 0, 1)) },
+  jet: { name: 'jet (rainbow)', kind: 'seq', fn: t => jet(t) },
+  hsv: { name: 'HSV hue rainbow', kind: 'seq', fn: t => hsvRGB(0.8 * clamp(t, 0, 1)) },
+  viridis: { name: 'viridis', kind: 'seq', fn: t => BM.cmap('viridis', clamp(t, 0, 1)) },
+  inferno: { name: 'inferno', kind: 'seq', fn: rampHex(['#000004', '#1b0c41', '#4a0c6b', '#781c6d', '#a52c60', '#cf4446', '#ed6925', '#fb9b06', '#f7d13d', '#fcffa4']) },
+  cividis: { name: 'cividis', kind: 'seq', fn: rampHex(['#00224e', '#123570', '#3b496c', '#575d6d', '#707173', '#8a8678', '#a59c74', '#c3b369', '#e1cc55', '#fee838']) },
+  rdbu: { name: 'RdBu (diverging)', kind: 'div', fn: t => BM.cmap('rdbu', clamp(t, 0, 1)) },
+  puor: { name: 'PuOr (diverging)', kind: 'div', fn: rampHex(['#7f3b08', '#b35806', '#e08214', '#fdb863', '#fee0b6', '#f7f7f7', '#d8daeb', '#b2abd2', '#8073ac', '#542788', '#2d004b']) },
+  rdylgn: { name: 'RdYlGn (red–green)', kind: 'div', fn: rampHex(['#a50026', '#d73027', '#f46d43', '#fdae61', '#fee08b', '#ffffbf', '#d9ef8b', '#a6d96a', '#66bd63', '#1a9850', '#006837']) },
+  cyclic: { name: 'cyclic (CIELAB circle)', kind: 'cyc', fn: t => labRGB(62, 42 * Math.cos(2 * Math.PI * t + 0.6), 42 * Math.sin(2 * Math.PI * t + 0.6)) }
+};
+/* rdbu: blue (0) → white → red (1) */
+const SET1 = ['#e41a1c', '#4daf4a', '#377eb8', '#ff7f00', '#984ea3', '#a65628'].map(hex);
+const OKI = ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00'].map(hex);
+/* perceptual profile of a colour map */
+function profile(fn, n = 256) {
+  const C = Array.from({ length: n }, (_, i) => fn(i / (n - 1))), L = C.map(c => lab(c)[0]);
+  const step = 16, d = []; for (let i = 0; i + step < n; i++) d.push(dE(C[i], C[i + step]) / step * (n - 1));
+  let rev = 0; for (let i = 1; i < n; i++) { const a = L[i] - L[i - 1], b = i > 1 ? L[i - 1] - L[i - 2] : a; if (a * b < 0 && Math.abs(a) > 0.05) rev++; }
+  const mono = L.every((v, i) => !i || v >= L[i - 1] - 0.3) || L.every((v, i) => !i || v <= L[i - 1] + 0.3);
+  return { C, L, d, mono, rev, uni: Math.max(...d) / Math.max(1e-6, Math.min(...d)), Lmin: Math.min(...L), Lmax: Math.max(...L) };
+}
+const minPairDE = (cols, cvd) => { let m = Infinity; const S2 = cols.map(c => simCVD(c, cvd)); for (let i = 0; i < S2.length; i++) for (let j = i + 1; j < S2.length; j++) m = Math.min(m, dE(S2[i], S2[j])); return m; };
+function cbar(g, x0, y0, w, fn, lo, hi, unit, h = 10, fmtf) { const n = 80; for (let i = 0; i < n; i++) S(g, 'rect', { x: x0 + i * w / n, y: y0, width: w / n + 0.3, height: h, fill: rgbStr(fn(i / (n - 1))) }); S(g, 'rect', { x: x0, y: y0, width: w, height: h, class: 'nofill sm' }); const f = fmtf || (v => fmt(v, Math.abs(hi - lo) < 10 ? 1 : 0)); T(g, x0, y0 + h + 13, f(lo), 'tm ts'); T(g, x0 + w, y0 + h + 13, f(hi) + (unit ? ' ' + unit : ''), 'tm ts', { 'text-anchor': 'end' }); }
+function imgBox(g, x0, y0, w, h, NX, NY, f, lab0) { pixImage(g, x0, y0, w, h).set(NX, NY, f); S(g, 'rect', { x: x0, y: y0, width: w, height: h, class: 'nofill sm' }); if (lab0) T(g, x0, y0 - 6, lab0, 'tm ts', { 'font-weight': 700 }); }
+const MAPSEL = ['grey', 'jet', 'hsv', 'viridis', 'inferno', 'cividis'];
+/* ============================ Figure 1: what a colour map does to the data ============================ */
+function initFig1() {
+  const fig = document.getElementById('fig1'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, {}, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const NX = 150, NY = 100, AMP = 0.035;
+  const VT = (() => { let b = 0.5, bd = Infinity; for (let t = 0.08; t <= 0.9; t += 0.005) { const d = dE(CM.jet.fn(t), CM.jet.fn(t + AMP)); if (d < bd) { bd = d; b = t; } } return b; })();
+  const F = (() => { const b = new Float32Array(NX * NY); for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const x = i / NX, y = j / NY; b[j * NX + i] = 0.6 * Math.exp(-((x - 0.3) ** 2 + (y - 0.5) ** 2) / 0.04) + 0.45 * x + 0.12 * Math.sin(5 * y + 2 * x); } let lo = Infinity, hi = -Infinity; b.forEach(v => { lo = Math.min(lo, v); hi = Math.max(hi, v); }); for (let p = 0; p < b.length; p++) b[p] = (b[p] - lo) / (hi - lo); let best = 0, bd = 9; for (let j = 15; j < NY - 15; j++) for (let i = 15; i < NX - 15; i++) { const d = Math.abs(b[j * NX + i] - VT); if (d < bd) { bd = d; best = j * NX + i; } } const bi = best % NX, bj = Math.floor(best / NX), v0 = b[best]; for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) b[j * NX + i] += AMP * Math.exp(-((i - bi) ** 2 + (j - bj) ** 2) / (2 * 4.5 ** 2)); return { b, bi, bj, v0 }; })();
+  const PROF = {}; const prof = k => PROF[k] || (PROF[k] = profile(CM[k].fn));
+  const bumpDE = k => dE(CM[k].fn(F.v0), CM[k].fn(F.v0 + AMP));
+  const state = k => ({ k });
+  function lchart(x0, y0, w, h, keys, cols) { const A = plotAxes(g, { x0, y0, w, h, xr: [0, 1], yr: [0, 100], xt: [0, 0.5, 1], yt: [0, 50, 100], yl: 'lightness L*' }); keys.forEach((k, q) => { const P = prof(k); S(g, 'path', { d: P.L.map((v, i) => (i ? 'L' : 'M') + A.px(i / 255).toFixed(1) + ',' + A.py(v).toFixed(1)).join(''), fill: 'none', stroke: cols ? col(cols[q]) : 'currentColor', 'stroke-width': 2.2 }); }); return A; }
+  function dchart(x0, y0, w, h, k) { const P = prof(k), m = Math.max(...P.d) * 1.1; const A = plotAxes(g, { x0, y0, w, h, xr: [0, 1], yr: [0, m], xt: [0, 0.5, 1], yt: [0, Math.round(m / 2)], yl: 'ΔE per unit of data', xl: 'data value' }); S(g, 'path', { d: P.d.map((v, i) => (i ? 'L' : 'M') + A.px((i + 8) / 255).toFixed(1) + ',' + A.py(v).toFixed(1)).join(''), fill: 'none', stroke: col(PAL.purple), 'stroke-width': 2 }); }
+  function big(k) { imgBox(g, 40, 50, 360, 240, NX, NY, p => CM[k].fn(F.b[p])); cbar(g, 40, 302, 360, CM[k].fn, 0, 1, ''); lchart(460, 60, 150, 110, [k]); dchart(460, 220, 150, 110, k); }
+  const ring = (x0, y0, w, h) => S(g, 'circle', { cx: x0 + (F.bi + 0.5) / NX * w, cy: y0 + (F.bj + 0.5) / NY * h, r: 12 * w / 360 + 4, fill: 'none', stroke: 'white', 'stroke-width': 2, 'stroke-dasharray': '4 3' });
+  function panelFor(k, head, extra) { const P = prof(k); panelLines(panel, 650, 70, [[head, 't', 700], [P.mono ? 'lightness: monotonic ✓' : `lightness: not monotonic (${P.rev} turns) ✗`, 'tm ts', 700, P.mono ? col(PAL.green) : col(PAL.red)], [`ΔE per unit: max/min = ${fmt(P.uni, 1)}`, 'tm ts', 700, P.uni < 3 ? col(PAL.green) : col(PAL.red)], [`small bump (+${AMP} units): ΔE ${fmt(bumpDE(k), 1)}`, 'tm ts', 700, bumpDE(k) > 5 ? col(PAL.green) : col(PAL.red)], null, ...extra]); }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) { title(g, 40, 22, 'A smooth field (0 = low, 1 = high) in a grey colour map'); big('grey'); panelFor('grey', 'Grey', [['Order is obvious: darker = lower.', 'tm ts'], ['But only one dimension of colour', 'tm ts'], ['(lightness) is used.', 'tm ts']]); }
+    if (k === 1) { title(g, 40, 22, 'The same field in the rainbow “jet” colour map'); big('jet'); panelFor('jet', 'Rainbow (jet)', [['Bright cyan and yellow bands look', 'tm ts', 700, col(PAL.red)], ['like edges that are not in the data;', 'tm ts', 700, col(PAL.red)], ['where jet changes slowly,', 'tm ts', 700, col(PAL.red)], ['small features vanish.', 'tm ts', 700, col(PAL.red)]]); }
+    if (k === 2) { title(g, 40, 22, 'The same field in viridis (perceptually uniform)'); big('viridis'); panelFor('viridis', 'Viridis', [['Lightness rises steadily, and hue', 'tm ts'], ['changes too: more colours can be', 'tm ts'], ['told apart than in grey.', 'tm ts']]); }
+    if (k === 3) {
+      title(g, 40, 22, 'Side by side; the dashed ring marks a small bump in the data');
+      [['grey', 40], ['jet', 245], ['viridis', 450]].forEach(([m, x]) => { imgBox(g, x, 64, 185, 123, NX, NY, p => CM[m].fn(F.b[p]), CM[m].name); ring(x, 64, 185, 123); });
+      lchart(90, 225, 500, 120, ['grey', 'jet', 'viridis'], [PAL.grey, PAL.red, PAL.green]);
+      T(g, 600, 240, 'grey', 'tm ts', { fill: col(PAL.grey), 'font-weight': 700 }); T(g, 600, 258, 'jet', 'tm ts', { fill: col(PAL.red), 'font-weight': 700 }); T(g, 600, 276, 'viridis', 'tm ts', { fill: col(PAL.green), 'font-weight': 700 });
+      panelLines(panel, 650, 70, [['Lightness profiles', 't', 700], ['ΔE of the bump against its', 'tm ts'], ['surroundings:', 'tm ts'], [`grey ${fmt(bumpDE('grey'), 1)}, jet ${fmt(bumpDE('jet'), 1)}, viridis ${fmt(bumpDE('viridis'), 1)}`, 'tm ts', 700], null, ['ΔE ≈ 2.3 is a just-noticeable', 'tm ts'], ['difference between colours.', 'tm ts']]);
+    }
+    if (k === 4) { const m = prm.P.map; title(g, 40, 22, `The field in ${CM[m].name}`); big(m); panelFor(m, 'Your turn', []); }
+  }
+  function text(k) {
+    const m = prm.P.map, P = prof(m);
+    return ([
+      { h: 'A colour map turns numbers into colours', p: 'A colour map assigns a colour to each data value. In grey, darker means lower: the order is obvious, and equal steps in the data give roughly equal steps in lightness (L*, the perceived lightness in the CIELAB colour space).' },
+      { h: 'The rainbow adds false edges and hides real changes', p: `The rainbow “jet” map is not monotonic in lightness: it turns ${prof('jet').rev} times, with bright bands at cyan and yellow that look like boundaries in the data. Its colour change per data unit varies ${fmt(prof('jet').uni, 1)}-fold, so a small bump of +${AMP}, placed where jet changes most slowly, changes the colour by only ΔE ${fmt(bumpDE('jet'), 1)}.` },
+      { h: 'Perceptually uniform maps', p: `Viridis was designed so that equal data steps give nearly equal perceived steps (max/min ratio ${fmt(prof('viridis').uni, 1)}) and lightness rises monotonically. The same bump now changes the colour by ΔE ${fmt(bumpDE('viridis'), 1)}.` },
+      { h: 'Check a colour map by its profile', p: 'Two plots reveal most problems: lightness along the map (should be monotonic for ordered data) and colour difference per data step (should be roughly constant). The rainbow fails both, which explains the false bands and the hidden bump.' },
+      { h: 'Your turn', p: `${CM[m].name}: lightness ${P.mono ? 'monotonic' : `not monotonic (${P.rev} turns)`}, L* from ${fmt(P.Lmin, 0)} to ${fmt(P.Lmax, 0)}, ΔE per unit varies ${fmt(P.uni, 1)}-fold, bump ΔE ${fmt(bumpDE(m), 1)}.` }
+    ])[k];
+  }
+  CSV.fig1 = () => { const m = prm.P.map, P = prof(m); return 'data_value,R,G,B,L_star\n' + P.C.map((c, i) => `${(i / 255).toFixed(4)},${c[0]},${c[1]},${c[2]},${P.L[i].toFixed(2)}`).join('\n') + '\n'; };
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 2: a test image for colour maps ============================ */
+function initFig2() {
+  const fig = document.getElementById('fig2'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, {}, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const NX = 320, NY = 80, A0 = 0.05, LAM = 10;
+  /* ramp from 0.05 to 0.95 plus a sine ripple whose amplitude falls from A0 (top) to 0 (bottom) */
+  const V = Float32Array.from({ length: NX * NY }, (_, p) => { const i = p % NX, j = Math.floor(p / NX), a = A0 * (1 - j / (NY - 1)) ** 2; return 0.05 + 0.9 * i / (NX - 1) + a * Math.sin(2 * Math.PI * i / LAM); });
+  const RA = 0.02; /* ripple amplitude used for the contrast curve */
+  const contrast = k => Array.from({ length: 91 }, (_, i) => { const t = 0.05 + 0.9 * i / 90; return dE(CM[k].fn(t - RA), CM[k].fn(t + RA)); });
+  const C = {}; const con = k => C[k] || (C[k] = contrast(k));
+  const vis = k => { const c = con(k), med = quant(sortN(c), 0.5); return { min: Math.min(...c), max: Math.max(...c), ratio: Math.max(...c) / Math.min(...c), med, lowShare: c.filter(v => v < 0.5 * med).length / c.length }; };
+  const state = k => ({ k });
+  function test(x0, y0, w, h, k, lab0) { imgBox(g, x0, y0, w, h, NX, NY, p => CM[k].fn(V[p]), lab0); }
+  function cchart(x0, y0, w, h, keys, cols) { const m = Math.max(...keys.map(k => Math.max(...con(k)))) * 1.1; const A = plotAxes(g, { x0, y0, w, h, xr: [0, 1], yr: [0, m], xt: [0, 0.25, 0.5, 0.75, 1], yt: [0, Math.round(m / 2), Math.round(m)].filter((v, i, a) => a.indexOf(v) === i), xl: 'position on the ramp (data value)', yl: `ΔE of a ±${RA} ripple` }); keys.forEach((k, q) => S(g, 'path', { d: con(k).map((v, i) => (i ? 'L' : 'M') + A.px(0.05 + 0.9 * i / 90).toFixed(1) + ',' + A.py(v).toFixed(1)).join(''), fill: 'none', stroke: col(cols[q]), 'stroke-width': 2.2 })); return A; }
+  function single(k, head) { test(40, 56, 560, 140, k, null); cbar(g, 40, 206, 560, CM[k].fn, 0, 1, ''); cchart(80, 262, 520, 90, [k], [PAL.purple]); const v = vis(k); panelLines(panel, 650, 70, [[head, 't', 700], ['top: ripple ± 0.05, bottom: none', 'tm ts'], null, [`ripple contrast: ΔE ${fmt(v.min, 1)} – ${fmt(v.max, 1)}`, 'tm ts', 700], [`max ÷ min: ${fmt(v.ratio, 1)}`, 'tm ts', 700, v.ratio > 3 ? col(PAL.red) : col(PAL.green)], [`below half the median on ${fmt(100 * v.lowShare, 0)} %`, 'tm ts', 700, v.lowShare > 0.02 ? col(PAL.red) : col(PAL.green)], ['of the ramp', 'tm ts']]); }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) { title(g, 40, 22, 'Test image: a ramp with a ripple that fades from top to bottom (grey)'); single('grey', 'How to test a colour map'); }
+    if (k === 1) { title(g, 40, 22, 'Test image in jet'); single('jet', 'Rainbow (jet)'); }
+    if (k === 2) { title(g, 40, 22, 'Test image in viridis'); single('viridis', 'Viridis'); }
+    if (k === 3) {
+      title(g, 40, 22, 'Ripple contrast along the ramp for four colour maps');
+      const KS = ['grey', 'jet', 'hsv', 'viridis'], CS = [PAL.grey, PAL.red, PAL.orange, PAL.green];
+      KS.forEach((m, q) => test(40 + (q % 2) * 290, 52 + Math.floor(q / 2) * 82, 270, 56, m, null));
+      KS.forEach((m, q) => T(g, 40 + (q % 2) * 290, 48 + Math.floor(q / 2) * 82, CM[m].name, 'tm ts', { 'font-weight': 700, fill: col(CS[q]) }));
+      cchart(80, 240, 520, 110, KS, CS);
+      panelLines(panel, 650, 70, [['Uniform visibility?', 't', 700], ...KS.map((m, q) => [`${CM[m].name}: ΔE ${fmt(vis(m).min, 1)} – ${fmt(vis(m).max, 1)}`, 'tm ts', 700, col(CS[q])]), null, ['A good map shows the ripple', 'tm ts'], ['equally well everywhere.', 'tm ts']]);
+    }
+    if (k === 4) { const m = prm.P.map; title(g, 40, 22, `Test image in ${CM[m].name}`); single(m, 'Your turn'); }
+  }
+  function text(k) {
+    const m = prm.P.map, v = vis(m), vj = vis('jet'), vv = vis('viridis'), vg = vis('grey');
+    return ([
+      { h: 'A test image for colour maps', p: `The image is a linear ramp from 0.05 to 0.95 with a fine sine ripple added. At the top the ripple has amplitude ${A0}; it fades to zero at the bottom. A good colour map should show the ripple equally well along the whole ramp. In grey, a ±${RA} ripple gives ΔE ${fmt(vg.min, 1)} to ${fmt(vg.max, 1)}: low contrast, but nearly the same everywhere.` },
+      { h: 'Rainbow: uneven visibility', p: `In jet the ripple is much weaker in some parts of the ramp and exaggerated in others: ΔE from ${fmt(vj.min, 1)} to ${fmt(vj.max, 1)}, a ${fmt(vj.ratio, 0)}-fold range, and below half its median value on ${fmt(100 * vj.lowShare, 0)} % of the ramp. The same feature in the data is visible or invisible depending on its value.` },
+      { h: 'Viridis: even visibility', p: `In viridis the ripple has ΔE ${fmt(vv.min, 1)} to ${fmt(vv.max, 1)} along the whole ramp (a ${fmt(vv.ratio, 1)}-fold range): higher contrast than grey, and a feature of a given size looks similar wherever it occurs.` },
+      { h: 'Compare maps with the same test', p: 'Plotting the colour difference of a fixed ripple along the ramp is a quick, quantitative test (proposed by Kovesi). Rainbow maps show deep dips and peaks; perceptually uniform maps are nearly flat.' },
+      { h: 'Your turn', p: `${CM[m].name}: ripple ΔE ${fmt(v.min, 1)} to ${fmt(v.max, 1)} (max ÷ min ${fmt(v.ratio, 1)}), below half its median on ${fmt(100 * v.lowShare, 0)} % of the ramp.` }
+    ])[k];
+  }
+  CSV.fig2 = () => { const m = prm.P.map; return 'data_value,ripple_deltaE\n' + con(m).map((v, i) => `${(0.05 + 0.9 * i / 90).toFixed(3)},${v.toFixed(3)}`).join('\n') + '\n'; };
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 3: match the colour map to the data type ============================ */
+function initFig3() {
+  const fig = document.getElementById('fig3'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { mid: v => (v > 0 ? '+' : '') + fmt(v, 1) + ' °C' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const NX = 120, NY = 80;
+  const AN = Float32Array.from({ length: NX * NY }, (_, p) => { const x = (p % NX) / NX, y = Math.floor(p / NX) / NY; return 2.6 * Math.exp(-((x - 0.7) ** 2 + (y - 0.35) ** 2) / 0.03) - 1.1 * Math.exp(-((x - 0.25) ** 2 + (y - 0.7) ** 2) / 0.05) + 0.25 * Math.sin(6 * x) * Math.cos(4 * y); });
+  const LO = Math.min(...AN), HI = Math.max(...AN), MX = Math.max(-LO, HI), POS = Array.from(AN).filter(v => v > 0).length / AN.length;
+  const DIR = Float32Array.from({ length: NX * NY }, (_, p) => { const x = (p % NX) / NX, y = Math.floor(p / NX) / NY; return (((430 * x + 140 * Math.sin(2 * Math.PI * 1.2 * y) + 40 * Math.cos(2 * Math.PI * x * 1.5)) % 360) + 360) % 360; });
+  const CLS = (() => { const r = rng(3303), seeds = Array.from({ length: 16 }, (_, i) => [r(), r(), i % 6]); return Uint8Array.from({ length: NX * NY }, (_, p) => { const x = (p % NX) / NX, y = Math.floor(p / NX) / NY * 0.67; let b = 0, bd = 9; seeds.forEach((s, q) => { const d = (x - s[0]) ** 2 + (y - s[1] * 0.67) ** 2; if (d < bd) { bd = d; b = q; } }); return seeds[b][2]; }); })();
+  const CLN = ['forest', 'grassland', 'cropland', 'wetland', 'urban', 'water'];
+  const falseEdges = fn => { let n = 0, f = 0; for (let j = 0; j < NY; j++) for (let i = 0; i + 1 < NX; i++) { const a = DIR[j * NX + i], b = DIR[j * NX + i + 1]; let d = Math.abs(a - b); d = Math.min(d, 360 - d); if (d < 10) { n++; if (dE(fn(a / 360), fn(b / 360)) > 30) f++; } } return f; };
+  const FE_V = falseEdges(CM.viridis.fn), FE_C = falseEdges(CM.cyclic.fn);
+  const two = (v, m) => v < m ? 0.5 * (v - LO) / (m - LO) : 0.5 + 0.5 * (v - m) / (HI - m);
+  const catSeq = Array.from({ length: 6 }, (_, i) => CM.viridis.fn((i + 0.5) / 6));
+  const mdO = minPairDE(OKI), LS = catSeq.map(c => lab(c)[0]);
+  const state = k => ({ k });
+  const legendCat = (x0, y0, cols) => CLN.forEach((n, i) => { S(g, 'rect', { x: x0 + (i % 3) * 95, y: y0 + Math.floor(i / 3) * 20, width: 14, height: 14, fill: rgbStr(cols[i]) }); T(g, x0 + (i % 3) * 95 + 19, y0 + Math.floor(i / 3) * 20 + 11, n, 'tm ts'); });
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, 'Temperature anomaly (°C) in a sequential map');
+      imgBox(g, 40, 50, 450, 300, NX, NY, p => CM.viridis.fn((AN[p] - LO) / (HI - LO))); cbar(g, 40, 362, 300, CM.viridis.fn, LO, HI, '°C');
+      panelLines(panel, 650, 70, [['Sequential map, min to max', 't', 700], [`range ${fmt(LO, 1)} to ${fmt(HI, 1)} °C`, 'tm ts'], null, ['Where is the anomaly zero?', 'tm ts', 700, col(PAL.red)], ['Zero is just one teal shade', 'tm ts'], ['among many: warm and cold', 'tm ts'], ['areas cannot be told apart.', 'tm ts']]);
+    }
+    if (k === 1) {
+      title(g, 40, 22, 'The same anomaly in a diverging map centred on zero');
+      imgBox(g, 40, 50, 450, 300, NX, NY, p => CM.rdbu.fn(0.5 + AN[p] / (2 * MX))); cbar(g, 40, 362, 300, CM.rdbu.fn, -MX, MX, '°C');
+      panelLines(panel, 650, 70, [['Diverging map', 't', 700], ['white = 0, symmetric limits', 'tm ts'], [`± ${fmt(MX, 1)} °C`, 'tm ts'], null, [`warmer than normal: ${fmt(100 * POS, 0)} % of the area`, 'tm ts', 700], null, ['Two hues show the sign,', 'tm ts'], ['lightness shows the size.', 'tm ts']]);
+    }
+    if (k === 2) {
+      title(g, 40, 22, 'Wind direction (0–360°): a linear map vs a cyclic map');
+      imgBox(g, 40, 64, 280, 187, NX, NY, p => CM.viridis.fn(DIR[p] / 360), 'viridis (linear)'); imgBox(g, 340, 64, 280, 187, NX, NY, p => CM.cyclic.fn(DIR[p] / 360), 'cyclic');
+      cbar(g, 40, 262, 200, CM.viridis.fn, 0, 360, '°'); cbar(g, 340, 262, 200, CM.cyclic.fn, 0, 360, '°');
+      panelLines(panel, 650, 70, [['Cyclic data', 't', 700], ['359° and 1° are neighbours', 'tm ts'], null, ['neighbouring cells < 10° apart', 'tm ts'], ['but ΔE > 30 (false edges):', 'tm ts'], [`linear map: ${FE_V}`, 'tm ts', 700, col(PAL.red)], [`cyclic map: ${FE_C}`, 'tm ts', 700, col(PAL.green)]]);
+    }
+    if (k === 3) {
+      title(g, 40, 22, 'Land-cover classes: a sequential map vs a qualitative palette');
+      imgBox(g, 40, 64, 280, 187, NX, NY, p => catSeq[CLS[p]], 'sequential (viridis)'); imgBox(g, 340, 64, 280, 187, NX, NY, p => OKI[CLS[p]], 'qualitative (Okabe–Ito)');
+      legendCat(40, 270, catSeq); legendCat(340, 270, OKI);
+      panelLines(panel, 650, 70, [['Categories have no order', 't', 700], ['sequential: lightness L* rises', 'tm ts'], [`from ${fmt(LS[0], 0)} (forest) to ${fmt(LS[5], 0)} (water)`, 'tm ts', 700, col(PAL.red)], ['→ implies forest < … < water', 'tm ts', 700, col(PAL.red)], null, ['qualitative: distinct hues,', 'tm ts'], [`closest pair ΔE ${fmt(mdO, 0)}, no ranking`, 'tm ts', 700, col(PAL.green)]]);
+    }
+    if (k === 4) {
+      const m = prm.P.mid, red = Array.from(AN).filter(v => v > m).length / AN.length;
+      title(g, 40, 22, `Diverging map with its white midpoint at ${fmt(m, 1)} °C`);
+      imgBox(g, 40, 50, 450, 300, NX, NY, p => CM.rdbu.fn(two(AN[p], m))); cbar(g, 40, 362, 300, CM.rdbu.fn, LO, HI, '°C', 10);
+      T(g, 40 + 150, 386, `white = ${fmt(m, 1)}`, 'tm ts', { 'text-anchor': 'middle' });
+      panelLines(panel, 650, 70, [['Your turn: midpoint', 't', 700], [`shown as warm (red): ${fmt(100 * red, 0)} %`, 'tm ts', 700, Math.abs(red - POS) > 0.03 ? col(PAL.red) : col(PAL.green)], [`actually above 0 °C: ${fmt(100 * POS, 0)} %`, 'tm ts', 700], null, ['The midpoint must sit at the', 'tm ts'], ['meaningful reference value.', 'tm ts']]);
+    }
+  }
+  function text(k) {
+    const m = prm.P.mid, red = Array.from(AN).filter(v => v > m).length / AN.length;
+    return ([
+      { h: 'Ordered data with a meaningful centre', p: `Temperature anomalies are departures from normal, from ${fmt(LO, 1)} to ${fmt(HI, 1)} °C. A sequential map from minimum to maximum hides the most important value, zero: nothing distinguishes warmer from colder than normal.` },
+      { h: 'Diverging maps for data with a midpoint', p: `A diverging map uses two hues that meet at a light neutral colour placed at the reference value. With symmetric limits (±${fmt(MX, 1)} °C), equal departures look equally strong, and the ${fmt(100 * POS, 0)} % of the area that is warmer than normal is obvious.` },
+      { h: 'Cyclic data need cyclic maps', p: `Directions, phases and times of day wrap around. A linear map gives 359° and 1° opposite colours, drawing a false edge: here ${FE_V} pairs of neighbouring cells less than 10° apart differ by ΔE > 30. A cyclic map, whose ends meet, gives ${FE_C}.` },
+      { h: 'Categories need distinct, unordered colours', p: `Land-cover classes have no order. A sequential map imposes one: its lightness rises from ${fmt(LS[0], 0)} for forest to ${fmt(LS[5], 0)} for water, so readers see “more” and “less” where there is only “different”. A qualitative palette such as Okabe–Ito uses distinct hues (closest pair ΔE ${fmt(mdO, 0)}) without a ranking.` },
+      { h: 'Your turn', p: `With the white midpoint at ${fmt(m, 1)} °C, ${fmt(100 * red, 0)} % of the area appears warm, while ${fmt(100 * POS, 0)} % is actually above 0 °C.` }
+    ])[k];
+  }
+  CSV.fig3 = () => 'cell_x,cell_y,anomaly_C,direction_deg,landcover\n' + Array.from(AN, (v, p) => `${p % NX},${Math.floor(p / NX)},${v.toFixed(3)},${DIR[p].toFixed(1)},${CLN[CLS[p]]}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 4: colour-vision deficiency ============================ */
+function initFig4() {
+  const fig = document.getElementById('fig4'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, {}, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const NR = 20, NC = 12;
+  const HM = (() => { const r = rng(4404); return Array.from({ length: NR }, (_, i) => Array.from({ length: NC }, (_, j) => clamp((i < 7 ? (j < 6 ? 2 : -1.5) : i < 13 ? (j < 6 ? -2 : 1.8) : 0.3 * Math.sin(j)) + 0.6 * gauss(r), -3, 3))); })();
+  const PTS = (() => { const r = rng(4405), C = [[0.2, 0.25], [0.5, 0.2], [0.8, 0.3], [0.25, 0.72], [0.55, 0.65], [0.82, 0.75]]; const P = []; C.forEach((c, k) => { for (let i = 0; i < 28; i++) P.push([c[0] + 0.07 * gauss(r), c[1] + 0.07 * gauss(r), k]); }); return P; })();
+  const SETS = { bad: { div: CM.rdylgn.fn, cat: SET1, name: 'red–green map + default hues' }, good: { div: CM.puor.fn, cat: OKI, name: 'orange–purple map + Okabe–Ito' } };
+  const TYPES = { none: 'normal vision', deutan: 'deuteranopia', protan: 'protanopia', tritan: 'tritanopia' };
+  const endDE = (fn, cvd) => dE(simCVD(fn(0.1), cvd), simCVD(fn(0.9), cvd));
+  const state = k => ({ k });
+  function scene(set, cvd, x0 = 40) {
+    const S0 = SETS[set], cw = 250 / NC, ch = 220 / NR;
+    HM.forEach((row, i) => row.forEach((v, j) => S(g, 'rect', { x: x0 + j * cw, y: 60 + i * ch, width: cw + 0.3, height: ch + 0.3, fill: rgbStr(simCVD(S0.div((v + 3) / 6), cvd)) })));
+    S(g, 'rect', { x: x0, y: 60, width: 250, height: 220, class: 'nofill sm' }); T(g, x0, 54, 'gene expression (log fold change)', 'tm ts', { 'font-weight': 700 });
+    cbar(g, x0, 292, 250, t => simCVD(S0.div(t), cvd), -3, 3, '');
+    const sx = x0 + 280; S(g, 'rect', { x: sx, y: 60, width: 250, height: 220, class: 'nofill sm' }); T(g, sx, 54, 'six groups of samples', 'tm ts', { 'font-weight': 700 });
+    PTS.forEach(([x, y, c]) => S(g, 'circle', { cx: sx + x * 250, cy: 60 + y * 220, r: 4, fill: rgbStr(simCVD(S0.cat[c], cvd)), stroke: 'black', 'stroke-width': 0.4 }));
+    S0.cat.forEach((c, i) => { S(g, 'circle', { cx: sx + 10 + i * 40, cy: 300, r: 6, fill: rgbStr(simCVD(c, cvd)) }); T(g, sx + 19 + i * 40, 304, String.fromCharCode(65 + i), 'tm ts'); });
+  }
+  function stats(set, cvd) { const S0 = SETS[set]; return { cat: minPairDE(S0.cat, cvd), div: endDE(S0.div, cvd) }; }
+  function spanel(head, set, cvd, extra) { const s = stats(set, cvd); panelLines(panel, 650, 70, [[head, 't', 700], [TYPES[cvd], 'tm ts'], null, [`map ends (10 % vs 90 %): ΔE ${fmt(s.div, 0)}`, 'tm ts', 700, s.div < 40 ? col(PAL.red) : col(PAL.green)], [`(normal vision: ΔE ${fmt(stats(set, 'none').div, 0)})`, 'tm ts'], [`closest pair of group colours: ΔE ${fmt(s.cat, 0)}`, 'tm ts', 700, s.cat < 12 ? col(PAL.red) : col(PAL.green)], null, ...extra]); }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) { title(g, 40, 22, 'A typical figure with normal colour vision'); scene('bad', 'none'); spanel('Red–green diverging + default hues', 'bad', 'none', [['Everything is easy to tell', 'tm ts'], ['apart… for most readers.', 'tm ts']]); }
+    if (k === 1) { title(g, 40, 22, 'The same figure as seen with deuteranopia (simulated)'); scene('bad', 'deutan'); spanel('Simulated deuteranopia', 'bad', 'deutan', [['Up- and down-regulated genes', 'tm ts', 700, col(PAL.red)], ['look similar; red, green, orange', 'tm ts', 700, col(PAL.red)], ['and brown groups merge.', 'tm ts', 700, col(PAL.red)]]); }
+    if (k === 2) { title(g, 40, 22, 'Colour-blind-safe choices, also as seen with deuteranopia'); scene('good', 'deutan'); spanel('Orange–purple + Okabe–Ito', 'good', 'deutan', [['Blue–orange contrasts survive', 'tm ts'], ['all common deficiencies.', 'tm ts']]); }
+    if (k === 3) {
+      title(g, 40, 22, 'Closest pair of group colours (ΔE) under simulated colour-vision deficiencies');
+      const A = plotAxes(g, { x0: 80, y0: 60, w: 520, h: 270, xr: [0, 4], yr: [0, 60], yt: [0, 12, 30, 60], yl: 'ΔE of closest pair' });
+      Object.keys(TYPES).forEach((t, i) => { ['bad', 'good'].forEach((st2, q) => { const v = stats(st2, t).cat; S(g, 'rect', { x: A.px(i + 0.2 + q * 0.32), y: A.py(Math.min(v, 60)), width: A.px(0.28) - A.px(0), height: A.py(0) - A.py(Math.min(v, 60)), fill: q ? col(PAL.blue) : col(PAL.red), 'fill-opacity': 0.75 }); T(g, A.px(i + 0.34 + q * 0.32), A.py(Math.min(v, 60)) - 5, fmt(v, 0), 'tm ts', { 'text-anchor': 'middle' }); }); T(g, A.px(i + 0.5), 352, TYPES[t], 'tm ts', { 'text-anchor': 'middle' }); });
+      S(g, 'line', { x1: A.px(0), x2: A.px(4), y1: A.py(12), y2: A.py(12), stroke: 'currentColor', 'stroke-dasharray': '5 3' });
+      panelLines(panel, 650, 70, [['Default hues vs Okabe–Ito', 't', 700], ['red bars: default (Set1)', 'tm ts', 700, col(PAL.red)], ['blue bars: Okabe–Ito', 'tm ts', 700, col(PAL.blue)], ['dashed: ΔE 12, a rough limit for', 'tm ts'], ['colours that must be named apart', 'tm ts']]);
+    }
+    if (k === 4) { const cvd = prm.P.cvd, set = prm.P.set; title(g, 40, 22, `${SETS[set].name}, ${TYPES[cvd]}`); scene(set, cvd); spanel('Your turn', set, cvd, []); }
+  }
+  function text(k) {
+    const b0 = stats('bad', 'none'), b1 = stats('bad', 'deutan'), g1 = stats('good', 'deutan'), cvd = prm.P.cvd, set = prm.P.set, u = stats(set, cvd);
+    return ([
+      { h: 'A figure that works for most readers', p: `A heat map in a red–green diverging map and a scatter plot with six default hues. With normal colour vision the two ends of the map differ by ΔE ${fmt(b0.div, 0)} and the closest two group colours by ΔE ${fmt(b0.cat, 0)}.` },
+      { h: 'Simulated deuteranopia', p: `Among people of Northern European ancestry, about 1 in 12 men and 1 in 200 women have a red–green colour-vision deficiency. Simulated for deuteranopia, the map ends differ by only ΔE ${fmt(b1.div, 0)} instead of ${fmt(b0.div, 0)}, so up- and down-regulated genes become hard to tell apart, and the closest group colours drop to ΔE ${fmt(b1.cat, 0)}.` },
+      { h: 'Choose colour-blind-safe colours', p: `An orange–purple diverging map and the Okabe–Ito palette keep their differences under deuteranopia: ΔE ${fmt(g1.div, 0)} between the map ends and ${fmt(g1.cat, 0)} for the closest groups. Using lightness differences in addition to hue makes colours robust.` },
+      { h: 'Check all deficiency types', p: 'Simulations of protanopia, deuteranopia and tritanopia (here using the model of Machado and colleagues) show which colours collapse. A palette should keep its colours distinct under all three, and labels or shapes can back up colour where it matters.' },
+      { h: 'Your turn', p: `${SETS[set].name}, ${TYPES[cvd]}: map ends ΔE ${fmt(u.div, 0)}, closest group colours ΔE ${fmt(u.cat, 0)}.` }
+    ])[k];
+  }
+  CSV.fig4 = () => { const L = ['none', 'deutan', 'protan', 'tritan']; return 'palette,vision,closest_pair_deltaE,map_ends_deltaE\n' + ['bad', 'good'].map(s => L.map(t => { const v = stats(s, t); return `${SETS[s].name},${TYPES[t]},${v.cat.toFixed(2)},${v.div.toFixed(2)}`; }).join('\n')).join('\n') + '\n'; };
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 5: mapping the data range onto the colour map ============================ */
+function initFig5() {
+  const fig = document.getElementById('fig5'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { clip: v => fmt(v, 1) + ' percentile' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const NX = 180, NY = 120, N = NX * NY;
+  const IMG = (() => { const r = rng(5505), a = new Float32Array(N); for (let p = 0; p < N; p++) { const x = (p % NX) / NX, y = Math.floor(p / NX) / NY; a[p] = 10 + 2 * gauss(r) + 18 * Math.exp(-((x - 0.45) ** 2 / 0.03 + (y - 0.5) ** 2 / 0.012)) + 9 * Math.exp(-((x - 0.7) ** 2 + (y - 0.3) ** 2) / 0.004); } for (let s = 0; s < 60; s++) { const cx = r() * NX, cy = r() * NY, b = 40 * Math.pow(r(), -1.4); for (let j = Math.max(0, Math.floor(cy - 5)); j < Math.min(NY, cy + 5); j++) for (let i = Math.max(0, Math.floor(cx - 5)); i < Math.min(NX, cx + 5); i++) a[j * NX + i] += b * Math.exp(-((i - cx) ** 2 + (j - cy) ** 2) / 2.2); } return a; })();
+  const SRT = sortN(IMG), MIN = SRT[0], MAX = SRT[N - 1];
+  const pct = q => quant(SRT, q / 100);
+  const bgMed = (() => { const v = []; for (let p = 0; p < N; p++) { const x = (p % NX) / NX, y = Math.floor(p / NX) / NY; if (x < 0.15 && y > 0.75) v.push(IMG[p]); } return quant(sortN(v), 0.5); })(), nebMed = IMG[Math.floor(0.5 * NY) * NX + Math.floor(0.45 * NX)];
+  const MAPS = {
+    lin: { name: 'linear, min to max', f: v => (v - MIN) / (MAX - MIN) },
+    clip: { name: 'linear, clipped', f: (v, c) => { const lo = pct(0.5), hi = pct(c); return clamp((v - lo) / (hi - lo), 0, 1); } },
+    asinh: { name: 'asinh (log-like)', f: (v, c) => { const lo = pct(0.5), hi = pct(c), s = 3; return clamp(Math.asinh(Math.max(0, v - lo) / s) / Math.asinh((hi - lo) / s), 0, 1); } },
+    histeq: { name: 'histogram equalisation', f: v => { let a = 0, b = N - 1; while (a < b) { const m = (a + b) >> 1; if (SRT[m] < v) a = m + 1; else b = m; } return a / (N - 1); } }
+  };
+  const stat = (k, c) => { const f = v => MAPS[k].f(v, c); let dark = 0; for (let p = 0; p < N; p++) if (f(IMG[p]) < 0.1) dark++; const fn = CM.inferno.fn; return { dark: dark / N, neb: dE(fn(f(nebMed)), fn(f(bgMed))), sat: Array.from(IMG).filter(v => f(v) >= 0.999).length / N }; };
+  const state = k => ({ k });
+  function show(k, c, x0 = 40, y0 = 50, w = 390, h = 260) { const f = v => MAPS[k].f(v, c); imgBox(g, x0, y0, w, h, NX, NY, p => CM.inferno.fn(f(IMG[p]))); }
+  function hist(k, c, x0, y0, w, h) { const f = v => MAPS[k].f(v, c), b = Array(40).fill(0); IMG.forEach(v => b[Math.min(39, Math.floor(f(v) * 40))]++); const m = Math.max(...b); const A = plotAxes(g, { x0, y0, w, h, xr: [0, 1], yr: [0, 1], xt: [0, 0.5, 1], yt: [], xl: 'position on the colour map', yl: 'pixels (√ scale)' }); b.forEach((n, i) => S(g, 'rect', { x: A.px(i / 40) + 0.3, y: A.py(Math.sqrt(n / m)), width: A.px(1 / 40) - A.px(0) - 0.6, height: A.py(0) - A.py(Math.sqrt(n / m)), fill: rgbStr(CM.inferno.fn((i + 0.5) / 40)), stroke: 'currentColor', 'stroke-width': 0.3 })); }
+  function sp(head, k, c, extra) { const s = stat(k, c); panelLines(panel, 650, 70, [[head, 't', 700], [`pixels in the darkest 10 % of`, 'tm ts'], [`the colour map: ${fmt(100 * s.dark, 0)} %`, 'tm ts', 700, s.dark > 0.5 ? col(PAL.red) : col(PAL.green)], [`nebula vs sky: ΔE ${fmt(s.neb, 0)}`, 'tm ts', 700, s.neb < 15 ? col(PAL.red) : col(PAL.green)], [`saturated pixels: ${fmt(100 * s.sat, 2)} %`, 'tm ts'], null, ...extra]); }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const one = (m, c, ttl, head, extra) => { title(g, 40, 22, ttl); show(m, c); hist(m, c, 470, 70, 150, 220); sp(head, m, c, extra); };
+    if (k === 0) one('lin', 0, 'A synthetic telescope image, minimum to maximum mapped linearly (inferno)', 'Linear, full range', [['A few bright stars use up', 'tm ts'], ['almost the whole colour map.', 'tm ts']]);
+    if (k === 1) one('clip', 99.5, 'Linear, with the range clipped at the 0.5 and 99.5 percentiles', 'Clipped range', [['The faint nebula appears; the', 'tm ts'], ['brightest stars saturate.', 'tm ts']]);
+    if (k === 2) one('asinh', 99.9, 'asinh stretch: linear near the sky level, logarithmic for bright stars', 'Non-linear stretch', [['Faint and bright structure', 'tm ts'], ['both visible; the colour bar', 'tm ts'], ['is no longer linear.', 'tm ts']]);
+    if (k === 3) one('histeq', 0, 'Histogram equalisation: every colour used by the same number of pixels', 'Histogram equalisation', [['Maximum detail, but noise is', 'tm ts', 700, col(PAL.red)], ['amplified and equal colour', 'tm ts', 700, col(PAL.red)], ['steps mean unequal data steps.', 'tm ts', 700, col(PAL.red)]]);
+    if (k === 4) { const m = prm.P.scale, c = prm.P.clip; one(m, c, `${MAPS[m].name}${m === 'clip' || m === 'asinh' ? `, upper limit at the ${fmt(c, 1)} percentile` : ''}`, 'Your turn', []); }
+  }
+  function text(k) {
+    const s0 = stat('lin', 0), s1 = stat('clip', 99.5), s2 = stat('asinh', 99.9), m = prm.P.scale, c = prm.P.clip, su = stat(m, c);
+    return ([
+      { h: 'The data range decides what is visible', p: `Astronomical images, rainfall and population data are highly skewed. Mapping the minimum to maximum linearly gives most of the colour map to a few bright stars: ${fmt(100 * s0.dark, 0)} % of pixels fall into the darkest tenth, and the faint nebula differs from the sky by only ΔE ${fmt(s0.neb, 0)}.` },
+      { h: 'Clip the range', p: `Setting the limits at the 0.5 and 99.5 percentiles gives faint structure a larger share of the colours: the nebula now differs from the sky by ΔE ${fmt(s1.neb, 0)}, although most sky pixels are still dark. The price is ${fmt(100 * s1.sat, 1)} % saturated pixels, which must be stated (for example with an arrow on the colour bar).` },
+      { h: 'Use a non-linear scale', p: `An asinh (or logarithmic) stretch compresses bright values and expands faint ones: nebula ΔE ${fmt(s2.neb, 0)}, with only ${fmt(100 * s2.sat, 2)} % saturated. The colour bar must show the non-linear tick values.` },
+      { h: 'Histogram equalisation', p: 'Assigning each colour to the same number of pixels uses the whole map evenly and shows the most detail, but it also amplifies noise, and equal colour steps no longer mean equal data steps. It is good for exploring, risky for quantitative figures.' },
+      { h: 'Your turn', p: `${MAPS[m].name}: ${fmt(100 * su.dark, 0)} % of pixels in the darkest tenth, nebula ΔE ${fmt(su.neb, 0)}, ${fmt(100 * su.sat, 2)} % saturated.` }
+    ])[k];
+  }
+  CSV.fig5 = () => 'x,y,intensity\n' + Array.from(IMG, (v, p) => `${p % NX},${Math.floor(p / NX)},${v.toFixed(2)}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 6: continuous vs classed colour ============================ */
+function initFig6() {
+  const fig = document.getElementById('fig6'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { n: v => v + ' classes' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const NX = 120, NY = 80, N = NX * NY;
+  const R = (() => { const r = rng(6606), K = Array.from({ length: 9 }, () => [r(), r(), 0.04 + 0.1 * r(), 0.5 + r()]); return Float32Array.from({ length: N }, (_, p) => { const x = (p % NX) / NX, y = Math.floor(p / NX) / NY; let z = 0; K.forEach(([a, b, s, w]) => z += w * Math.exp(-((x - a) ** 2 + (y - b) ** 2) / (2 * s * s))); return 300 + 150 * Math.exp(z) + 400 * x + 150 * y; }); })();
+  const SR = sortN(R), LO = SR[0], HI = SR[N - 1];
+  const AP = [Math.floor(0.55 * NY) * NX + Math.floor(0.8 * NX)], AV = R[AP[0]];
+  const breaks = (n, m) => m === 'quant' ? Array.from({ length: n - 1 }, (_, i) => quant(SR, (i + 1) / n)) : Array.from({ length: n - 1 }, (_, i) => LO + (HI - LO) * (i + 1) / n);
+  const clsOf = (v, B) => { let c = 0; while (c < B.length && v >= B[c]) c++; return c; };
+  function classify(n, m) { const B = breaks(n, m), C = Uint8Array.from(R, v => clsOf(v, B)), cnt = Array(n).fill(0); C.forEach(c => cnt[c]++); const edges = [LO, ...B, HI]; let e = 0; R.forEach((v, p) => { const c = C[p]; e += (v - (edges[c] + edges[c + 1]) / 2) ** 2; }); return { B, C, cnt, edges, rms: Math.sqrt(e / N), big: Math.max(...cnt) / N }; }
+  const colC = (c, n) => CM.viridis.fn(n === 1 ? 0.5 : c / (n - 1));
+  const lookup = () => { const c0 = CM.viridis.fn((AV - LO) / (HI - LO)); let lo = AV, hi = AV; const step = (HI - LO) / 2000; while (lo > LO && dE(CM.viridis.fn((lo - step - LO) / (HI - LO)), c0) < 3) lo -= step; while (hi < HI && dE(CM.viridis.fn((hi + step - LO) / (HI - LO)), c0) < 3) hi += step; return hi - lo; };
+  const LK = lookup();
+  const state = k => ({ k });
+  const X0 = 40, Y0 = 50, W = 420, H = 280;
+  function contours(C) { let d = ''; const cw = W / NX, ch = H / NY; for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const p = j * NX + i; if (i + 1 < NX && C[p] !== C[p + 1]) d += `M${(X0 + (i + 1) * cw).toFixed(1)},${(Y0 + j * ch).toFixed(1)}v${ch.toFixed(1)}`; if (j + 1 < NY && C[p] !== C[p + NX]) d += `M${(X0 + i * cw).toFixed(1)},${(Y0 + (j + 1) * ch).toFixed(1)}h${cw.toFixed(1)}`; } S(g, 'path', { d, stroke: 'black', 'stroke-width': 0.8, 'stroke-opacity': 0.6, fill: 'none' }); }
+  function markA() { const x = X0 + (AP[0] % NX + 0.5) / NX * W, y = Y0 + (Math.floor(AP[0] / NX) + 0.5) / NY * H; S(g, 'circle', { cx: x, cy: y, r: 7, fill: 'none', stroke: 'white', 'stroke-width': 2.5 }); T(g, x + 10, y + 4, 'A', 't', { 'font-weight': 700, fill: 'white', stroke: 'black', 'stroke-width': 2.5, 'paint-order': 'stroke' }); }
+  function legend(K, n) { const w = 160, x0 = 480, y0 = 60, h = 240; K.edges.forEach((e, i) => { if (i < n) { const y1 = y0 + h - (i + 1) * h / n; S(g, 'rect', { x: x0, y: y1, width: 26, height: h / n, fill: rgbStr(colC(i, n)) }); T(g, x0 + 34, y1 + h / n / 2 + 4, `${fmt(K.edges[i], 0)}–${fmt(K.edges[i + 1], 0)}  (${fmt(100 * K.cnt[i] / N, 0)} %)`, 'tm ts', { 'font-size': 11 }); } }); T(g, x0, y0 - 8, 'mm  (share of area)', 'tm ts', { 'font-weight': 700 }); }
+  function classed(n, m, ttl, head, extra, cont) { const K = classify(n, m); title(g, 40, 22, ttl); imgBox(g, X0, Y0, W, H, NX, NY, p => colC(K.C[p], n)); if (cont) contours(K.C); markA(); legend(K, n); const ca = clsOf(AV, K.B); panelLines(panel, 650, 70, [[head, 't', 700], [`largest class: ${fmt(100 * K.big, 0)} % of the area`, 'tm ts', 700, K.big > 0.5 ? col(PAL.red) : null], [`RMS error of class midpoints: ${fmt(K.rms, 1)} mm`, 'tm ts'], [`A lies in class ${fmt(K.edges[ca], 0)}–${fmt(K.edges[ca + 1], 0)} mm`, 'tm ts', 700], null, ...extra]); return K; }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, 'Annual rainfall (mm) in a continuous colour map');
+      imgBox(g, X0, Y0, W, H, NX, NY, p => CM.viridis.fn((R[p] - LO) / (HI - LO))); markA(); cbar(g, X0, 342, 300, CM.viridis.fn, LO, HI, 'mm');
+      panelLines(panel, 650, 70, [['Continuous', 't', 700], [`value at A: ${fmt(AV, 0)} mm`, 'tm ts', 700], ['colours within ΔE 3 of A span', 'tm ts'], [`${fmt(LK, 0)} mm on the colour bar`, 'tm ts', 700, col(PAL.red)], null, ['Shows every gradient, but values', 'tm ts'], ['can only be read approximately.', 'tm ts']]);
+    }
+    if (k === 1) classed(5, 'eq', 'Five equal-interval classes', 'Equal intervals', [['Easy to read off, but skewed', 'tm ts'], ['data fill the lowest class.', 'tm ts']]);
+    if (k === 2) classed(5, 'quant', 'Five quantile classes (each covers 20 % of the area)', 'Quantiles', [['Every class used equally; class', 'tm ts'], ['widths differ greatly, and the', 'tm ts'], ['picture changes completely.', 'tm ts']]);
+    if (k === 3) classed(9, 'eq', 'Nine equal-interval classes with contour lines', 'Contour bands', [['Lines mark exact class edges;', 'tm ts'], ['bands still show the gradient.', 'tm ts']], true);
+    if (k === 4) { const n = prm.P.n, m = prm.P.method, Kq = classify(n, 'quant'), Ke = classify(n, 'eq'); let ch = 0; for (let p = 0; p < N; p++) if (Kq.C[p] !== Ke.C[p]) ch++; classed(n, m, `${n} ${m === 'quant' ? 'quantile' : 'equal-interval'} classes`, 'Your turn', [[`cells in different classes under`, 'tm ts'], [`equal vs quantile breaks: ${fmt(100 * ch / N, 0)} %`, 'tm ts', 700]], n <= 9); }
+  }
+  function text(k) {
+    const e5 = classify(5, 'eq'), q5 = classify(5, 'quant'), n = prm.P.n, m = prm.P.method, K = classify(n, m);
+    return ([
+      { h: 'Continuous colour: every gradient, imprecise values', p: `A continuous map of skewed rainfall (${fmt(LO, 0)} to ${fmt(HI, 0)} mm) shows every gradient. Reading a value is imprecise: colours that differ from the colour at point A by less than ΔE 3, about a just-noticeable difference, cover ${fmt(LK, 0)} mm of the colour bar.` },
+      { h: 'Classes: equal intervals', p: `Five classes of equal width make values easy to read off the legend, but because the data are skewed, ${fmt(100 * e5.big, 0)} % of the area falls into one class, and detail there disappears.` },
+      { h: 'Classes: quantiles', p: `Quantile breaks give each class 20 % of the area, so all colours are used. The class widths now range from ${fmt(Math.min(...q5.edges.slice(1).map((e, i) => e - q5.edges[i])), 0)} to ${fmt(Math.max(...q5.edges.slice(1).map((e, i) => e - q5.edges[i])), 0)} mm, and the map looks very different from the equal-interval one. The choice of breaks shapes the message.` },
+      { h: 'Contour bands', p: 'Many classes plus contour lines combine the strengths: the bands show the gradient, the lines show exact class boundaries. Classed maps also make it easier to match colours with the legend.' },
+      { h: 'Your turn', p: `${n} ${m === 'quant' ? 'quantile' : 'equal-interval'} classes: largest class ${fmt(100 * K.big, 0)} % of the area, RMS error of class midpoints ${fmt(K.rms, 1)} mm.` }
+    ])[k];
+  }
+  CSV.fig6 = () => 'cell_x,cell_y,rain_mm\n' + Array.from(R, (v, p) => `${p % NX},${Math.floor(p / NX)},${v.toFixed(1)}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 7: colouring several channels at once ============================ */
+function initFig7() {
+  const fig = document.getElementById('fig7'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, {}, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const NX = 150, NY = 100, N = NX * NY;
+  const CH = (() => { const r = rng(7707), nuc = new Float32Array(N), A = new Float32Array(N), B = new Float32Array(N); const add = (arr, cx, cy, s, a) => { for (let j = Math.max(0, Math.floor(cy - 3 * s)); j < Math.min(NY, cy + 3 * s); j++) for (let i = Math.max(0, Math.floor(cx - 3 * s)); i < Math.min(NX, cx + 3 * s); i++) arr[j * NX + i] += a * Math.exp(-((i - cx) ** 2 + (j - cy) ** 2) / (2 * s * s)); }; const cells = Array.from({ length: 9 }, (_, i) => [15 + (i % 3) * 50 + 12 * r(), 15 + Math.floor(i / 3) * 33 + 6 * r()]); cells.forEach(([x, y]) => { add(nuc, x, y, 6, 1); for (let s = 0; s < 6; s++) { const a = r() * 2 * Math.PI, d = 9 + 5 * r(), sx = x + d * Math.cos(a), sy = y + d * Math.sin(a), kind = r(); if (kind < 0.4) add(A, sx, sy, 1.6, 1); else if (kind < 0.7) add(B, sx, sy, 1.6, 1); else { add(A, sx, sy, 1.6, 1); add(B, sx + 0.5, sy, 1.6, 0.9); } } }); for (let p = 0; p < N; p++) { nuc[p] += 0.03 * gauss(r); A[p] += 0.03 * gauss(r); B[p] += 0.03 * gauss(r); } const nm = a => { const m = Math.max(...a); for (let p = 0; p < N; p++) a[p] = clamp(a[p] / m, 0, 1); }; nm(nuc); nm(A); nm(B); return { A, B, nuc }; })();
+  const SCH = { rgb: { name: 'red / green / blue', a: [255, 0, 0], b: [0, 255, 0], n: [0, 0, 255] }, mg: { name: 'magenta / green / grey-blue', a: [255, 0, 255], b: [0, 255, 0], n: [60, 60, 130] } };
+  const TY = { none: 'normal vision', deutan: 'deuteranopia', protan: 'protanopia', tritan: 'tritanopia' };
+  const mix = (sch, a, b, n) => { const s = SCH[sch]; return [0, 1, 2].map(k => Math.round(clamp(a * s.a[k] + b * s.b[k] + n * s.n[k], 0, 255))); };
+  const comp = (sch, cvd) => p => simCVD(mix(sch, CH.A[p], CH.B[p], CH.nuc[p]), cvd);
+  const keyC = sch => ({ A: mix(sch, 1, 0, 0), B: mix(sch, 0, 1, 0), AB: mix(sch, 1, 1, 0) });
+  const met = (sch, cvd) => { const K = keyC(sch), f = c => simCVD(c, cvd); return { ab: dE(f(K.A), f(K.B)), ov: Math.min(dE(f(K.AB), f(K.A)), dE(f(K.AB), f(K.B))) }; };
+  const coloc = (() => { let a = 0, ab = 0; for (let p = 0; p < N; p++) if (CH.A[p] > 0.4) { a++; if (CH.B[p] > 0.4) ab++; } return ab / a; })();
+  const state = k => ({ k });
+  function key(x0, y0, sch, cvd) { const K = keyC(sch); [['A', K.A], ['B', K.B], ['A + B', K.AB]].forEach(([n, c], i) => { S(g, 'rect', { x: x0 + i * 80, y: y0, width: 16, height: 16, fill: rgbStr(simCVD(c, cvd)), stroke: 'currentColor', 'stroke-width': 0.5 }); T(g, x0 + i * 80 + 22, y0 + 13, n, 'tm ts'); }); }
+  function mp(head, sch, cvd, extra) { const m = met(sch, cvd); panelLines(panel, 650, 70, [[head, 't', 700], [`${SCH[sch].name}, ${TY[cvd]}`, 'tm ts'], null, [`A-only vs B-only: ΔE ${fmt(m.ab, 0)}`, 'tm ts', 700, m.ab < 40 ? col(PAL.red) : col(PAL.green)], [`overlap vs nearest single: ΔE ${fmt(m.ov, 0)}`, 'tm ts', 700, m.ov < 30 ? col(PAL.red) : col(PAL.green)], null, ...extra]); }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, 'Three fluorescence channels of the same cells (grey)');
+      [['nuclei', CH.nuc], ['protein A', CH.A], ['protein B', CH.B]].forEach(([n, a], i) => imgBox(g, 40 + i * 200, 64, 185, 123, NX, NY, p => BM.cmap('grey', a[p]), n));
+      panelLines(panel, 650, 70, [['One image per channel', 't', 700], ['each channel scaled 0–1', 'tm ts'], null, [`${fmt(100 * coloc, 0)} % of bright A pixels`, 'tm ts', 700], ['are also bright in B', 'tm ts'], null, ['Comparing positions between', 'tm ts'], ['separate panels is slow.', 'tm ts']]);
+    }
+    if (k === 1) { title(g, 40, 22, 'Composite: A in red, B in green, nuclei in blue'); imgBox(g, 40, 50, 405, 270, NX, NY, comp('rgb', 'none')); key(40, 336, 'rgb', 'none'); mp('Additive composite', 'rgb', 'none', [['Overlap of red and green', 'tm ts'], ['looks yellow.', 'tm ts']]); }
+    if (k === 2) { title(g, 40, 22, 'The red/green composite with simulated deuteranopia'); imgBox(g, 40, 50, 405, 270, NX, NY, comp('rgb', 'deutan')); key(40, 336, 'rgb', 'deutan'); mp('Red/green fails', 'rgb', 'deutan', [['A, B and overlap become', 'tm ts', 700, col(PAL.red)], ['similar olive-yellow shades.', 'tm ts', 700, col(PAL.red)]]); }
+    if (k === 3) {
+      title(g, 40, 22, 'Magenta / green composite: normal vision and deuteranopia');
+      imgBox(g, 40, 64, 280, 187, NX, NY, comp('mg', 'none'), 'normal vision'); imgBox(g, 340, 64, 280, 187, NX, NY, comp('mg', 'deutan'), 'deuteranopia');
+      key(40, 268, 'mg', 'none'); key(340, 268, 'mg', 'deutan');
+      mp('Magenta and green', 'mg', 'deutan', [['Overlap becomes white in both.', 'tm ts'], ['Show single channels in grey', 'tm ts'], ['next to the composite.', 'tm ts']]);
+    }
+    if (k === 4) { const sch = prm.P.scheme, cvd = prm.P.cvd; title(g, 40, 22, `Composite: ${SCH[sch].name}, ${TY[cvd]}`); imgBox(g, 40, 50, 405, 270, NX, NY, comp(sch, cvd)); key(40, 336, sch, cvd); mp('Your turn', sch, cvd, []); }
+  }
+  function text(k) {
+    const r0 = met('rgb', 'none'), r1 = met('rgb', 'deutan'), m1 = met('mg', 'deutan'), sch = prm.P.scheme, cvd = prm.P.cvd, u = met(sch, cvd);
+    return ([
+      { h: 'Several channels, one image?', p: `Microscopy, remote sensing and medical imaging often record several channels of the same scene. Here two proteins (A and B) and the nuclei are imaged separately; ${fmt(100 * coloc, 0)} % of the bright A pixels are also bright in B. Grey panels are faithful but make positions hard to compare.` },
+      { h: 'Additive colour composites', p: `Assigning each channel to a primary colour and adding them creates a composite in which overlap appears as a mixed colour: red + green = yellow. With normal vision, A-only and B-only differ by ΔE ${fmt(r0.ab, 0)}.` },
+      { h: 'Red and green fail for many readers', p: `Simulated deuteranopia reduces the difference between A-only and B-only to ΔE ${fmt(r1.ab, 0)}, and the yellow overlap is no longer distinctive (ΔE ${fmt(r1.ov, 0)} to the nearest single channel).` },
+      { h: 'Magenta and green', p: `Replacing red by magenta keeps the channels distinct under deuteranopia (ΔE ${fmt(m1.ab, 0)}) and turns overlap white. Showing each channel in grey next to the composite makes the figure readable for everyone.` },
+      { h: 'Your turn', p: `${SCH[sch].name}, ${TY[cvd]}: A vs B ΔE ${fmt(u.ab, 0)}, overlap vs nearest single channel ΔE ${fmt(u.ov, 0)}.` }
+    ])[k];
+  }
+  CSV.fig7 = () => 'x,y,nuclei,protein_A,protein_B\n' + Array.from(CH.A, (v, p) => `${p % NX},${Math.floor(p / NX)},${CH.nuc[p].toFixed(3)},${v.toFixed(3)},${CH.B[p].toFixed(3)}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 8: perception — context and shading ============================ */
+function initFig8() {
+  const fig = document.getElementById('fig8'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { az: v => v + '°' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const NX = 160, NY = 107, N = NX * NY, SH = 0.6;
+  const DEM = (() => { const r = rng(8808), K = Array.from({ length: 14 }, () => [r(), r(), 0.04 + 0.12 * r(), (r() - 0.08) * 800]); const a = Float32Array.from({ length: N }, (_, p) => { const x = (p % NX) / NX, y = Math.floor(p / NX) / NY; let z = 300 + 500 * x; K.forEach(([cx, cy, s, h]) => z += h * Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (2 * s * s))); return z; }); return a; })();
+  const ZL = Math.min(...DEM), ZH = Math.max(...DEM), zt = p => (DEM[p] - ZL) / (ZH - ZL);
+  function shade(az) { const a = az * Math.PI / 180, alt = 45 * Math.PI / 180, lx = Math.sin(a) * Math.cos(alt), ly = -Math.cos(a) * Math.cos(alt), lz = Math.sin(alt), sc = 1 / 70; return Float32Array.from({ length: N }, (_, p) => { const i = p % NX, j = Math.floor(p / NX), dx = (DEM[j * NX + Math.min(NX - 1, i + 1)] - DEM[j * NX + Math.max(0, i - 1)]) * sc / 2, dy = (DEM[Math.min(NY - 1, j + 1) * NX + i] - DEM[Math.max(0, j - 1) * NX + i]) * sc / 2, nl = Math.hypot(dx, dy, 1); return clamp((-dx * lx - dy * ly + lz) / nl, 0, 1); }); }
+  const SHC = {}; const sh = az => SHC[az] || (SHC[az] = shade(az));
+  const MP = { viridis: { name: 'viridis', fn: CM.viridis.fn }, isolum: { name: 'isoluminant hues', fn: t => BM.cmap('isolum', t) }, jet: { name: 'jet', fn: CM.jet.fn }, none: { name: 'no colour (grey)', fn: () => [200, 200, 200] } };
+  const render = (m, az) => { const S0 = sh(az), f = MP[m].fn; return p => f(zt(p)).map(v => Math.round(v * (1 - SH + SH * S0[p]))); };
+  const corr2 = (a, b) => { const ma = mean(a), mb = mean(b); let s = 0, sa = 0, sb = 0; for (let i = 0; i < a.length; i++) { s += (a[i] - ma) * (b[i] - mb); sa += (a[i] - ma) ** 2; sb += (b[i] - mb) ** 2; } return s / Math.sqrt(sa * sb); };
+  const IDX = Array.from({ length: 1500 }, (_, i) => Math.floor(i * N / 1500 + 7) % N);
+  const cors = (m, az, shaded) => { const R = shaded ? render(m, az) : (p => MP[m].fn(zt(p))), L = IDX.map(p => lab(R(p))[0]); return { elev: corr2(L, IDX.map(p => DEM[p])), shade: corr2(L, IDX.map(p => sh(az)[p])) }; };
+  const state = k => ({ k });
+  function contrast() {
+    const sq = (x, y, bg, fg, s = 130, q = 44) => { S(g, 'rect', { x, y, width: s, height: s, fill: rgbStr(bg) }); S(g, 'rect', { x: x + (s - q) / 2, y: y + (s - q) / 2, width: q, height: q, fill: rgbStr(fg) }); };
+    sq(40, 70, [35, 35, 35], [128, 128, 128]); sq(182, 70, [220, 220, 220], [128, 128, 128]);
+    const c0 = CM.viridis.fn(0.5); sq(345, 70, CM.viridis.fn(0.05), c0); sq(487, 70, CM.viridis.fn(0.95), c0);
+    T(g, 176, 226, 'inner squares: identical rgb(128,128,128)', 'tm ts', { 'text-anchor': 'middle' }); T(g, 481, 226, `inner squares: identical rgb(${c0.join(',')})`, 'tm ts', { 'text-anchor': 'middle' });
+  }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, 'Simultaneous contrast: the surround changes the perceived colour');
+      contrast();
+      panelLines(panel, 650, 70, [['Same colour, different look', 't', 700], ['The left square of each pair looks', 'tm ts'], ['lighter, the right one darker.', 'tm ts'], null, ['In a heat map, a cell’s colour', 'tm ts', 700, col(PAL.red)], ['is judged against its neighbours,', 'tm ts', 700, col(PAL.red)], ['not against the colour bar.', 'tm ts', 700, col(PAL.red)]]);
+    }
+    const big = (m, az) => { imgBox(g, 40, 50, 420, 281, NX, NY, render(m, az)); };
+    if (k === 1) { title(g, 40, 22, 'Synthetic terrain, hill-shading only (light from the north-west)'); big('none', 315); const c = cors('none', 315, true); panelLines(panel, 650, 70, [['Shading shows shape', 't', 700], ['slopes facing the light are bright', 'tm ts'], null, [`corr(lightness, elevation): ${fmt(c.elev, 2)}`, 'tm ts', 700, col(PAL.red)], ['Height itself cannot be read.', 'tm ts']]); }
+    if (k === 2) { title(g, 40, 22, 'Elevation in viridis, multiplied by the shading'); big('viridis', 315); cbar(g, 40, 345, 260, CM.viridis.fn, ZL, ZH, 'm'); const c0 = cors('viridis', 315, false), c = cors('viridis', 315, true); panelLines(panel, 650, 70, [['Two signals, one channel', 't', 700], [`corr(L*, elevation) without shading: ${fmt(c0.elev, 2)}`, 'tm ts'], [`with shading: ${fmt(c.elev, 2)}`, 'tm ts', 700, col(PAL.red)], null, ['Is a dark pixel low ground', 'tm ts', 700, col(PAL.red)], ['or a shaded slope?', 'tm ts', 700, col(PAL.red)]]); }
+    if (k === 3) { title(g, 40, 22, 'Elevation in isoluminant hues, multiplied by the shading'); big('isolum', 315); cbar(g, 40, 345, 260, MP.isolum.fn, ZL, ZH, 'm'); const c = cors('isolum', 315, true); panelLines(panel, 650, 70, [['Separate the channels', 't', 700], ['lightness ← shading (shape)', 'tm ts'], ['hue ← elevation (value)', 'tm ts'], null, [`corr(L*, shading): ${fmt(c.shade, 2)}`, 'tm ts', 700, col(PAL.green)], [`corr(L*, elevation): ${fmt(c.elev, 2)}`, 'tm ts'], null, ['Hue alone shows values only', 'tm ts'], ['coarsely: label the contours.', 'tm ts']]); }
+    if (k === 4) { const m = prm.P.cmap, az = prm.P.az; title(g, 40, 22, `${MP[m].name} with shading from ${az}°`); big(m, az); if (m !== 'none') cbar(g, 40, 345, 260, MP[m].fn, ZL, ZH, 'm'); const c = cors(m, az, true); panelLines(panel, 650, 70, [['Your turn', 't', 700], [`corr(L*, elevation): ${fmt(c.elev, 2)}`, 'tm ts', 700], [`corr(L*, shading): ${fmt(c.shade, 2)}`, 'tm ts', 700], null, ['Light from the south (180°)', 'tm ts'], ['can make valleys look like', 'tm ts'], ['ridges.', 'tm ts']]); }
+  }
+  function text(k) {
+    const c0 = cors('viridis', 315, false), c1 = cors('viridis', 315, true), c2 = cors('isolum', 315, true), m = prm.P.cmap, az = prm.P.az, cu = cors(m, az, true);
+    return ([
+      { h: 'Colours are judged in context', p: 'Each pair of inner squares has exactly the same RGB value, yet the square on the dark surround looks lighter. This simultaneous contrast also acts in colour-mapped images: a value surrounded by low values looks higher than the same value surrounded by high ones, so reading values against a colour bar is unreliable in busy images.' },
+      { h: 'Shading shows shape', p: 'Hill-shading computes how much each slope faces a light source. It reveals the shape of terrain or of any smooth surface very effectively, but it uses the lightness channel and says nothing about absolute height.' },
+      { h: 'Two signals compete for lightness', p: `Viridis encodes elevation mainly by lightness (correlation of L* with elevation ${fmt(c0.elev, 2)}). Multiplying it by the shading mixes both signals in one channel: the correlation drops to ${fmt(c1.elev, 2)}, and dark can mean low or shaded.` },
+      { h: 'Give each signal its own channel', p: `A colour map that varies mainly in hue at constant lightness leaves lightness for the shading (correlation of L* with shading ${fmt(c2.shade, 2)}). Shape and value can then be seen together, although hue alone gives only coarse values.` },
+      { h: 'Your turn', p: `${MP[m].name}, light from ${az}°: correlation of L* with elevation ${fmt(cu.elev, 2)}, with shading ${fmt(cu.shade, 2)}.` }
+    ])[k];
+  }
+  CSV.fig8 = () => 'x,y,elevation_m,shading\n' + Array.from(DEM, (v, p) => `${p % NX},${Math.floor(p / NX)},${v.toFixed(1)},${sh(prm.P.az)[p].toFixed(3)}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Quiz ============================ */
+function initQuiz() {
+  const Q = [
+  { q: 'Which property of a colour map matters most for showing the order of values (low to high)?', o: ['Number of hues', 'A monotonic change in lightness', 'High saturation', 'Using red for the maximum'], a: 1, e: 'Lightness is the strongest cue for order; it must increase (or decrease) steadily along the map.' },
+  { q: 'Why does the “jet” rainbow map create apparent edges in smooth data?', o: ['It has too few colours', 'Its lightness rises and falls, producing bright cyan and yellow bands', 'It is not printed correctly', 'It uses CIELAB'], a: 1, e: 'Non-monotonic lightness creates bands that look like boundaries, and flat regions (green) hide changes.' },
+  { q: 'A ripple of constant size is added to a ramp. What should a good colour map show?', o: ['The ripple only in the middle', 'The ripple equally visible along the whole ramp', 'No ripple at all', 'The ripple only at the ends'], a: 1, e: 'Perceptual uniformity means a feature of a given size looks the same wherever it occurs in the data range.' },
+  { q: 'Which colour map type fits temperature anomalies (departures from normal)?', o: ['Qualitative', 'Cyclic', 'Diverging, centred at zero', 'Rainbow'], a: 2, e: 'A diverging map puts a neutral colour at the reference value and uses two hues for the two signs.' },
+  { q: 'Wind direction is shown with viridis from 0° to 360°. What artefact appears?', o: ['None', 'A false edge where 359° and 1° meet', 'All colours are grey', 'The map becomes diverging'], a: 1, e: 'Directions wrap around; a linear map gives neighbouring directions opposite colours. Use a cyclic map.' },
+  { q: 'Which pair of colours is most problematic for readers with deuteranopia?', o: ['Blue and orange', 'Red and green', 'Black and white', 'Purple and yellow'], a: 1, e: 'Red–green deficiencies merge many reds, greens, oranges and browns. Blue–orange contrasts remain distinct.' },
+  { q: 'A telescope image has a few very bright stars. With a linear min–max mapping…', o: ['faint structure gets almost no colour range', 'stars become invisible', 'noise is amplified', 'the image becomes cyclic'], a: 0, e: 'Most pixels end up in the darkest colours. Clip the range or use a log/asinh stretch, and document it.' },
+  { q: 'A skewed variable is mapped with 5 equal-interval classes. What typically happens?', o: ['All classes are equally used', 'Most of the area falls into the lowest class', 'The map becomes diverging', 'Nothing changes compared with quantiles'], a: 1, e: 'Equal widths on skewed data put most values in one class; quantile breaks spread them but give unequal widths.' },
+  { q: 'Two fluorescence channels overlap. Which channel colours stay distinct for most colour-deficient readers?', o: ['Red and green', 'Magenta and green', 'Red and orange', 'Green and yellow'], a: 1, e: 'Magenta and green differ in the blue channel too; overlap appears white. Add grey single-channel panels.' },
+  { q: 'Why can a lightness-based colour map conflict with hill-shading?', o: ['Shading changes hue', 'Both use lightness, so dark could mean low or shaded', 'Shading removes the colour bar', 'It cannot; they never interact'], a: 1, e: 'Give each signal its own channel: shading in lightness, values in hue (or use contours and labels).' }
+];
+
+  const root = document.getElementById('quiz'); let answered = {}, score = 0;
+  const scoreEl = document.createElement('div'); scoreEl.className = 'quiz-score';
+  const upd = () => { scoreEl.innerHTML = `<span>Score: ${score} / ${Q.length} (answered ${Object.keys(answered).length})</span>`; scoreEl.appendChild(resetBtn); };
+  const resetBtn = document.createElement('button'); resetBtn.type = 'button'; resetBtn.className = 'btn'; resetBtn.textContent = 'Reset quiz';
+  resetBtn.addEventListener('click', () => { answered = {}; score = 0; root.querySelectorAll('input').forEach(i => { i.checked = false; i.disabled = false; }); root.querySelectorAll('label').forEach(l => l.classList.remove('right', 'wrong')); root.querySelectorAll('.fb').forEach(f => (f.innerHTML = '')); upd(); });
+  Q.forEach((it, qi) => {
+    const fs = document.createElement('fieldset'), lg = document.createElement('legend'); lg.textContent = `${qi + 1}. ${it.q}`; fs.appendChild(lg);
+    const fb = document.createElement('div'); fb.className = 'fb'; fb.setAttribute('aria-live', 'polite');
+    it.o.forEach((op, oi) => {
+      const lab = document.createElement('label'), inp = document.createElement('input');
+      inp.type = 'radio'; inp.name = 'q' + qi; inp.value = oi;
+      inp.addEventListener('change', () => {
+        if (answered[qi] !== undefined) return;
+        answered[qi] = oi; const ok = oi === it.a; if (ok) score++;
+        fs.querySelectorAll('input').forEach(x => (x.disabled = true));
+        fs.querySelectorAll('label')[it.a].classList.add('right'); if (!ok) lab.classList.add('wrong');
+        fb.innerHTML = `<b>${ok ? 'Correct!' : 'Not quite.'}</b> ${it.e}`; upd();
+      });
+      lab.appendChild(inp); lab.appendChild(document.createTextNode(op)); fs.appendChild(lab);
+    });
+    fs.appendChild(fb); root.appendChild(fs);
+  });
+  root.appendChild(scoreEl); upd();
+}
+/* ============================ Boot ============================ */
+(function boot() {
+  initChrome();
+  const steppers = {};
+  [['fig1', initFig1], ['fig2', initFig2], ['fig3', initFig3], ['fig4', initFig4], ['fig5', initFig5], ['fig6', initFig6], ['fig7', initFig7], ['fig8', initFig8]].forEach(([id, f]) => {
+    try { steppers[id] = f(); } catch (e) { console.error('Figure init failed:', id, e); }
+  });
+  try { initQuiz(); } catch (e) { console.error('Quiz init failed', e); }
+  initToolbars();
+  document.getElementById('themeBtn').addEventListener('click', () => setTimeout(() => Object.values(steppers).forEach(st => st.refresh(0)), 30));
+  window.__RNN = steppers;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Principled Visualizer’s Playbook — Antipatterns in Scientific Visualization</title>
+<style>
+:root{
+  --bg:#07090c; --ink:#eef1f5; --mute:#9aa6b6; --blue:#1a86d6; --blue-d:#0f6fbd;
+  --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
+  box-sizing:border-box; padding-top:var(--sat); padding-bottom:var(--sab);
+}
+:root:not([data-theme="light"]){color-scheme:dark}
+*,*::before,*::after{box-sizing:inherit}
+html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;
+  font-family:Inter,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;color:var(--ink)}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+#ui{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#start{pointer-events:auto;max-width:min(680px,88vw);text-align:left;padding:34px 38px 30px;border-radius:18px;
+  background:rgba(8,11,16,.82);border:1px solid rgba(255,255,255,.10);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#start .k{margin:0 0 10px;font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--mute)}
+#start h1{margin:0 0 10px;font-size:clamp(26px,4.6vw,44px);line-height:1.08;font-weight:800;letter-spacing:-.015em}
+#start .s{margin:0 0 24px;font-size:clamp(14px,1.8vw,17px);line-height:1.5;color:#c3ccd9}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;color:#fff;background:var(--blue-d);
+  padding:13px 22px;font-weight:700;font-size:16px;pointer-events:auto}
+button:hover{background:var(--blue)}
+button:focus-visible{outline:3px solid #9fd0ff;outline-offset:3px}
+#start .h{margin:16px 0 0;font-size:12.5px;color:var(--mute)}
+#replay{position:fixed;left:50%;bottom:calc(28px + var(--sab));transform:translateX(-50%)}
+#paused{position:fixed;left:50%;top:calc(18px + var(--sat));transform:translateX(-50%);padding:8px 16px;border-radius:999px;
+  background:rgba(8,11,16,.78);font-size:13px;font-weight:600;color:#dbe4ef;border:1px solid rgba(255,255,255,.12)}
+#nogl{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:18px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Animated film about eight antipatterns in scientific visualization and how to fix them"></canvas>
+<div id="ui">
+  <div id="start">
+    <p class="k">Scientific visualization · 90-second film</p>
+    <h1>The Principled Visualizer’s Playbook</h1>
+    <p class="s">Eight antipatterns that distort, obscure, or strip context from your data — and the fix for each. Rendered live in WebGL2 with a generated score.</p>
+    <button id="play" type="button">Play with sound</button>
+    <p class="h">Click or Space to pause · R to replay · F for fullscreen</p>
+  </div>
+  <button id="replay" type="button" hidden>Replay</button>
+  <div id="paused" hidden>Paused — click or press Space to resume</div>
+</div>
+<div id="nogl" hidden>This film needs a browser with WebGL2 support.</div>
+
+<script>
+(()=>{'use strict';
+const W=1600,H=900,DUR=90;
+const $=id=>document.getElementById(id);
+const cv=$('c');
+const gl=cv.getContext('webgl2',{antialias:true,alpha:false});
+if(!gl){$('nogl').hidden=false;$('start').hidden=true;return;}
+
+/* ============================== math helpers ============================== */
+const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t, ramp=(t,a,b)=>clamp((t-a)/(b-a));
+const ss=x=>x*x*(3-2*x), eo3=x=>1-Math.pow(1-x,3);
+const eob=x=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+function rnd(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
+const hs=n=>{const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s)};
+
+/* ============================== palette ============================== */
+const C={ink:[.11,.12,.14,1],blue:[.055,.435,.74,1],blueD:[.03,.29,.52,1],gray:[.62,.63,.64,1],grayL:[.85,.85,.83,1],
+  grayD:[.38,.39,.41,1],red:[.78,.27,.2,1],card:[.985,.983,.97,1],white:[1,1,1,1],ice:[.78,.84,.92,1],blueL:[.5,.72,.9,1]};
+const al=(c,a)=>[c[0],c[1],c[2],(c[3]===undefined?1:c[3])*a];
+const mix=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t),lerp(a[3]===undefined?1:a[3],b[3]===undefined?1:b[3],t)];
+
+/* ============================== WebGL2 batch renderer ============================== */
+const VS=`#version 300 es
+layout(location=0) in vec2 a_pos;
+layout(location=1) in vec2 a_uv;
+layout(location=2) in vec4 a_col;
+layout(location=3) in vec4 a_p;
+uniform vec2 u_res;
+out vec2 v_uv; out vec4 v_col; flat out vec4 v_p;
+void main(){
+  vec2 c=a_pos/u_res*2.0-1.0; c.y=-c.y;
+  gl_Position=vec4(c,0.0,1.0);
+  v_uv=a_uv; v_col=a_col; v_p=a_p;
+}`;
+const FS=`#version 300 es
+precision highp float;
+in vec2 v_uv; in vec4 v_col; flat in vec4 v_p;
+uniform sampler2D u_tex;
+out vec4 o;
+void main(){
+  float m=v_p.x; float a=1.0;
+  if(m>0.5&&m<1.5){ a=texture(u_tex,v_uv).a; }
+  else if(m>1.5){
+    float d;
+    if(m<2.5) d=length(v_uv)-v_p.y;
+    else if(m<3.5) d=abs(length(v_uv)-(v_p.y-v_p.z*0.5))-v_p.z*0.5;
+    else { vec2 q=abs(v_uv)-vec2(v_p.y,v_p.z)+v_p.w; d=length(max(q,0.0))+min(max(q.x,q.y),0.0)-v_p.w; }
+    float aa=max(fwidth(d),1e-4)*0.75;
+    a=1.0-smoothstep(-aa,aa,d);
+  }
+  o=vec4(v_col.rgb,v_col.a*a);
+}`;
+const BGVS=`#version 300 es
+out vec2 v_uv;
+void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); v_uv=p; gl_Position=vec4(p*2.0-1.0,0.0,1.0); }`;
+const BGFS=`#version 300 es
+precision highp float;
+in vec2 v_uv; out vec4 o;
+uniform float u_dark; uniform float u_time;
+float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+void main(){
+  vec2 q=v_uv-0.5; q.x*=1.7778; float r=length(q);
+  vec3 paper=vec3(0.945,0.941,0.918);
+  vec3 light=paper*(1.0-0.10*r*r*1.5);
+  vec3 dark=vec3(0.045,0.058,0.085)+vec3(0.018,0.055,0.10)*smoothstep(0.95,0.0,r)+vec3(0.0,0.02,0.05)*smoothstep(0.55,0.0,length(q-vec2(0.35,-0.12)));
+  vec3 c=mix(light,dark,u_dark);
+  c+=(h(gl_FragCoord.xy+floor(u_time*24.0)*17.0)-0.5)*0.022;
+  o=vec4(c,1.0);
+}`;
+function compile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;}
+function program(vs,fs){const p=gl.createProgram();gl.attachShader(p,compile(gl.VERTEX_SHADER,vs));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));return p;}
+const PR=program(VS,FS), BG=program(BGVS,BGFS);
+const uRes=gl.getUniformLocation(PR,'u_res'), uTex=gl.getUniformLocation(PR,'u_tex');
+const uDark=gl.getUniformLocation(BG,'u_dark'), uTime=gl.getUniformLocation(BG,'u_time');
+const MAXV=60000, buf=new Float32Array(MAXV*12);
+const vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+const vbo=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,vbo); gl.bufferData(gl.ARRAY_BUFFER,buf.byteLength,gl.DYNAMIC_DRAW);
+[[0,2,0],[1,2,8],[2,4,16],[3,4,32]].forEach(([l,n,o])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,48,o);});
+const emptyVao=gl.createVertexArray();
+const whiteTex=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,whiteTex);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+
+let nv=0, GA=1;
+const VP={x:0,y:0,w:1,h:1};
+const UV=new Float64Array(8);
+function flush(){
+  if(!nv) return;
+  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
+  gl.bufferSubData(gl.ARRAY_BUFFER,0,buf,0,nv*12);
+  gl.drawArrays(gl.TRIANGLES,0,nv); nv=0;
+}
+function V(x,y,u,v,r,g,b,a,m,p1,p2,p3){
+  const o=nv*12; buf[o]=x;buf[o+1]=y;buf[o+2]=u;buf[o+3]=v;buf[o+4]=r;buf[o+5]=g;buf[o+6]=b;buf[o+7]=a;buf[o+8]=m;buf[o+9]=p1;buf[o+10]=p2;buf[o+11]=p3; nv++;
+}
+function Q(ax,ay,bx,by,cx,cy,dx,dy,r,g,b,a,m,p1,p2,p3){
+  if(a<.003) return;
+  if(nv+6>MAXV) flush();
+  V(ax,ay,UV[0],UV[1],r,g,b,a,m,p1,p2,p3); V(bx,by,UV[2],UV[3],r,g,b,a,m,p1,p2,p3); V(cx,cy,UV[4],UV[5],r,g,b,a,m,p1,p2,p3);
+  V(ax,ay,UV[0],UV[1],r,g,b,a,m,p1,p2,p3); V(cx,cy,UV[4],UV[5],r,g,b,a,m,p1,p2,p3); V(dx,dy,UV[6],UV[7],r,g,b,a,m,p1,p2,p3);
+}
+const A_=c=>(c[3]===undefined?1:c[3])*GA;
+function setUV(a,b,c,d,e,f,g,h){UV[0]=a;UV[1]=b;UV[2]=c;UV[3]=d;UV[4]=e;UV[5]=f;UV[6]=g;UV[7]=h;}
+function rect(x,y,w,h,c){ if(w<=0||h<=0) return; Q(x,y,x+w,y,x+w,y+h,x,y+h,c[0],c[1],c[2],A_(c),0,0,0,0); }
+function circle(x,y,r,c){ if(r<=0) return; const e=r+2; setUV(-e,-e,e,-e,e,e,-e,e); Q(x-e,y-e,x+e,y-e,x+e,y+e,x-e,y+e,c[0],c[1],c[2],A_(c),2,r,0,0); }
+function ring(x,y,r,t,c){ if(r<=0) return; const e=r+2; setUV(-e,-e,e,-e,e,e,-e,e); Q(x-e,y-e,x+e,y-e,x+e,y+e,x-e,y+e,c[0],c[1],c[2],A_(c),3,r,t,0); }
+function rrect(x,y,w,h,rad,c){ if(w<=0||h<=0) return; const hw=w/2,hh=h/2,ex=hw+2,ey=hh+2,cx=x+hw,cy=y+hh; setUV(-ex,-ey,ex,-ey,ex,ey,-ex,ey);
+  Q(cx-ex,cy-ey,cx+ex,cy-ey,cx+ex,cy+ey,cx-ex,cy+ey,c[0],c[1],c[2],A_(c),4,hw,hh,Math.min(rad,hw,hh)); }
+function line(x1,y1,x2,y2,w,c){ const dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy); if(l<1e-4) return; const nx=-dy/l*w/2,ny=dx/l*w/2;
+  Q(x1+nx,y1+ny,x2+nx,y2+ny,x2-nx,y2-ny,x1-nx,y1-ny,c[0],c[1],c[2],A_(c),0,0,0,0); }
+function tri(ax,ay,bx,by,cx,cy,c){ Q(ax,ay,bx,by,cx,cy,cx,cy,c[0],c[1],c[2],A_(c),0,0,0,0); }
+function poly(p,w,c,round){ for(let i=0;i+3<p.length;i+=2) line(p[i],p[i+1],p[i+2],p[i+3],w,c);
+  if(round!==false&&A_(c)>.98&&w>2) for(let i=0;i<p.length;i+=2) circle(p[i],p[i+1],w/2,c); }
+function dashed(x1,y1,x2,y2,w,c,dash,gap,off){ const dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy); if(l<1) return; const ux=dx/l,uy=dy/l,pd=dash+gap;
+  for(let s=-(off%pd);s<l;s+=pd){const a=Math.max(0,s),b=Math.min(l,s+dash); if(b>a) line(x1+ux*a,y1+uy*a,x1+ux*b,y1+uy*b,w,c);} }
+function clip(x,y,w,h){ flush(); gl.enable(gl.SCISSOR_TEST); const sx=VP.w/W,sy=VP.h/H;
+  gl.scissor(Math.round(VP.x+x*sx),Math.round(VP.y+(H-(y+h))*sy),Math.max(0,Math.round(w*sx)),Math.max(0,Math.round(h*sy))); }
+function unclip(){ flush(); gl.disable(gl.SCISSOR_TEST); }
+
+/* ---- text: 2D-canvas glyph rasterisation (system fonts) uploaded as WebGL textures ---- */
+const FONT='Inter,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif';
+const SERIF='Georgia,"Times New Roman",Times,serif';
+const mctx=document.createElement('canvas').getContext('2d');
+const tcache=new Map();
+function tex(str,size,weight,font){
+  const key=weight+'|'+size+'|'+font+'|'+str; let t=tcache.get(key); if(t) return t;
+  const S=2,pad=8, c=document.createElement('canvas'), x=c.getContext('2d'), fs=weight+' '+(size*S)+'px '+font;
+  x.font=fs; const w=x.measureText(str).width;
+  c.width=Math.max(4,Math.ceil(w+pad*2*S)); c.height=Math.ceil(size*S*1.75);
+  x.font=fs; x.textBaseline='alphabetic'; x.fillStyle='#fff'; x.fillText(str,pad*S,size*S*1.3);
+  const tx=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,tx);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  t={tx,w:c.width/S,h:c.height/S,tw:w/S,pad,base:size*1.3}; tcache.set(key,t); return t;
+}
+function tw(str,size,weight,font){ mctx.font=(weight||500)+' '+size+'px '+(font||FONT); return mctx.measureText(str).width; }
+const wcache=new Map();
+function wrap(str,size,weight,maxW,font){
+  const key=size+'|'+weight+'|'+maxW+'|'+str; let r=wcache.get(key); if(r) return r;
+  mctx.font=weight+' '+size+'px '+(font||FONT); const words=str.split(' '); r=[]; let cur='';
+  for(const w of words){const t=cur?cur+' '+w:w; if(mctx.measureText(t).width>maxW&&cur){r.push(cur);cur=w;}else cur=t;}
+  if(cur) r.push(cur); wcache.set(key,r); return r;
+}
+function text(str,x,y,size,c,o){
+  o=o||{}; const al_=(c[3]===undefined?1:c[3])*GA; if(al_<.004) return;
+  const rev=o.rev===undefined?1:o.rev; if(rev<=0) return;
+  const T=tex(str,size,o.w||500,o.f||FONT), sc=o.sc||1;
+  const ox=o.a==='c'?-T.tw/2:o.a==='r'?-T.tw:0;
+  const x0=(ox-T.pad)*sc, x1=x0+T.w*sc*rev, y0=-T.base*sc, y1=y0+T.h*sc;
+  const cs=Math.cos(o.rot||0), sn=Math.sin(o.rot||0);
+  flush(); gl.bindTexture(gl.TEXTURE_2D,T.tx);
+  setUV(0,0,rev,0,rev,1,0,1);
+  Q(x+x0*cs-y0*sn,y+x0*sn+y0*cs, x+x1*cs-y0*sn,y+x1*sn+y0*cs, x+x1*cs-y1*sn,y+x1*sn+y1*cs, x+x0*cs-y1*sn,y+x0*sn+y1*cs, c[0],c[1],c[2],al_,1,0,0,0);
+  flush();
+}
+
+/* ============================== shared UI pieces ============================== */
+function panel(x,y,w,h,p,hot){
+  const e=eo3(clamp(p)), dy=(1-e)*22; GA*=e;
+  rrect(x-3,y+dy+6,w+6,h+2,20,[0,0,0,.05]);
+  rrect(x,y+dy,w,h,16,hot>0?mix([.86,.855,.83,1],C.red,clamp(hot)):[.86,.855,.83,1]);
+  rrect(x+2,y+dy+2,w-4,h-4,14,C.card);
+  return {x,y:y+dy,w,h};
+}
+function badge(kind,x,y,r,p){
+  const e=eob(clamp(p)); if(e<=.01) return; const rr=r*e;
+  if(kind==='x'){ circle(x,y,rr,C.gray); const s=rr*.4; line(x-s,y-s,x+s,y+s,rr*.24,C.white); line(x-s,y+s,x+s,y-s,rr*.24,C.white); }
+  else { circle(x,y,rr,C.blue); line(x-rr*.42,y+rr*.02,x-rr*.1,y+rr*.34,rr*.26,C.white); line(x-rr*.1,y+rr*.34,x+rr*.46,y-rr*.32,rr*.26,C.white); }
+}
+function pill(x,y,str,col,p){
+  if(p<=0) return; const e=eo3(clamp(p)), w=tw(str,21,700)+52, g0=GA, dy=(1-e)*10; GA*=e;
+  rrect(x,y+dy,w,36,18,al(col,.13)); circle(x+21,y+18+dy,5,col); text(str,x+37,y+25+dy,21,col,{w:700}); GA=g0;
+}
+function infoCard(i,label,body,col,p){
+  if(p<=0) return; const e=eo3(clamp(p)), x=100+i*480, y=668+(1-e)*26, w=440, h=170, g0=GA; GA*=e;
+  rrect(x,y+5,w,h,16,[0,0,0,.05]); rrect(x,y,w,h,16,[.86,.855,.83,1]); rrect(x+1.5,y+1.5,w-3,h-3,14.5,C.card); rrect(x,y,9,h,4,col);
+  text(label,x+34,y+44,24,col,{w:800});
+  let sz=25, ls=wrap(body,sz,600,w-64); if(ls.length>3){sz=22; ls=wrap(body,sz,600,w-64);}
+  ls.forEach((l,k)=>text(l,x+34,y+86+k*(sz+8),sz,C.ink,{w:600})); GA=g0;
+}
+function sineIcon(cx,cy,w,amp,ph,col,lw,prog){
+  const n=64,pts=[]; for(let i=0;i<=n*prog;i++){const u=i/n; pts.push(cx-w/2+u*w, cy-Math.sin(u*Math.PI*4+ph)*amp);} if(pts.length>=4) poly(pts,lw,col);
+}
+
+/* ============================== decorative motifs ============================== */
+const NODES=(()=>{const r=rnd(5),a=[];for(let i=0;i<30;i++)a.push({x:r()*W,y:r()*H,z:r(),ph:r()*6.28,rad:8+r()*r()*46});a.sort((p,q)=>p.z-q.z);return a;})();
+function network(t,alpha){
+  const P=NODES.map(n=>({x:n.x+Math.sin(t*.18+n.ph)*40*(.4+n.z),y:n.y+Math.cos(t*.15+n.ph*1.3)*30*(.4+n.z),r:n.rad*(.6+.6*n.z),z:n.z}));
+  for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const d=Math.hypot(P[i].x-P[j].x,P[i].y-P[j].y); if(d<300) line(P[i].x,P[i].y,P[j].x,P[j].y,2.2,[.55,.68,.85,(1-d/300)*.24*alpha]);}
+  for(const p of P){ const a=(.22+.7*p.z)*alpha;
+    circle(p.x,p.y,p.r,[.17,.22,.31,a]); circle(p.x-p.r*.2,p.y-p.r*.26,p.r*.76,[.5,.61,.76,a*.85]); circle(p.x-p.r*.36,p.y-p.r*.42,p.r*.27,[1,1,1,a*.6]); }
+}
+function lineNet(t){
+  const r=rnd(9),pts=[]; for(let i=0;i<22;i++){pts.push([W*.5+r()*W*.5+Math.sin(t*.4+i)*18,r()*H+Math.cos(t*.35+i*1.7)*18]);}
+  for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){const d=Math.hypot(pts[i][0]-pts[j][0],pts[i][1]-pts[j][1]); if(d<360) line(pts[i][0],pts[i][1],pts[j][0],pts[j][1],1.4,[.6,.62,.64,(1-d/360)*.32]);}
+}
+
+/* ============================== scenes ============================== */
+function sTitle(lt){
+  GA=ramp(lt,0,.9); network(lt+2,1);
+  const e1=eo3(ramp(lt,.9,1.7)), e2=eo3(ramp(lt,1.25,2.05)), e3=eo3(ramp(lt,1.9,2.6)), e4=eo3(ramp(lt,4,4.6));
+  text('The Principled',800,395+(1-e1)*46,112,al(C.white,e1),{a:'c',w:800});
+  text('Visualizer’s Playbook',800,517+(1-e2)*46,112,al(C.white,e2),{a:'c',w:800});
+  rect(800-110*e3,558,220*e3,6,C.blue);
+  text('A Field Guide to Antipatterns in Scientific Visualization',800,634,38,C.ice,{a:'c',w:400,rev:ramp(lt,2.3,3.9)});
+  text('8 antipatterns across 3 categories of error',800,800,24,al(mix(C.ice,C.blue,.35),e4),{a:'c',w:600});
+}
+
+function sGoal(lt){
+  const D=6; GA=ramp(lt,0,.35)*ramp(D-lt,0,.35); lineNet(lt);
+  const e1=eo3(ramp(lt,.2,.8)), e2=eo3(ramp(lt,.4,1));
+  text('The Goal is Truth,',100,215+(1-e1)*24,72,al(C.ink,e1),{w:800});
+  text('Not Just a Picture.',100,300+(1-e2)*24,72,al(C.ink,e2),{w:800});
+  rect(100,334,140*eo3(ramp(lt,.8,1.4)),8,C.blue);
+  const G=[[1.2,'Not decoration: a tool for discovery and a medium for communicating truth.',C.grayD,600],
+           [2.6,'Done well, it reveals hidden patterns and drives insight.',C.grayD,600],
+           [4.0,'But subtle errors, the antipatterns, distort reality and erode trust.',C.red,700],
+           [5.0,'This playbook is the defense.',C.blue,800]];
+  let y=418;
+  for(const [t0,s,c,w] of G){ const e=eo3(ramp(lt,t0,t0+.5)); const ls=wrap(s,32,w,720);
+    ls.forEach((l,k)=>text(l,100,y+k*44+(1-e)*14,32,al(c,e),{w})); y+=ls.length*44+22; }
+  /* signal-vs-distortion metaphor */
+  const bx=930,by=210,bw=540,bh=420, k=ramp(lt,4.0,5.3);
+  const cg=GA; rrect(bx-50,by-50,bw+100,bh+150,20,[0,0,0,.05*ramp(lt,.4,1)]); rrect(bx-50,by-54,bw+100,bh+150,18,al([.86,.855,.83,1],ramp(lt,.4,1)));
+  rrect(bx-48,by-52,bw+96,bh+146,16,al(C.card,ramp(lt,.4,1))); GA=cg;
+  const wp=(u,v)=>[bx+u*bw+k*30*Math.sin(v*6+lt*5), by+(1-v)*bh+k*(u-.5)*120+k*20*Math.sin(u*9+lt*4)];
+  const ga0=ramp(lt,.6,1.3);
+  for(let i=0;i<=5;i++){const p=[];for(let s=0;s<=12;s++){const q=wp(s/12,i/5);p.push(q[0],q[1]);} poly(p,i===0?3:1.4,al(i===0?C.grayD:C.grayL,ga0),false);}
+  for(let i=0;i<=5;i++){const p=[];for(let s=0;s<=12;s++){const q=wp(i/5,s/12);p.push(q[0],q[1]);} poly(p,i===0?3:1.4,al(i===0?C.grayD:C.grayL,ga0),false);}
+  const rr=rnd(21), N=66, vis=ramp(lt,1.2,2.8)*N, f=u=>.5+.3*Math.sin(u*Math.PI*2.3);
+  for(let i=0;i<N;i++){const u=(i+.5)/N, v=clamp(f(u)+(rr()-.5)*.55,.03,.97); if(i>=vis) continue; const q=wp(u,v); circle(q[0],q[1],5.2,al(mix(C.blueL,C.red,k*.8),.9));}
+  const cu=ramp(lt,2.7,3.9), cp=[]; for(let i=0;i<=70*cu;i++){const u=i/70,q=wp(u,f(u)); cp.push(q[0],q[1]);}
+  if(cp.length>=4) poly(cp,7,mix(C.blue,C.red,k));
+  if(k>0){const hh=Math.floor(lt*12); for(let i=0;i<4;i++){const gx=bx+hs(hh*7+i)*bw*.8, gy=by+hs(hh*3+i*5)*bh; rect(gx,gy,60+hs(hh+i)*150,5,[C.red[0],C.red[1],C.red[2],.4*k]);}}
+  const cap=(s,t0,t1,c)=>text(s,bx+bw/2,by+bh+72,28,al(c,ramp(lt,t0,t0+.3)*(1-ramp(lt,t1-.3,t1))),{a:'c',w:700});
+  cap('raw data',1.2,2.8,C.grayD); cap('pattern revealed',2.8,4.1,C.blue); cap('distorted: trust erodes',4.1,9,C.red);
+}
+
+function sCats(lt){
+  const D=6; GA=ramp(lt,0,.35)*ramp(D-lt,0,.35);
+  const e0=eo3(ramp(lt,.15,.75)), e1=eo3(ramp(lt,.5,1.1));
+  text('Identifying the Antipatterns',800,112+(1-e0)*18,64,al(C.ink,e0),{a:'c',w:800});
+  wrap('Antipatterns are recurring practices that look like good solutions but ultimately undermine clarity and integrity.',28,500,1120).forEach((l,k)=>text(l,800,172+k*38,28,al(C.grayD,e1),{a:'c',w:500}));
+  text('8 antipatterns, 3 categories of error',800,268,26,al(C.blue,e1),{a:'c',w:700});
+  const COL=[['I. Distorting Reality','Warping the underlying shape of the data.',3],['II. Obscuring the Signal','Drowning the data in noise and confusion.',3],['III. Lacking Context','Omitting information essential for interpretation.',2]];
+  COL.forEach((c,k)=>{
+    const cx=[300,800,1300][k], t0=[1.3,2.3,3.3][k], e=ramp(lt,t0,t0+.6), g0=GA;
+    const b=panel(cx-210,305,420,500,e,0); const ee=eo3(e), y0=b.y;
+    const ic=y0+150;
+    if(k===0){ for(let i=0;i<7;i++){const p=[];for(let s=0;s<=14;s++){const x=-120+i*40,y=-90+s*180/14;p.push(cx+x+12*Math.sin(y*.045+lt*1.6+i*.2),ic+y+14*Math.sin(x*.05+lt*1.3));} poly(p,4,C.blue);}
+      for(let j=0;j<6;j++){const p=[];for(let s=0;s<=14;s++){const x=-120+s*240/14,y=-90+j*36;p.push(cx+x+12*Math.sin(y*.045+lt*1.6),ic+y+14*Math.sin(x*.05+lt*1.3+j*.2));} poly(p,4,C.blue);} }
+    else if(k===1){ const hh=Math.floor(lt*9); for(let i=0;i<110;i++){const nx=cx+(hs(i*3.1+hh)-.5)*250, ny=ic+(hs(i*7.7+hh*1.7)-.5)*180; rect(nx,ny,3+hs(i)*5,3+hs(i+9)*5,al(C.blue,.55));}
+      sineIcon(cx,ic,240,62,lt*1.4,C.blue,7,1); }
+    else { text('?',cx,ic+82+Math.sin(lt*2.4)*3,220,C.blue,{a:'c',w:700,sc:1+.03*Math.sin(lt*3),rot:Math.sin(lt*1.6)*.05}); }
+    text(c[0],cx,y0+372,33,C.ink,{a:'c',w:800});
+    wrap(c[1],25,500,350).forEach((l,i)=>text(l,cx,y0+414+i*32,25,C.grayD,{a:'c',w:500}));
+    const cnt=c[2], base=[0,3,6][k];
+    for(let i=0;i<cnt;i++){ const on=ramp(lt,4.6+(base+i)*.13,4.8+(base+i)*.13); circle(cx+(i-(cnt-1)/2)*30,y0+470,7,mix(C.grayL,C.blue,on)); }
+    text(cnt+' antipatterns',cx,y0+ 492+ 0,0.01,C.blue,{}); GA=g0;
+  });
+}
+
+function sPart(lt,k){
+  GA=ramp(lt,0,.25)*ramp(2-lt,0,.25);
+  const P=[['I','PART I','Distorting Reality','Manipulating scales, time, and orientation to create a false impression of the data.'],
+           ['II','PART II','Obscuring the Signal','Burying the signal under visual noise, chart junk, or cognitive conflict.'],
+           ['III','PART III','Lacking Context','Omitting the crucial context needed to interpret the data correctly.']][k];
+  if(k===0){ for(let i=0;i<28;i++){const p=[];for(let s=0;s<=20;s++){const y=s*45; p.push(i*60+10*Math.sin(y*.02+lt*1.3+i*.3)+8*Math.sin(y*.05),y);} poly(p,1.6,[.78,.84,.92,.09],false);}
+    for(let j=0;j<16;j++){const p=[];for(let s=0;s<=28;s++){const x=s*60; p.push(x,j*60+10*Math.sin(x*.02+lt*1.1+j*.4));} poly(p,1.6,[.78,.84,.92,.09],false);} }
+  else if(k===1){ const r=rnd(77),hh=Math.floor(lt*10); for(let i=0;i<30;i++){const p=[],x0=r()*W,y0=r()*H;for(let s=0;s<9;s++)p.push(x0+s*26+(hs(i*9+s+hh)-.5)*22,y0+(hs(i*5+s*3+hh)-.5)*90);poly(p,2,[.78,.84,.92,.10],false);} }
+  else { for(let i=0;i<134;i++){const x=i*12, big=i%10===0, mid=i%5===0; line(x,H-150,x,H-150-(big?70:mid?46:28),big?3:2,[.78,.84,.92,.17]);} line(0,H-150,W,H-150,2,[.78,.84,.92,.17]); }
+  const e=eob(ramp(lt,0,.6));
+  text(P[0],410,650+(1-clamp(e))*60,470,al(C.blue,clamp(e)),{a:'c',w:700,f:SERIF,sc:.9+.1*clamp(e)});
+  const t1=eo3(ramp(lt,.25,.8)), t2=eo3(ramp(lt,.45,1));
+  text(P[1],780,398+(1-t1)*20,30,al(mix(C.blue,C.white,.15),t1),{w:800});
+  text(P[2],780,478+(1-t1)*20,66,al(C.white,t1),{w:800});
+  wrap(P[3],29,400,690).forEach((l,i)=>text(l,780,542+i*40+(1-t2)*14,29,al(C.ice,t2),{w:400}));
+}
+
+/* ---- antipattern scene template ---- */
+function anti(lt,cfg){
+  const D=7; GA=ramp(lt,0,.3)*ramp(D-lt,0,.35);
+  const he=eo3(ramp(lt,.05,.65)), lab='ANTIPATTERN '+cfg.n+' OF 8';
+  text(lab,100,52+(1-he)*12,20,al(C.blue,he),{w:800});
+  text(cfg.cat,100+tw(lab,20,800)+18,52+(1-he)*12,20,al(C.grayD,he),{w:700});
+  text(cfg.title,100,114+(1-he)*18,50,al(C.ink,he),{w:800});
+  for(let i=0;i<8;i++){const x=1500-(7-i)*28, cur=i===cfg.n-1; if(i<cfg.n) circle(x,46,cur?8+1.4*Math.sin(lt*5):6,al(C.blue,he)); else ring(x,46,6,2,al(C.gray,he));}
+  const bx=100,ax=820,py=196,pw=680,ph=390;
+  const tB=ramp(lt,.4,.9), tA=ramp(lt,3.05,3.55), hot=lt>2.5?Math.exp(-(lt-2.5)*3.2):0;
+  badge('x',bx+20,py-30,17,ramp(lt,.5,1)); text('Before',bx+50,py-18,34,al(C.grayD,eo3(tB)),{w:800});
+  badge('ok',ax+20,py-30,17,ramp(lt,3.5,4)); text('After',ax+50,py-18,34,al(C.blue,eo3(tA)),{w:800});
+  line(800,py-56,800,py+ph,2,al(C.grayL,eo3(tB)));
+  let g0=GA, b=panel(bx,py,pw,ph,tB,hot); cfg.chart(lt,b,ramp(lt,.9,2.7),0,0); GA=g0;
+  g0=GA; b=panel(ax,py,pw,ph,tA,0); cfg.chart(lt,b,1,ss(ramp(lt,3.4,5.3)),1); GA=g0;
+  pill(bx,py+ph+22,cfg.noteB,C.red,ramp(lt,1.9,2.4));
+  pill(ax,py+ph+22,cfg.noteA,C.blue,ramp(lt,4.6,5.1));
+  infoCard(0,'Symptom',cfg.sym,C.grayD,ramp(lt,1.5,2));
+  infoCard(1,'Harm',cfg.harm,C.red,ramp(lt,2.5,3));
+  infoCard(2,'Fix',cfg.fix,C.blue,ramp(lt,3.9,4.4));
+}
+
+/* ---- 1. slope chart ---- */
+const SLOTB={A:1,B:3,C:0,D:4,E:2}, SLOTA={A:0,B:1,C:2,D:3,E:4}, RB={A:.896,B:.86,C:.806,D:1,E:.943}, RA={A:.215,B:1,C:.80,D:.32,E:.92};
+function chartSlope(lt,b,p,m,side){
+  const top=b.y+62,hh=270,xl=b.x+240,xr=b.x+b.w-96;
+  text('Performance Score',b.x+44,b.y+b.h/2+10,22,C.grayD,{a:'c',rot:-Math.PI/2,w:600});
+  line(xl,top-26,xl,top+hh+14,1.5,C.grayL); line(xr,top-26,xr,top+hh+14,1.5,C.grayL);
+  const gs=[.52,.44,.68,.34,.6], lb=[0,.1,.35,.2,.5];
+  let lo=1e9,hi=-1e9;
+  'ABCDE'.split('').forEach((d,i)=>{
+    const mi=ss(clamp((m-i*.08)/.6)), vL=lerp(SLOTB[d],SLOTA[d],mi)*.165, vR=lerp(RB[d],RA[d],mi), yL=top+vL*hh, yR=top+vR*hh;
+    const dp=clamp(p*1.5-i*.15), c=mix([gs[i],gs[i]+.01,gs[i]+.02,1],mix(C.blue,C.blueL,lb[i]),mi);
+    if(dp<=0) return; const e=eo3(dp);
+    line(xl,yL,lerp(xl,xr,e),lerp(yL,yR,e),4.5,c); circle(xl,yL,7,c); if(dp>.97) circle(xr,yR,7,c);
+    text('Dept '+d,xl-18,yL+8,24,C.ink,{a:'r',w:600});
+    if(dp>.97){lo=Math.min(lo,yR);hi=Math.max(hi,yR);}
+  });
+  if(side===0&&p>.97&&hi>0){ const a=ramp(p,.97,1); line(xr+26,lo-6,xr+26,hi+6,3,al(C.red,a)); text('crowded',xr+38,(lo+hi)/2+6,19,al(C.red,a),{w:700}); }
+}
+
+/* ---- 2. non-uniform time steps ---- */
+function chartTime(lt,b,p,m,side){
+  const x0=b.x+100,x1=b.x+b.w-50,axY=b.y+b.h-135,topY=b.y+40;
+  line(x0,topY,x0,axY,2.5,C.grayD); line(x0,axY,x1,axY,2.5,C.grayD);
+  text('Metric Value',b.x+44,(topY+axY)/2+10,22,C.grayD,{a:'c',rot:-Math.PI/2,w:600});
+  const V=[.28,.70,.56,.90],EQ=[0,1/3,2/3,1],TR=[0,4/52,50/52,1],NM=['Jan 1','Jan 5','Feb 20','Feb 22'],DL=['4 days','46 days','2 days'];
+  const xs=EQ.map((v,i)=>x0+34+lerp(v,TR[i],m)*(x1-x0-68)), ys=V.map(v=>axY-24-v*(axY-topY-40));
+  const c=mix([.6,.61,.63,1],C.blue,m), u=p*3;
+  for(let i=0;i<3;i++){const f=clamp(u-i); if(f>0) line(xs[i],ys[i],lerp(xs[i],xs[i+1],f),lerp(ys[i],ys[i+1],f),4.5,c);}
+  for(let i=0;i<4;i++){ if(u>=i-.01) circle(xs[i],ys[i],8.5,c); line(xs[i],axY,xs[i],axY+9,2,C.grayD); text(NM[i],xs[i],axY+32+(i%2)*22,20,C.grayD,{a:'c',w:600}); }
+  const ba=ramp(p,.9,1);
+  for(let i=0;i<3;i++){ const a=xs[i]+3,z=xs[i+1]-3,y=axY+96, col=i===1?mix(C.red,C.blue,side?m:0):C.grayD;
+    line(a,y,z,y,3,al(col,ba)); line(a,y-7,a,y+7,3,al(col,ba)); line(z,y-7,z,y+7,3,al(col,ba)); text(DL[i],(a+z)/2,y+29,19,al(col,ba),{a:'c',w:700}); }
+}
+
+/* ---- 3. inverted axis ---- */
+const ERR=[80,60,40,20,90];
+function chartFlip(lt,b,p,m,side){
+  const x0=b.x+150,x1=b.x+b.w-36,top=b.y+96,bot=b.y+b.h-64,hh=bot-top,cy=(top+bot)/2,e=ss(m),sy=Math.cos(Math.PI*e);
+  const Y=v=>cy+((bot-v/100*hh)-cy)*sy;
+  text('System Error Rate',(x0+x1)/2,b.y+48,25,C.ink,{a:'c',w:700});
+  text('Error Rate',b.x+46,cy+10,22,C.grayD,{a:'c',rot:-Math.PI/2,w:600});
+  [0,20,40,60,80,100].forEach(v=>{text(''+v,x0-14,Y(v)+7,19,C.grayD,{a:'r'}); line(x0-7,Y(v),x0,Y(v),1.5,C.grayD);});
+  line(x0,top,x0,bot,2,C.grayD);
+  const step=(x1-x0)/5,bw=62,c=mix([.62,.63,.64,1],C.blue,e);
+  for(let i=0;i<5;i++){ const k=eo3(clamp(p*1.6-i*.15)), xc=x0+step*(i+.5), ya=Y(0), yb=Y(ERR[i]*k);
+    rect(xc-bw/2,Math.min(ya,yb),bw,Math.abs(yb-ya),c); text('System '+'ABCDE'[i],xc,bot+36,19,C.grayD,{a:'c',w:600}); }
+  line(x0,Y(0),x1,Y(0),2.5,C.ink);
+  if(side===0){ const a=ramp(p,.96,1)*(1-ramp(m,0,.2)); if(a>0){ const xe=x0+step*4.5,xd=x0+step*3.5;
+    text('reads as “best”',xe,Y(90)-16,17,al(C.red,a),{a:'c',w:700}); text('reads as “worst”',xd,Y(20)-16,17,al(C.red,a),{a:'c',w:700}); } }
+  const ea=ramp(m,.85,1); if(ea>0){ const ax=b.x+92; line(ax,top+8,ax,top+8+(bot-top-46)*ea,4,al(C.blue,1)); tri(ax-10,top+8+(bot-top-46)*ea-2,ax+10,top+8+(bot-top-46)*ea-2,ax,top+8+(bot-top-46)*ea+16,al(C.blue,ea)); text('worse',ax,bot+2,18,al(C.blue,ea),{a:'c',w:700}); }
+}
+
+/* ---- 4. texture overuse ---- */
+function pat(k,x,y,w,h,t,a){
+  if(a<=.01) return; const g0=GA; GA*=a; const ink=[.04,.04,.05,1]; clip(x,y,w,h);
+  if(k===0){ const sp=5+.7*Math.sin(t*1.6),o=(t*9)%sp; for(let s=-h-sp;s<w+sp;s+=sp) line(x+s+o,y+h+4,x+s+o+h+8,y-4,3.4,ink); }
+  else if(k===1){ const c=6.5,off=(t*5)%(2*c); for(let r=0;r*c<h+c;r++)for(let q=-3;q*c<w+c;q++) if(((r+q)&1)===0) rect(x+q*c+off,y+r*c,c,c,ink); }
+  else if(k===2){ const sp=8.5,o=(t*3)%sp; for(let r=0;r*sp*.87<h+sp;r++)for(let q=-1;q*sp<w+sp;q++) circle(x+(q+(r&1)*.5)*sp+o,y+r*sp*.87,3.6,ink); }
+  else { const sp=4.4,o=(t*5)%sp; for(let s=-h-sp;s<w+sp;s+=sp){ line(x+s+o,y+h+4,x+s+o+h+8,y-4,2.4,ink); line(x+s-o,y-4,x+s-o+h+8,y+h+4,2.4,ink);} }
+  unclip(); GA=g0;
+}
+function clean(k,x,y,w,h,m){
+  if(m<=.01) return; const g0=GA; GA*=m;
+  if(k===0) rect(x,y,w,h,[.16,.17,.19,1]); else if(k===1) rect(x,y,w,h,[.55,.56,.58,1]); else if(k===2) rect(x,y,w,h,[.80,.80,.79,1]);
+  else { rect(x,y,w,h,[.965,.965,.955,1]); clip(x,y,w,h); for(let s=-h;s<w;s+=13) line(x+s,y+h+2,x+s+h+4,y-2,1.6,[.5,.52,.55,1]); unclip(); }
+  GA=g0;
+}
+const TB=[.95,.78,.62,.45];
+function chartTex(lt,b,p,m,side){
+  const x0=b.x+120,top=b.y+50,bot=b.y+b.h-72,hh=bot-top;
+  text('Error Rate',b.x+42,(top+bot)/2+10,22,C.grayD,{a:'c',rot:-Math.PI/2,w:600});
+  [0,20,40,60,80,100].forEach(v=>{const y=bot-v/100*hh; text(''+v,x0-14,y+7,18,C.grayD,{a:'r'}); line(x0,y,b.x+b.w-40,y,1,al(C.grayL,.8));});
+  line(x0,top-6,x0,bot,2,C.grayD); line(x0,bot,b.x+b.w-40,bot,2,C.grayD);
+  const bw=92,step=128;
+  for(let i=0;i<4;i++){ const x=x0+26+i*step, hg=TB[i]*hh*eo3(clamp(p*1.6-i*.2)), y=bot-hg; if(hg<2) continue;
+    rect(x-2,y-2,bw+4,hg+2,[.05,.05,.06,1-m*.85]); rect(x,y,bw,hg,[.99,.99,.985,1]);
+    pat(i,x,y,bw,hg,lt,1-m); clean(i,x,y,bw,hg,m);
+    text('System '+'ABCD'[i],x+bw/2,bot+36,20,C.grayD,{a:'c',w:600}); }
+}
+
+/* ---- 5. prison-bar grid ---- */
+const SCAT=(()=>{const r=rnd(7),a=[];for(let i=0;i<150;i++){const x=Math.pow(r(),.9),y=clamp(.1+.78*x+(r()+r()+r()-1.5)*.17,.02,.99);a.push([x,y]);}return a;})();
+function chartGrid(lt,b,p,m,side){
+  const x0=b.x+90,x1=b.x+b.w-34,top=b.y+34,bot=b.y+b.h-56, X=u=>x0+u*(x1-x0), Y=v=>bot-v*(bot-top), e=ss(m);
+  const gw=lerp(4.2,1.2,e), gc=mix([.2,.21,.23,1],[.86,.86,.84,1],e), va=1-ss(ramp(m,.15,.85)), ga=ramp(p,0,.3);
+  const grid=()=>{ for(let i=0;i<=5;i++) line(x0,Y(i/5),x1,Y(i/5),gw,al(gc,ga)); for(let i=0;i<=8;i++) line(X(i/8),top,X(i/8),bot,gw,al(gc,ga*va)); };
+  const pts=()=>{ const vis=ramp(p,.2,1)*SCAT.length; for(let i=0;i<SCAT.length&&i<vis;i++) circle(X(SCAT[i][0]),Y(SCAT[i][1]),4.4,al(C.blue,.92)); };
+  if(m<.5){pts();grid();}else{grid();pts();}
+  [0,20,40,60,80,100].forEach(v=>text(''+v,x0-12,Y(v/100)+7,18,C.grayD,{a:'r'}));
+  [0,25,50,75,100].forEach(v=>text(''+v,X(v/100),bot+32,18,C.grayD,{a:'c'}));
+  const ta=ss(ramp(m,.5,1)); if(ta>0){ line(X(.02),Y(.1+.78*.02),X(.98),Y(.1+.78*.98),4,al(C.blueD,.85*ta)); text('clear trend',X(.08),Y(.83),25,al(C.blue,ta),{w:800}); }
+}
+
+/* ---- 6. dual encodings that disagree ---- */
+function chartDual(lt,b,p,m,side){
+  const xA=b.x+190,xB=b.x+b.w-170,cy=b.y+150, rA=105*eo3(clamp(p*2)), rB=50*eo3(clamp(p*2-.3)), light=[.86,.865,.87,1];
+  circle(xA,cy,rA,mix(light,C.blue,m)); circle(xB,cy,rB,mix(C.blue,light,m));
+  if(rA>60) text('A',xA,cy+16,46,mix(C.grayD,C.white,m),{a:'c',w:800}); if(rB>30) text('B',xB,cy+13,34,mix(C.white,C.grayD,m),{a:'c',w:800});
+  const pp=ramp(p,.8,1), mx=(xA+rA+xB-rB)/2, xa=xA+rA+14, xb=xB-rB-14, conf=pp*(1-ss(ramp(m,.1,.5)));
+  if(conf>0){ const sh=Math.sin(lt*38)*3*conf; line(xa,cy,xb,cy,3,al(C.grayD,conf)); tri(xa-2,cy,xa+14,cy-8,xa+14,cy+8,al(C.grayD,conf)); tri(xb+2,cy,xb-14,cy-8,xb-14,cy+8,al(C.grayD,conf));
+    text('?',mx+sh,cy-24,70,al(C.ink,conf),{a:'c',w:800,sc:1+.06*Math.sin(lt*9)}); }
+  const ag=ss(ramp(m,.7,1)); if(ag>0){ badge('ok',mx,cy-4,20,ag); text('channels agree',mx,cy+42,19,al(C.blue,ag),{a:'c',w:700}); }
+  const la=ramp(p,.85,1), y1=b.y+302, y2=b.y+348;
+  text('Size says',b.x+310,y1,28,al(C.grayD,la),{a:'r',w:600}); text('A > B',b.x+326,y1,30,al(C.ink,la),{w:800});
+  text('Colour says',b.x+310,y2,28,al(C.grayD,la),{a:'r',w:600});
+  text('B > A',b.x+326,y2,30,al(C.red,la*(1-m)),{w:800}); text('A > B',b.x+326,y2,30,al(C.blue,la*m),{w:800});
+}
+
+/* ---- 7. unlabeled reference line ---- */
+const REF=[12,22,36,30,42,62,72,85,68,42,32,38];
+function refF(u){const i=Math.min(REF.length-2,Math.floor(u)),f=u-i;return lerp(REF[i],REF[i+1],f);}
+function chartRef(lt,b,p,m,side){
+  const x0=b.x+92,x1=b.x+b.w-200,top=b.y+84,bot=b.y+b.h-58, Y=v=>bot-(v/100)*(bot-top), n=REF.length, pu=p*(n-1);
+  text('Air Pollution (µg/m³)',b.x+40,b.y+50,22,C.grayD,{w:600});
+  [0,25,50,75,100].forEach(v=>{line(x0,Y(v),x1,Y(v),1.2,C.grayL); text(''+v,x0-12,Y(v)+7,19,C.grayD,{a:'r'});});
+  ['Jan','Feb','Mar','Apr'].forEach((s,i)=>text(s,x0+i*(x1-x0)/3,bot+36,20,C.grayD,{a:'c',w:600}));
+  const sa=ss(m); if(sa>0) for(let s=0;s<=pu-.001;s+=(n-1)/((x1-x0)/2)){ const v=refF(Math.min(s,n-1.0001)); if(v>25){ const x=x0+s/(n-1)*(x1-x0); rect(x-1,Y(v),2.4,Y(25)-Y(v),al(C.red,.17*sa)); } }
+  const sp=[]; for(let s=0;s<=pu;s+=.1){ sp.push(x0+s/(n-1)*(x1-x0),Y(refF(Math.min(s,n-1.0001)))); } if(sp.length>=4) poly(sp,4.5,[.42,.43,.46,1]);
+  const lc=mix([.28,.29,.31,1],C.blue,m); dashed(x0,Y(25),x1+10,Y(25),3.4,al(lc,ramp(p,.4,.7)),13,9,lt*22);
+  if(side===0){ const q=ramp(p,.9,1)*(1-ss(ramp(m,0,.35))); if(q>0){ line(x1+16,Y(25),x1+42,Y(25),2.5,al(C.grayD,q)); text('?',x1+78,Y(25)+28,84,al(C.gray,q),{a:'c',w:800,sc:1+.05*Math.sin(lt*6)}); } }
+  const r=ramp(m,.3,.85); text('WHO limit',x1+18,Y(25)-6,23,al(C.blue,1),{w:800,rev:r}); text('= 25 µg/m³',x1+18,Y(25)+24,23,al(C.blue,1),{w:800,rev:ramp(m,.45,1)});
+}
+
+/* ---- 8. scale bar on micrographs ---- */
+const CELLS=(()=>{const r=rnd(33),a=[{x:.46,y:.46,r:26,ph:0}];for(let i=1;i<46;i++)a.push({x:.03+r()*.94,y:.05+r()*.9,r:14+r()*16,ph:r()*6.28});return a;})();
+const cpos=(c,lt,ix,iy,iw,ih)=>[ix+c.x*iw+Math.sin(lt*.5+c.ph)*3, iy+c.y*ih+Math.cos(lt*.4+c.ph*1.3)*3];
+function chartScale(lt,b,p,m,side){
+  const ix=b.x+14,iy=b.y+14,iw=b.w-28,ih=b.h-28; clip(ix,iy,iw,ih);
+  rect(ix,iy,iw,ih,[.58,.585,.59,1]);
+  for(const q of [[.15,.2,150],[.72,.15,120],[.55,.88,190],[.9,.7,130]]) for(let k=0;k<4;k++) circle(ix+q[0]*iw,iy+q[1]*ih,q[2]*(1-k*.18),[.5,.505,.51,.28]);
+  for(let i=CELLS.length-1;i>=0;i--){ const c=CELLS[i], [x,y]=cpos(c,lt,ix,iy,iw,ih), a=clamp(p*2.4-i*.03);
+    circle(x,y,c.r*a,[.5,.51,.52,1]); ring(x,y,c.r*a,3,[.83,.84,.85,.92]); circle(x+c.r*.1,y+c.r*.05,c.r*.5*a,[.42,.43,.45,.95]); circle(x+c.r*.14,y+c.r*.02,c.r*.16*a,[.3,.31,.33,1]);
+    for(let g=0;g<5;g++){const an=c.ph+g*1.26; circle(x+Math.cos(an)*c.r*.74*a,y+Math.sin(an)*c.r*.74*a,c.r*.09*a,[.34,.35,.37,.9]);} }
+  unclip();
+  const shadow=(s,x,y,sz,al_,o)=>{ text(s,x+2,y+2,sz,[0,0,0,.6*al_],o); text(s,x,y,sz,[1,1,1,al_],o); };
+  if(side===0){ const q=ramp(p,.9,1); text('?',ix+iw-70,iy+ih-30,130,[1,1,1,.6*q],{a:'c',w:800,sc:1+.05*Math.sin(lt*5)}); }
+  else { const xr=ix+iw-38, len=96*eo3(ramp(m,.05,.5)), y=iy+ih-64;
+    if(len>0){ rect(xr-len-2,y-2,len+4,16,[0,0,0,.5]); rect(xr-len,y,len,12,C.white); }
+    shadow('10 µm',xr-48,y+50,30,ramp(m,.4,.7),{a:'c',w:800});
+    const q=ramp(m,.65,.95); if(q>0){ const c=CELLS[0], [cx,cy]=cpos(c,lt,ix,iy,iw,ih); dashed(cx-c.r,cy,cx+c.r,cy,2.6,[1,1,1,q],7,5,lt*10);
+      line(cx-c.r,cy-8,cx-c.r,cy+8,2.6,[1,1,1,q]); line(cx+c.r,cy-8,cx+c.r,cy+8,2.6,[1,1,1,q]); shadow('≈ 5 µm',cx,cy-c.r-14,24,q,{a:'c',w:800}); } }
+}
+
+const CFG=[
+ {n:1,cat:'Distorting Reality',title:'Misleading Baselines in Slope/Waterfall Charts',sym:'Reordered categories exaggerate change.',harm:'Narrative bias.',fix:'Use logical/chronological order; disclose sorting.',
+  noteB:'Re-sorted: every line seems to plunge',noteA:'Logical order: the true, mixed trends',chart:chartSlope,sfx:[]},
+ {n:2,cat:'Distorting Reality',title:'Non-uniform Time Steps Drawn as Uniform',sym:'Irregular timestamps plotted at equal spacing.',harm:'Distorts trends and durations.',fix:'Use true time scale; indicate gaps; consider event timelines.',
+  noteB:'4 days and 46 days drawn the same width',noteA:'True time scale: the gap is visible',chart:chartTime,sfx:[[.9,'tick2'],[1.5,'tick2'],[2.1,'tick2'],[2.7,'tick2']]},
+ {n:3,cat:'Distorting Reality',title:'Inverted or Culturally Inconsistent Axes',sym:'Higher is worse but drawn “up”; time right-to-left without cue.',harm:'Interpretation flips.',fix:'Align with domain conventions; add explicit cues if inverted.',
+  noteB:'Taller looks better, but it is worse',noteA:'Inverted on purpose, with an explicit cue',chart:chartFlip,sfx:[[3.7,'whoosh',{up:false,d:.9}]]},
+ {n:4,cat:'Obscuring the Signal',title:'Texture and Pattern Overuse',sym:'Dense hatching on small marks.',harm:'Moiré, illegibility.',fix:'Use light, distinct patterns sparingly; test print.',
+  noteB:'Dense fills vibrate and clash',noteA:'Light, distinct fills that survive print',chart:chartTex,sfx:[[2.5,'buzz',{d:.5}]]},
+ {n:5,cat:'Obscuring the Signal',title:'“Tufte Prison Bars” (Overpowering Gridlines)',sym:'Dark grids dominate data.',harm:'Competes with signal.',fix:'Thin, light grids or minor ticks; remove when not aiding reading.',
+  noteB:'The grid outweighs the data',noteA:'A light grid recedes; the trend emerges',chart:chartGrid,sfx:[[2.5,'clang',{f:196}],[2.65,'clang',{f:233}],[2.8,'clang',{f:175}]]},
+ {n:6,cat:'Obscuring the Signal',title:'Dual Encodings That Disagree',sym:'Size says A>B, color says B>A.',harm:'Cognitive conflict.',fix:'Keep one dominant channel per variable; ensure monotonic agreement.',
+  noteB:'Two channels, two different answers',noteA:'Size and colour tell the same story',chart:chartDual,sfx:[[2.3,'buzz',{d:.7}]]},
+ {n:7,cat:'Lacking Context',title:'Reference Lines Without Labels',sym:'Mystery dashed lines.',harm:'Ambiguity.',fix:'Label lines in-place (e.g., “WHO limit = 25 µg/m³”).',
+  noteB:'A dashed line, but what is it?',noteA:'A direct label turns a line into evidence',chart:chartRef,sfx:[[4.3,'tick'],[4.4,'tick'],[4.5,'tick'],[4.6,'tick'],[4.7,'tick'],[4.8,'tick']]},
+ {n:8,cat:'Lacking Context',title:'Ambiguous Scale Bars in Images',sym:'Microscopy/satellite images without scale.',harm:'Size misread.',fix:'Add scale bar and units; keep visible under color changes.',
+  noteB:'No scale: any size is plausible',noteA:'Scale bar and units make size measurable',chart:chartScale,sfx:[[4.3,'ping',{f:1760}],[4.9,'ping',{f:2093}]]}
+];
+const BASE_SFX=[[0,'whoosh'],[.35,'tick'],[.5,'pop'],[1.5,'tick2'],[2.5,'thunk'],[3.05,'sweep'],[3.15,'pop'],[3.6,'pop'],[3.9,'chime']];
+
+function sPrinciples(lt){
+  const D=8; GA=ramp(lt,0,.35)*ramp(D-lt,0,.5);
+  const e0=eo3(ramp(lt,.15,.75)), e1=eo3(ramp(lt,.5,1.1));
+  text('Principles of a Clear Visualizer',800,100+(1-e0)*18,58,al(C.ink,e0),{a:'c',w:800});
+  text('Avoiding antipatterns is not about following rules; it’s about internalizing principles.',800,154,26,al(C.grayD,e1),{a:'c',w:500});
+  const PR_=[['1. Respect the Data’s True Form','Do not bend reality to fit a narrative. Honor the true scale, time, and conventions of your data.'],
+             ['2. Amplify the Signal, Eliminate the Noise','Every visual element should serve the data. If it doesn’t clarify, it obscures. Remove it.'],
+             ['3. Provide Definitive Context','A chart without context is just a picture. Ensure every axis, line, and scale is unambiguous.']];
+  PR_.forEach((c,k)=>{
+    const cx=[300,800,1300][k], t0=[1.1,2.7,4.3][k], e=ramp(lt,t0,t0+.6), g0=GA, b=panel(cx-210,205,420,585,e,0), y0=b.y, ic=y0+150, lt2=lt-t0;
+    if(k===0){ line(cx-130,ic,cx+130,ic,2,al(C.grayL,1)); sineIcon(cx,ic,260,62,lt*1.3,C.blue,8,ramp(lt2,.2,1.4)); }
+    else if(k===1){ const n=1-ss(ramp(lt2,.9,2.4)), hh=Math.floor(lt*10);
+      if(n>0){ const jp=[]; for(let i=0;i<=80;i++) jp.push(cx-130+i*260/80,ic+(hs(i*1.7+hh)-.5)*110*n); poly(jp,3,al(C.gray,.8*n),false);
+        for(let i=0;i<90;i++){const dx=(hs(i*3.3)-.5)*260, dy=(hs(i*5.9+hh)-.5)*150*n-(1-n)*90*hs(i); rect(cx+dx,ic+dy,4,4,al(C.gray,.7*n));} }
+      sineIcon(cx,ic,260,62,lt*1.3,C.blue,8,ramp(lt2,.2,1.2)); }
+    else { const w=280,h=70; rrect(cx-w/2,ic-h/2,w,h,10,C.blue); rrect(cx-w/2+6,ic-h/2+6,w-12,h-12,6,C.card);
+      const nt=Math.floor(ramp(lt2,.3,1.6)*28); for(let i=0;i<nt;i++){const x=cx-w/2+22+i*9.3; line(x,ic-h/2+6,x,ic-h/2+6+(i%5===0?32:i%5===0?0:18),2.5,C.blue);}
+      const ma=ramp(lt2,1.4,2.2); line(cx-w/2+22,ic+56,cx-w/2+22+46.5,ic+56,4,al(C.blue,ma)); line(cx-w/2+22,ic+48,cx-w/2+22,ic+64,4,al(C.blue,ma)); line(cx-w/2+22+46.5,ic+48,cx-w/2+22+46.5,ic+64,4,al(C.blue,ma));
+      text('10 µm',cx-w/2+22+23,ic+94,22,al(C.blue,ma),{a:'c',w:800}); }
+    wrap(c[0],32,800,380).forEach((l,i)=>text(l,cx,y0+400+i*40,32,C.ink,{a:'c',w:800}));
+    wrap(c[1],25,500,370).forEach((l,i)=>text(l,cx,y0+ 490+i*33,25,C.grayD,{a:'c',w:500}));
+    GA=g0;
+  });
+}
+
+function sOutro(lt){
+  GA=ramp(lt,0,.5); network(lt+80,.8);
+  const e1=eo3(ramp(lt,.1,.8)), e2=eo3(ramp(lt,.35,1.05));
+  text('The Goal is Truth,',800,410+(1-e1)*30,92,al(C.white,e1),{a:'c',w:800});
+  text('Not Just a Picture.',800,516+(1-e2)*30,92,al(C.white,e2),{a:'c',w:800});
+  rect(800-90*e2,556,180*e2,6,C.blue);
+  text('The Principled Visualizer’s Playbook',800,624,30,al(C.ice,ramp(lt,.9,1.5)),{a:'c',w:400});
+}
+
+/* ---- timeline ---- */
+const scenes=[]; const sc=(s,e,draw,sfx)=>scenes.push({s,e,draw,sfx:sfx||[]});
+const titleSfx=[[.9,'impact'],[1.3,'tick2'],[1.9,'tick2'],[4,'tick'],[5,'whoosh',{d:1}]]; for(let i=0;i<27;i++) titleSfx.push([2.3+i*.06,'tick']);
+sc(0,6,sTitle,titleSfx);
+sc(6,12,sGoal,[[0,'whoosh'],[1.2,'tick2'],[2.6,'tick2'],[4,'tick2'],[4.1,'glitch'],[4.4,'thunk'],[5,'chime']]);
+const catSfx=[[0,'whoosh'],[1.3,'pop'],[2.3,'pop'],[3.3,'pop']]; for(let i=0;i<8;i++) catSfx.push([4.6+i*.13,'ping',{f:880*Math.pow(2,i/12*2)}]);
+sc(12,18,sCats,catSfx);
+const partSfx=[[-1.5,'riser',{d:1.5}],[0,'impact'],[.05,'whoosh',{up:false,d:.6}]];
+const anti_=(s,i)=>sc(s,s+7,lt=>anti(lt,CFG[i]),BASE_SFX.concat(CFG[i].sfx));
+sc(18,20,lt=>sPart(lt,0),partSfx); anti_(20,0); anti_(27,1); anti_(34,2);
+sc(41,43,lt=>sPart(lt,1),partSfx); anti_(43,3); anti_(50,4); anti_(57,5);
+sc(64,66,lt=>sPart(lt,2),partSfx); anti_(66,6); anti_(73,7);
+sc(80,88,sPrinciples,[[0,'whoosh'],[1.1,'chime'],[2.7,'chime'],[4.3,'chime'],[6.5,'riser',{d:1.5}]]);
+sc(88,90.0001,sOutro,[[0,'crash'],[0,'impact'],[.1,'chime']]);
+
+const DK=[[0,1],[5.5,1],[6.5,0],[17.6,0],[18.4,1],[19.6,1],[20.4,0],[40.6,0],[41.4,1],[42.6,1],[43.4,0],[63.6,0],[64.4,1],[65.6,1],[66.4,0],[87.2,0],[88.2,1],[90,1]];
+function darkAt(t){ for(let i=1;i<DK.length;i++) if(t<=DK[i][0]){const a=DK[i-1],b=DK[i]; return lerp(a[1],b[1],ss(clamp((t-a[0])/(b[0]-a[0]))));} return 1; }
+
+/* ============================== render ============================== */
+function fit(){
+  const dpr=Math.min(window.devicePixelRatio||1,2), cw=Math.max(2,Math.floor(innerWidth*dpr)), ch=Math.max(2,Math.floor(innerHeight*dpr));
+  if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch;}
+  const s=Math.min(cw/W,ch/H); VP.w=Math.floor(W*s);VP.h=Math.floor(H*s);VP.x=Math.floor((cw-VP.w)/2);VP.y=Math.floor((ch-VP.h)/2);
+}
+function render(t){
+  fit();
+  gl.disable(gl.SCISSOR_TEST); gl.viewport(0,0,cv.width,cv.height); gl.clearColor(.02,.025,.032,1); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.viewport(VP.x,VP.y,VP.w,VP.h); gl.disable(gl.BLEND);
+  gl.useProgram(BG); gl.uniform1f(uDark,darkAt(t)); gl.uniform1f(uTime,t); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  gl.useProgram(PR); gl.uniform2f(uRes,W,H); gl.uniform1i(uTex,0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,whiteTex); gl.bindVertexArray(vao);
+  nv=0; GA=1;
+  let s=scenes[scenes.length-1]; for(const q of scenes) if(t<q.e){s=q;break;}
+  s.draw(t-s.s); flush(); GA=1; nv=0; rect(0,H-5,W*clamp(t/DUR),5,[.16,.55,.9,.95]); flush();
+}
+
+/* ============================== audio (Web Audio API) ============================== */
+let A=null;
+function mtof(m){return 440*Math.pow(2,(m-69)/12);}
+function initAudio(){
+  const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const comp=ctx.createDynamicsCompressor(); comp.threshold.value=-17; comp.knee.value=12; comp.ratio.value=3.2; comp.attack.value=.006; comp.release.value=.24;
+  const master=ctx.createGain(); master.gain.value=0; comp.connect(master); master.connect(ctx.destination);
+  const dry=ctx.createGain(); dry.connect(comp);
+  const revIn=ctx.createGain(), conv=ctx.createConvolver(), revOut=ctx.createGain(); revOut.gain.value=.55;
+  const len=Math.floor(ctx.sampleRate*2.8), ir=ctx.createBuffer(2,len,ctx.sampleRate);
+  for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.7);}
+  conv.buffer=ir; revIn.connect(conv); conv.connect(revOut); revOut.connect(comp);
+  const dlyIn=ctx.createGain(), dl=ctx.createDelay(1), fb=ctx.createGain(), dlp=ctx.createBiquadFilter(), dOut=ctx.createGain();
+  dl.delayTime.value=.375; fb.gain.value=.34; dlp.type='lowpass'; dlp.frequency.value=2600; dOut.gain.value=.45;
+  dlyIn.connect(dl); dl.connect(dlp); dlp.connect(fb); fb.connect(dl); dlp.connect(dOut); dOut.connect(comp); dOut.connect(revIn);
+  const nb=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate), nd=nb.getChannelData(0); for(let i=0;i<nd.length;i++) nd[i]=Math.random()*2-1;
+  return {ctx,dry,revIn,dlyIn,noise:nb,master,ev:[],i:0,t0:0,timer:0};
+}
+function env(g,T,a,hold,vol,r,pl){
+  g.gain.setValueAtTime(.0001,T); g.gain.linearRampToValueAtTime(vol,T+a);
+  if(pl) g.gain.exponentialRampToValueAtTime(.0001,T+Math.max(hold,a+.01));
+  else { g.gain.setValueAtTime(vol,T+Math.max(a,hold)); g.gain.exponentialRampToValueAtTime(.0001,T+Math.max(a,hold)+r); }
+}
+function send(g,rv,dl){
+  if(rv>0){const s=A.ctx.createGain(); s.gain.value=rv; g.connect(s); s.connect(A.revIn);}
+  if(dl>0){const s=A.ctx.createGain(); s.gain.value=dl; g.connect(s); s.connect(A.dlyIn);}
+}
+function voice(T,dur,f,o){
+  o=o||{}; const c=A.ctx, vol=o.vol===undefined?.1:o.vol, a=o.a||.01, r=o.r||.2, pl=!!o.pl;
+  const g=c.createGain(); env(g,T,a,dur,vol,r,pl); let head=g;
+  if(o.lp){const fl=c.createBiquadFilter(); fl.type='lowpass'; fl.Q.value=o.q||.7;
+    if(o.lpS){fl.frequency.setValueAtTime(o.lpS,T); fl.frequency.exponentialRampToValueAtTime(o.lp,T+(o.lpT||.2));} else fl.frequency.value=o.lp; fl.connect(g); head=fl;}
+  const end=T+(pl?dur:dur+r)+.08;
+  for(const d of (o.det?[-o.det,o.det]:[0])){const os=c.createOscillator(); os.type=o.type||'sine'; os.frequency.value=f; os.detune.value=d; os.connect(head); os.start(T); os.stop(end);}
+  g.connect(A.dry); send(g,o.rv||0,o.dl||0);
+}
+function glide(T,dur,f0,f1,o){
+  o=o||{}; const c=A.ctx, os=c.createOscillator(), g=c.createGain(), r=o.r||.05;
+  os.type=o.type||'sine'; os.frequency.setValueAtTime(f0,T); os.frequency.exponentialRampToValueAtTime(f1,T+dur);
+  env(g,T,o.a||.005,dur,o.vol===undefined?.2:o.vol,r,!o.hold); os.connect(g); g.connect(A.dry); send(g,o.rv||0,o.dl||0); os.start(T); os.stop(T+dur+r+.08);
+}
+function nz(T,total,o){
+  o=o||{}; const c=A.ctx, f0=o.f0||1000, f1=o.f1||f0, vol=o.vol===undefined?.2:o.vol, a=o.a||.005, r=o.r||.05;
+  const s=c.createBufferSource(); s.buffer=A.noise; s.loop=true;
+  const fl=c.createBiquadFilter(); fl.type=o.type||'bandpass'; fl.Q.value=o.q||1; fl.frequency.setValueAtTime(f0,T); if(f1!==f0) fl.frequency.exponentialRampToValueAtTime(f1,T+total);
+  const g=c.createGain(); env(g,T,a,Math.max(a,total-r),vol,r,false); s.connect(fl); fl.connect(g); g.connect(A.dry); send(g,o.rv||0,0);
+  s.start(T,Math.random()*1.5); s.stop(T+total+.08);
+}
+function bell(T,f,v,dur){
+  const c=A.ctx, car=c.createOscillator(), mod=c.createOscillator(), mg=c.createGain(), g=c.createGain();
+  car.frequency.value=f; mod.frequency.value=f*3.5; mg.gain.setValueAtTime(f*1.5,T); mg.gain.exponentialRampToValueAtTime(f*.02,T+dur*.6);
+  mod.connect(mg); mg.connect(car.frequency); car.connect(g);
+  g.gain.setValueAtTime(.0001,T); g.gain.linearRampToValueAtTime(v,T+.004); g.gain.exponentialRampToValueAtTime(.0001,T+dur);
+  g.connect(A.dry); send(g,.55,.4); car.start(T); mod.start(T); car.stop(T+dur+.08); mod.stop(T+dur+.08);
+}
+function kick(T,v){ glide(T,.4,140,44,{vol:v,r:.05}); nz(T,.02,{type:'highpass',f0:3000,vol:v*.12,a:.001,r:.015}); }
+function hat(T,v){ nz(T,.06,{type:'highpass',f0:7500,vol:v,a:.001,r:.045}); }
+function clap(T,v){ nz(T,.14,{type:'bandpass',f0:1700,q:.9,vol:v,a:.001,r:.12,rv:.35}); nz(T+.013,.1,{type:'bandpass',f0:2200,q:.9,vol:v*.7,a:.001,r:.08,rv:.35}); }
+function pad(T,len,notes,root,cut){
+  notes.forEach(n=>voice(T,len,mtof(n),{type:'sawtooth',vol:.022,a:.9,r:1.4,lp:cut,det:8,rv:.6}));
+  voice(T,len,mtof(root),{type:'sine',vol:.11,a:.5,r:.8}); voice(T,len,mtof(root+12),{type:'triangle',vol:.03,a:.6,r:.8,lp:900});
+}
+const SFX={
+ whoosh:(T,o)=>{const d=o.d||.7,up=o.up!==false; nz(T,d,{f0:up?250:5200,f1:up?5200:250,q:1.1,vol:o.v||.2,a:d*.6,r:d*.4,rv:.3});},
+ tick:T=>voice(T,.035,2400,{type:'square',vol:.026,a:.001,pl:true}),
+ tick2:T=>{voice(T,.07,1560,{type:'triangle',vol:.08,a:.002,pl:true,rv:.15}); voice(T+.045,.09,2340,{type:'sine',vol:.05,a:.002,pl:true,rv:.2});},
+ pop:T=>glide(T,.12,420,900,{vol:.12,rv:.15}),
+ thunk:T=>{glide(T,.26,190,58,{vol:.5}); nz(T,.12,{type:'lowpass',f0:500,vol:.14,a:.002,r:.1});},
+ chime:T=>{[1046.5,1318.5,1568,2093].forEach((f,i)=>bell(T+i*.07,f,.08,1.6));},
+ sweep:T=>{nz(T,.55,{f0:300,f1:3400,q:2,vol:.1,a:.35,r:.2,rv:.3}); glide(T,.5,330,1320,{vol:.05,rv:.3});},
+ impact:(T,o)=>{glide(T,.9,96,30,{vol:o.v||.7,r:.2}); nz(T,.9,{type:'lowpass',f0:1200,f1:120,vol:.3,a:.002,r:.6,rv:.5});},
+ riser:(T,o)=>{const d=o.d||1.5; nz(T,d,{f0:300,f1:9000,q:.9,vol:.15,a:d*.92,r:d*.08,rv:.3}); glide(T,d,180,1400,{type:'sawtooth',vol:.028,hold:true,a:d*.8,r:.05,rv:.3});},
+ buzz:(T,o)=>{const d=o.d||.5; voice(T,d,116,{type:'sawtooth',vol:.045,lp:1100,det:30,a:.02,r:.12}); voice(T,d,123.5,{type:'square',vol:.026,lp:800,a:.02,r:.1});},
+ clang:(T,o)=>{[1,2.76,5.4,8.93].forEach((r,i)=>voice(T,.9,(o.f||200)*r,{type:'sine',vol:.11/(i+1),pl:true,a:.002,rv:.3}));},
+ ping:(T,o)=>voice(T,.7,o.f||1760,{type:'sine',vol:.08,pl:true,a:.002,rv:.4,dl:.3}),
+ glitch:T=>{for(let i=0;i<7;i++) nz(T+i*.035,.03,{type:'bandpass',f0:900+hs(i)*5000,q:4,vol:.09,a:.001,r:.02});},
+ crash:T=>nz(T,3,{type:'highpass',f0:4500,vol:.11,a:.003,r:2.6,rv:.5}),
+ snare:(T,o)=>{nz(T,.16,{type:'bandpass',f0:1900,q:.7,vol:o.v||.1,a:.001,r:.13,rv:.2}); glide(T,.08,240,150,{vol:(o.v||.1)*.7});}
+};
+
+/* ---- score: 120 BPM, Am – F – C – G, one chord per 2-second bar ---- */
+const CH=[{r:45,p:[57,60,64],a:[69,72,76,81]},{r:41,p:[57,60,65],a:[65,69,72,77]},{r:48,p:[55,60,64],a:[67,72,76,79]},{r:43,p:[55,59,62],a:[67,71,74,79]}];
+const MEL=[[[0,76,3],[3,74,1],[4,72,2],[6,69,2]],[[0,72,3],[3,74,1],[4,77,2],[6,76,2]],[[0,79,3],[3,76,1],[4,72,2],[6,76,2]],[[0,74,3],[3,71,1],[4,74,2],[6,79,2]]];
+const BRK=[[18,20],[41,43],[64,66]], inBrk=t=>BRK.some(r=>t>=r[0]&&t<r[1]);
+function buildEvents(){
+  const ev=[], at=(t,f)=>ev.push([t,f]);
+  for(let b=0;b<=44;b++){ const tb=b*2, c=CH[b===44?2:b%4], len=b===44?5.5:2.35, cut=520+1500*ramp(tb,0,24); at(tb,T=>pad(T,len,c.p,c.r,cut)); }
+  at(1,T=>bell(T,mtof(81),.05,3)); at(2.5,T=>bell(T,mtof(76),.045,3)); at(4,T=>bell(T,mtof(72),.045,3));
+  for(let b=3;b<6;b++){ const c=CH[b%4], tb=b*2; at(tb,T=>{bell(T,mtof(c.a[2]),.05,1.8); bell(T+.75,mtof(c.a[1]),.045,1.6); bell(T+1.5,mtof(c.a[3]),.05,1.6);}); }
+  const PAT=[0,1,2,3,2,1,2,1];
+  for(let t=12;t<88;t+=.25){ if(inBrk(t)) continue; const k=Math.round(t*4), c=CH[Math.floor(t/2)%4], n=c.a[PAT[k%8]], vol=t<16?.03:.05;
+    at(t,T=>voice(T,.24,mtof(n),{type:'sawtooth',vol,a:.003,pl:true,lp:1700,lpS:4200,lpT:.16,rv:.25,dl:.32})); }
+  for(let b=6;b<44;b++){ const c=CH[b%4], tb=b*2, vol=tb>=80?.09:.12;
+    [[0,c.r],[.75,c.r+12],[1,c.r],[1.75,c.r+7]].forEach(([o,n])=>{ if(tb+o>=12&&!inBrk(tb+o)) at(tb+o,T=>voice(T,.4,mtof(n),{type:'sawtooth',vol,a:.005,r:.08,lp:420})); }); }
+  for(let k=24;k<176;k++){ const t=k*.5;
+    if(t>=14&&t<88&&!inBrk(t+.25)) at(t+.25,T=>hat(T,t<20?.05:.08));
+    if(t>=16&&t<88&&!inBrk(t)){ if(t<20){ if(k%2===0) at(t,T=>kick(T,.4)); } else if(t<80){ at(t,T=>kick(T,.5)); } else if(k%2===0) at(t,T=>kick(T,.42)); }
+    if(t>=20&&t<80&&k%2===1&&!inBrk(t)) at(t,T=>clap(T,.13)); }
+  [19.5,42.5,65.5,87].forEach(t0=>{ const n=t0===87?8:4; for(let i=0;i<n;i++) at(t0+i*.125,T=>SFX.snare(T,{v:.04+.1*i/n})); });
+  for(let b=40;b<44;b++) MEL[b%4].forEach(([u,n,d])=>at(b*2+u*.25,T=>bell(T,mtof(n),.085,d*.25+1.4)));
+  at(88,T=>{[72,76,79,86].forEach((n,i)=>bell(T+i*.11,mtof(n),.09,3.5));});
+  for(const s of scenes) for(const e of s.sfx) at(s.s+e[0],T=>SFX[e[1]](T,e[2]||{}));
+  ev.sort((a,b)=>a[0]-b[0]); return ev;
+}
+function sched(){
+  if(!A) return; const now=A.ctx.currentTime-A.t0;
+  while(A.i<A.ev.length&&A.ev[A.i][0]<now+2){ const e=A.ev[A.i++]; if(e[0]>=now-.3){ try{e[1](A.t0+e[0]);}catch(err){} } }
+}
+
+/* ============================== playback control ============================== */
+let state='idle', perfT0=0, perfPause=0, err=false;
+function nowT(){
+  if(state==='idle') return 3+((performance.now()/1000)%2.2);
+  if(A) return Math.max(0,A.ctx.currentTime-A.t0);
+  return state==='paused'?perfPause:Math.max(0,(performance.now()-perfT0)/1000);
+}
+function stopAudio(){ if(A){clearInterval(A.timer); try{A.ctx.close();}catch(e){} A=null;} }
+function start(){
+  stopAudio(); $('start').hidden=true; $('replay').hidden=true; $('paused').hidden=true;
+  try{
+    A=initAudio(); const c=A.ctx; if(c.state==='suspended') c.resume();
+    A.t0=c.currentTime+.2; A.ev=buildEvents(); A.i=0;
+    A.master.gain.setValueAtTime(0,A.t0); A.master.gain.linearRampToValueAtTime(.85,A.t0+.6);
+    A.master.gain.setValueAtTime(.85,A.t0+91.6); A.master.gain.linearRampToValueAtTime(0,A.t0+94);
+    A.timer=setInterval(sched,100); sched();
+  }catch(e){ A=null; perfT0=performance.now(); }
+  if(!A) perfT0=performance.now();
+  state='play';
+}
+function togglePause(){
+  if(state==='play'){ if(A) A.ctx.suspend(); else perfPause=nowT(); state='paused'; $('paused').hidden=false; }
+  else if(state==='paused'){ if(A) A.ctx.resume(); else perfT0=performance.now()-perfPause*1000; state='play'; $('paused').hidden=true; }
+}
+$('play').addEventListener('click',start);
+$('replay').addEventListener('click',start);
+cv.addEventListener('click',()=>{ if(state==='play'||state==='paused') togglePause(); else if(state==='idle') start(); });
+addEventListener('keydown',e=>{
+  if(e.code==='Space'){ e.preventDefault(); if(state==='idle') start(); else togglePause(); }
+  else if(e.key==='r'||e.key==='R'){ if(state!=='idle') start(); }
+  else if(e.key==='f'||e.key==='F'){ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen(); }
+});
+function frame(){
+  requestAnimationFrame(frame);
+  const t=nowT();
+  if(state==='play'&&t>=DUR+.4){ state='end'; $('replay').hidden=false; }
+  try{ render(Math.min(t,DUR)); }catch(e){ if(!err){err=true; console.error(e);} }
+}
+requestAnimationFrame(frame);
+window.__film={render,scenes,DUR,setState:s=>{state=s;}};
+})();
+</script>
+</body>
+</html>

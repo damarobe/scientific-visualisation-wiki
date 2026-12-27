@@ -1,0 +1,1746 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visualization Scalability: Failures and Solutions — A Hands-on Tutorial</title>
+<meta name="description" content="Student tutorial on visualization scalability: overplotting, interaction latency, data cubes, progressive visualization, many dimensions, categories, time series and graphs, and pixel-oriented displays, with interactive examples.">
+<style>
+:root{
+  --bg:#ffffff; --fg:#1b1d22; --muted:#626873; --faint:#a9aeb7; --rule:#e3e5e9; --panel:#f7f8fa; --panel2:#eef0f4;
+  --accent:#1f5fbf;
+  --c-x:#2c6fd6;   /* inputs */
+  --c-h:#e07b16;   /* hidden state */
+  --c-y:#1f9a63;   /* outputs */
+  --c-w:#7b52c7;   /* weights / parameters */
+  --c-g:#cf3349;   /* gradients */
+  --c-c:#0e8f9c;   /* LSTM cell state */
+  --hl:#fff3d6;
+  --serif: "Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Times New Roman",serif;
+  --sans: system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono: ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --col: 700px; --wide: 1060px;
+}
+html[data-theme="dark"]{
+  --bg:#121418; --fg:#e7e9ee; --muted:#a3a9b4; --faint:#5d636e; --rule:#2b2f37; --panel:#1a1d23; --panel2:#23272f;
+  --accent:#7fb0ff; --c-x:#6ea4ff; --c-h:#ffa34d; --c-y:#4fd193; --c-w:#b493ff; --c-g:#ff6b80; --c-c:#3fd0dc; --hl:#3a321c;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{transition:none!important;animation:none!important} }
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--serif);font-size:19px;line-height:1.62;-webkit-font-smoothing:antialiased;transition:background .25s,color .25s}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+a:hover{border-bottom-color:var(--accent)}
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:var(--c-h);z-index:50}
+.topbar{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--rule);font-family:var(--sans);font-size:14px}
+.topbar .in{max-width:var(--wide);margin:0 auto;padding:8px 20px;display:flex;align-items:center;gap:14px}
+.topbar .brand{font-weight:650;letter-spacing:.01em;color:var(--fg)}
+.topbar .sp{flex:1}
+.btn{font:500 13px/1 var(--sans);color:var(--fg);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:7px 10px;cursor:pointer;min-height:32px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--panel2)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn[aria-pressed="true"]{background:var(--panel2);border-color:var(--faint)}
+header.hero{max-width:var(--wide);margin:0 auto;padding:64px 20px 24px}
+header.hero .kicker{font:600 13px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--c-h)}
+header.hero h1{font:700 clamp(36px,6vw,62px)/1.05 var(--sans);letter-spacing:-.02em;margin:10px 0 14px;max-width:900px}
+header.hero .sub{font:400 clamp(19px,2.4vw,24px)/1.4 var(--serif);color:var(--muted);max-width:820px;margin:0}
+header.hero .meta{font:13px var(--sans);color:var(--muted);margin-top:22px;display:flex;gap:18px;flex-wrap:wrap}
+.layout{position:relative}
+main{max-width:var(--col);margin:0 auto;padding:0 20px 80px}
+main > p, main > ul, main > ol{margin:0 0 1.05em}
+h2{font:700 30px/1.2 var(--sans);letter-spacing:-.01em;margin:2.4em 0 .6em;scroll-margin-top:70px}
+h2 .n{color:var(--faint);font-weight:600;margin-right:.45em}
+h3{font:650 21px/1.3 var(--sans);margin:1.8em 0 .5em;scroll-margin-top:70px}
+.abstract{border-left:3px solid var(--c-h);padding:4px 0 4px 20px;margin:18px 0 30px;color:var(--fg)}
+.abstract h2{margin:0 0 6px;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.callout{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:14px 18px;margin:1.4em 0;font-size:17px}
+.callout b.lead{font-family:var(--sans);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px}
+.steps-row{display:flex;gap:10px;flex-wrap:wrap;margin:-.2em 0 1.2em;font:600 13px var(--sans);color:var(--muted)}
+.steps-row span{border:1px solid var(--rule);border-radius:999px;padding:3px 11px}
+.steps-row span i{font-style:normal;color:var(--c-h);margin-right:5px}
+/* math */
+.m{font-family:var(--serif);font-style:italic;white-space:nowrap}
+.m .u, .eq .u{font-style:normal}
+.vb{font-weight:700;font-style:italic}
+.mb{font-weight:700;font-style:normal}
+sub,sup{font-size:.72em;line-height:0}
+.eq{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;margin:1.1em 0;padding:12px 70px 12px 16px;background:transparent;border-radius:6px;font-family:var(--serif);font-style:italic;font-size:20px;overflow-x:auto}
+.eq:hover{background:var(--panel)}
+.eq .eq-num{position:absolute;right:12px;font-style:normal;color:var(--muted);font-size:16px}
+.eq .copy{position:absolute;right:48px;opacity:0;font:500 11px var(--sans);font-style:normal;padding:3px 7px;border:1px solid var(--rule);background:var(--bg);color:var(--muted);border-radius:4px;cursor:pointer}
+.eq:hover .copy,.eq .copy:focus-visible{opacity:1}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .15em}
+.frac > span:first-child{border-bottom:1px solid currentColor;padding:0 .2em}
+.frac > span{line-height:1.25}
+.big{font-size:1.5em;font-style:normal;vertical-align:-.12em}
+.sm-stack{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 .1em}
+.sm-stack small{font-size:.55em;font-style:italic}
+/* legend chips */
+.chip{display:inline-block;width:.8em;height:.8em;border-radius:2px;vertical-align:-.05em;margin-right:.25em}
+.k-x{color:var(--c-x)} .k-h{color:var(--c-h)} .k-y{color:var(--c-y)} .k-w{color:var(--c-w)} .k-g{color:var(--c-g)} .k-c{color:var(--c-c)}
+/* figures */
+figure.fig{margin:2.2em calc(50% - min(50vw, var(--wide)/2) + 0px);padding:0 20px;max-width:none;scroll-margin-top:60px}
+figure.fig > .fi{max-width:var(--wide);margin:0 auto;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:14px 0 10px;background:var(--bg)}
+.fig-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-family:var(--sans)}
+.fig-head .num{font-weight:700;font-size:14px;color:var(--fg)}
+.fig-head .ttl{font-weight:600;font-size:15px;color:var(--muted)}
+.fig-head .tools{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.fig-head .tools .btn{font-size:12px;padding:5px 8px;min-height:28px}
+.params{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;font:13px var(--sans);color:var(--muted);margin:10px 0 4px;padding:8px 12px;background:var(--panel);border-radius:8px}
+.params label{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.params output{font-family:var(--mono);font-size:12.5px;color:var(--fg);min-width:3.6em;display:inline-block}
+.params input[type=range]{width:120px;accent-color:var(--c-h)}
+.params input[type=number]{width:72px;font:13px var(--mono);padding:4px 6px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg)}
+.params select{font:13px var(--sans);padding:4px 6px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);min-height:30px}
+.params .status{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.viz{width:100%;margin:6px 0 0;touch-action:manipulation}
+.viz svg{-webkit-user-select:none;user-select:none}
+.viz svg{width:100%;height:auto;display:block;overflow:visible}
+.below{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.steptext{font:15px/1.5 var(--sans);min-height:4.6em;padding:8px 2px 2px;color:var(--fg)}
+.steptext h4{margin:0 0 3px;font-size:15px;font-weight:650}
+.steptext h4 .sn{color:var(--c-h);font-variant-numeric:tabular-nums;margin-right:6px}
+.steptext p{margin:0;color:var(--muted)}
+.steptext p b{color:var(--fg);font-weight:600}
+.steptext .mono{font-family:var(--mono);font-size:13px;color:var(--fg)}
+.ctrl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:13px var(--sans);color:var(--muted);padding:6px 0 2px}
+.ctrl .btn{min-width:34px;justify-content:center}
+.ctrl .ind{font-variant-numeric:tabular-nums;min-width:6.5em;text-align:center;color:var(--fg)}
+.ctrl input[type=range]{flex:1;min-width:120px;accent-color:var(--c-h)}
+.ctrl select{font:13px var(--sans);padding:4px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);min-height:32px}
+figcaption{font:italic 15.5px/1.5 var(--serif);color:var(--muted);margin-top:8px;max-width:900px}
+figcaption b{font-style:normal;font-family:var(--sans);font-size:14px;color:var(--fg)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font:12.5px var(--sans);color:var(--muted);margin:4px 0 0}
+.fig:fullscreen{background:var(--bg);overflow:auto;margin:0;padding:20px}
+.fig:fullscreen > .fi{max-width:1400px}
+/* SVG semantic styles */
+svg text{font-family:var(--sans)}
+.t{fill:var(--fg);font-size:15px}
+.tm{fill:var(--muted);font-size:13px}
+.ts{font-size:12px}
+.tl{font-size:17px;font-weight:600}
+.tser{font-family:var(--serif)!important;font-style:italic}
+.mono{font-family:var(--mono)!important}
+.ln{stroke:var(--fg);stroke-width:1.5;fill:none}
+.lnm{stroke:var(--faint);stroke-width:1.2;fill:none}
+.grid{stroke:var(--rule);stroke-width:1;fill:none}
+.box{fill:var(--bg);stroke:var(--fg);stroke-width:1.5}
+.boxp{fill:var(--panel);stroke:var(--faint);stroke-width:1}
+.fx{fill:var(--c-x)} .fh{fill:var(--c-h)} .fy{fill:var(--c-y)} .fw{fill:var(--c-w)} .fg{fill:var(--c-g)} .fc{fill:var(--c-c)} .ff{fill:var(--fg)} .fm{fill:var(--muted)} .fb{fill:var(--bg)} .fp{fill:var(--panel)} .fhl{fill:var(--hl)}
+.sx{stroke:var(--c-x)} .sh{stroke:var(--c-h)} .sy{stroke:var(--c-y)} .sw{stroke:var(--c-w)} .sg{stroke:var(--c-g)} .sc{stroke:var(--c-c)} .sf{stroke:var(--fg)} .sm{stroke:var(--faint)}
+.nofill{fill:none}
+.halo{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.flow{stroke-dasharray:8 5;animation:dashflow .8s linear infinite}
+@keyframes dashflow{to{stroke-dashoffset:-13}}
+.hit{cursor:crosshair}
+/* layout: toc */
+nav.toc{font:14px/1.45 var(--sans)}
+nav.toc ol{list-style:none;margin:0;padding:0}
+nav.toc li{margin:0}
+nav.toc a{display:block;padding:3px 0 3px 10px;border:0;border-left:2px solid transparent;color:var(--muted)}
+nav.toc a.active{color:var(--fg);border-left-color:var(--c-h)}
+nav.toc .tt{font-weight:650;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.toc-side{position:fixed;top:90px;left:max(16px, calc(50% - var(--col)/2 - 280px));width:220px;max-height:calc(100vh - 120px);overflow:auto;display:none}
+@media (min-width:1360px){ .toc-side{display:block} .toc-inline{display:none} }
+.toc-side{opacity:0;pointer-events:none;transition:opacity .25s}
+.toc-side.show{opacity:1;pointer-events:auto}
+@media (max-width:780px){ .viz{overflow-x:auto;-webkit-overflow-scrolling:touch} .viz svg{min-width:740px} .topbar .brand{font-size:13px} }
+.toc-inline{margin:0 0 26px;border:1px solid var(--rule);border-radius:8px;padding:8px 14px}
+.toc-inline summary{cursor:pointer;font:600 14px var(--sans)}
+.refs{font-size:15.5px;line-height:1.5;padding-left:1.6em}
+.refs li{margin-bottom:.55em}
+.refs .doi{font-family:var(--mono);font-size:12.5px}
+table.cmp{border-collapse:collapse;width:100%;font:14.5px/1.4 var(--sans);margin:1.2em 0}
+table.cmp th,table.cmp td{border-bottom:1px solid var(--rule);padding:7px 8px;text-align:left;vertical-align:top}
+table.cmp th{font-weight:650;color:var(--muted);font-size:12.5px;letter-spacing:.05em;text-transform:uppercase}
+@media (max-width:560px){table.cmp{font-size:13px}table.cmp th,table.cmp td{padding:6px 4px}table.cmp th{font-size:11px;letter-spacing:0}}
+footer{border-top:1px solid var(--rule);font:13px var(--sans);color:var(--muted);text-align:center;padding:28px 20px 40px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);font:13px var(--sans);padding:8px 14px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
+.toast.on{opacity:1}
+@media (max-width:640px){
+  body{font-size:17.5px}
+  .eq{font-size:17px;padding-right:44px;justify-content:flex-start}
+  .eq .copy{display:none}
+  .params input[type=range]{width:100px}
+  .params label{white-space:normal;flex-wrap:wrap}
+  .params select{max-width:calc(100vw - 150px)}
+  .ctrl .btn{min-width:40px;min-height:38px}
+  h2{font-size:25px}
+}
+@media print{
+  .topbar,#progress,.toc-side,.toc-inline,.ctrl,.params,.fig-head .tools,.eq .copy,.toast{display:none!important}
+  body{font-size:11.5pt;background:#fff;color:#000}
+  figure.fig{margin:1.2em 0;padding:0;break-inside:avoid}
+  figure.fig > .fi{border:0}
+  a{border:0;color:#000}
+  h2{break-after:avoid}
+  .steptext{min-height:0}
+}
+
+.goals{margin:.3em 0 .6em;padding-left:1.2em}
+.goals li{margin:.15em 0}
+.hint{font:15px/1.5 var(--sans);color:var(--muted);margin:.4em 0 0}
+.code{font:13.5px/1.55 var(--mono);background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 16px;margin:1em 0;overflow-x:auto;white-space:pre}
+.eq-words{font:600 17px/1.5 var(--sans);text-align:center;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;margin:1em 0}
+.params input[type=text]{font:13px var(--mono);padding:5px 7px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);max-width:100%}
+.params label.wide{flex-basis:100%}
+.params [hidden]{display:none!important}
+.params label.wide input{flex:1}
+.gen{font:14px var(--sans);margin:6px 0 0;padding:10px 12px;border:1px solid var(--rule);border-radius:8px}
+.gen-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap;color:var(--muted)}
+.gen-row input[type=range]{width:120px;accent-color:var(--c-h)}
+.gen-row output{font:12.5px var(--mono);color:var(--fg)}
+.gen-out{font:15px/1.6 var(--mono);margin-top:8px;word-break:break-word;color:var(--fg);min-height:1.6em}
+.gen-out .gen-prefix{background:var(--hl);border-radius:3px;padding:0 2px}
+.quiz{display:grid;gap:14px;margin:1em 0}
+.quiz fieldset{border:1px solid var(--rule);border-radius:10px;padding:12px 16px 10px;margin:0;font:15.5px/1.45 var(--sans)}
+.quiz legend{font-weight:650;padding:0 6px}
+.quiz label{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border-radius:6px;cursor:pointer}
+.quiz label:hover{background:var(--panel)}
+.quiz input{margin-top:3px;accent-color:var(--c-h)}
+.quiz label.right{background:color-mix(in srgb,var(--c-y) 16%,transparent)}
+.quiz label.wrong{background:color-mix(in srgb,var(--c-g) 14%,transparent)}
+.quiz .fb{font-size:14.5px;color:var(--muted);margin:6px 8px 2px;min-height:0}
+.quiz .fb b{color:var(--fg)}
+.quiz-score{font:600 15px var(--sans);display:flex;gap:14px;align-items:center}
+dl.gloss{font-size:17px;margin:.6em 0}
+dl.gloss dt{font:650 15.5px var(--sans);margin-top:.7em}
+dl.gloss dd{margin:.1em 0 0 0;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="progress" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+<div class="topbar"><div class="in">
+  <span class="brand">Visualization Scalability</span><span class="sp"></span>
+  <button class="btn" id="themeBtn" aria-pressed="false" aria-label="Toggle dark mode">◐ Dark</button>
+  <button class="btn" id="printBtn" aria-label="Print or save as PDF">⎙ PDF</button>
+</div></div>
+
+<header class="hero">
+  <div class="kicker">Student tutorial · Scientific visualization</div>
+  <h1>Visualization Scalability: Failures and Solutions</h1>
+  <p class="sub">What breaks when data grow (more rows, slower interaction, more dimensions, more categories, more time series, bigger networks, more values than pixels) and the standard remedies for each: binned aggregation, precomputed data cubes, progressive computation, ranked views, filtering and hierarchies, line densities and summary bands, reordered matrices and aggregated graphs, pixel-oriented displays.</p>
+  <div class="meta"><span>Prerequisites: basic charts</span><span>8 interactive demos + quiz</span><span>≈ 50 min</span></div>
+</header>
+
+<div class="layout">
+<nav class="toc toc-side" aria-label="Table of contents"><div class="tt">Contents</div><ol id="tocSide"></ol></nav>
+<main id="main">
+<details class="toc-inline"><summary>Contents</summary><nav class="toc" aria-label="Table of contents (inline)"><ol id="tocInline"></ol></nav></details>
+
+<section class="abstract" id="abstract" aria-labelledby="abs-h">
+<h2 id="abs-h">What you will learn</h2>
+<ul class="goals">
+<li>To distinguish <b>perceptual</b> scalability (can a person still see the pattern?) from <b>interactive</b> scalability (does the view respond fast enough?).</li>
+<li>To recognise how standard charts fail as rows, dimensions, categories, series, nodes and values grow, and to <b>measure</b> the failure.</li>
+<li>To apply the matching <b>solutions</b>: aggregate to the display resolution, precompute, compute progressively, rank and filter, group, summarise and flag exceptions, reorder, arrange values pixel by pixel.</li>
+<li>To choose aggregates that keep the features your task needs.</li>
+</ul>
+<p class="hint">All data are synthetic and generated in your browser; timings in Figure 2 are measured on your own device. Every other number in the figure texts is computed from the data shown.</p>
+</section>
+
+<h2 id="s1"><span class="n">1</span>Two kinds of scalability</h2>
+<p>A visualization scales when it stays useful as the data grow. Two limits are reached long before memory runs out. <b>Perceptual scalability</b> is limited by the display and the viewer: a screen has a few million pixels, a colour palette a handful of clearly distinct colours, a person can follow a few lines or compare a few dozen bars. <b>Interactive scalability</b> is limited by time: views must update fast enough to keep the analyst’s train of thought. Liu, Jiang and Heer (2013) summarised the guiding principle: perceptual and interactive scalability should be limited by the chosen resolution of the visualized data, not by the number of records.</p>
+<div class="eq-words">scalable design: cost and clutter grow with what is displayed (pixels, bins, visible items), not with the number of records</div>
+
+<h2 id="s2"><span class="n">2</span>Rows: when marks outnumber pixels</h2>
+<p>A scatterplot draws one mark per row. Once marks overlap heavily, extra rows add drawing cost but no information: the plot shows where data exist, not how many there are.</p>
+
+<figure class="fig" id="fig1"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 1.</span><span class="ttl">From a thousand to a million rows</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Rows (last step) <input type="range" data-p="ln" min="2" max="6" step="0.25" value="5"><output></output></label>
+    <label>View <select data-p="view"><option value="dots" selected>dots</option><option value="bins">binned counts</option></select></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig1-desc"><desc id="fig1-desc">Scatterplots of 1,000, 100,000 and 1,000,000 synthetic rows drawn as dots, with the share of the plot covered and the share of dots that add no new pixel, and the million rows shown as log-scaled counts in 4-pixel bins revealing two dense cores and a small separate cluster.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 1.</b> Dots are 3 × 3-pixel squares drawn in data order; a dot “adds no new pixel” when all its pixels were already covered. Bins: 4 × 4 pixels, colour = log(1 + count).</figcaption>
+</div></figure>
+
+<h2 id="s3"><span class="n">3</span>Interaction: when every brush is a scan</h2>
+<p>Linked views recompute summaries whenever the user brushes, filters or zooms. If each update scans all rows, response time grows with the data until interaction becomes sluggish. Precomputing aggregates at the resolution of the views makes the cost independent of the number of rows.</p>
+
+<figure class="fig" id="fig2"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 2.</span><span class="ttl">Brushing a million rows: full scan vs precomputed cube</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Brush start (last step) <input type="range" data-p="h0" min="0" max="22" step="1" value="6"><output></output></label>
+    <label>Brush width <input type="range" data-p="hw" min="1" max="12" step="1" value="4"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig2-desc"><desc id="fig2-desc">A histogram of 1,000,000 synthetic rows by hour of day with a brush, linked to a histogram of delays; the measured time per brush update for a full scan extrapolated to larger data, compared with a precomputed hour by delay cube; and the number of cells a data cube needs as the number of dimensions grows.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 2.</b> Timings are medians of repeated runs in this page on your device and vary between devices and browsers; the scan line extrapolates the measured time per row linearly. Cube: 24 hours × 40 delay bins of 3 minutes.</figcaption>
+</div></figure>
+
+<h2 id="s4"><span class="n">4</span>Waiting: progressive visualization</h2>
+<p>Some questions cannot be answered from precomputed aggregates. Instead of making the user wait for a full pass, a progressive system processes the data in random order and shows partial results with their uncertainty, refining them as more data arrive.</p>
+
+<figure class="fig" id="fig3"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 3.</span><span class="ttl">Partial results with confidence intervals</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Processed (last step) <input type="range" data-p="lf" min="-3" max="0" step="0.1" value="-2.5"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig3-desc"><desc id="fig3-desc">Mean delays of six carriers with 95 percent confidence intervals after processing 0.1, 1 and 10 percent of 1,000,000 rows in random order, and the estimates with confidence bands against the number of rows processed on a log scale.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 3.</b> Intervals: mean ± 1.96 × SD ÷ √n per carrier (normal approximation). Rows are stored in random order, so every prefix is a random sample.</figcaption>
+</div></figure>
+
+<h2 id="s5"><span class="n">5</span>Dimensions: too many views</h2>
+<p>With d variables there are d(d − 1)/2 pairs to inspect. A scatterplot matrix shows them all, but the number of cells grows with d² while the screen stays the same. Ranking views by a measure of interest and showing only the best is the usual remedy.</p>
+
+<figure class="fig" id="fig4"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 4.</span><span class="ttl">Scatterplot matrices and ranked views</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Variables (last step) <input type="range" data-p="d" min="3" max="30" step="1" value="12"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig4-desc"><desc id="fig4-desc">Scatterplot matrices of 6 and 30 synthetic variables drawn as density thumbnails, and the top six of 435 variable pairs ranked by absolute correlation and by binned mutual information, with three planted relations highlighted.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 4.</b> 1,500 rows. Mutual information from 8 × 8 equal-frequency bins, in bits. Planted relations: v1 × v4 linear, v8 × v22 curved, v13 × v27 four clusters.</figcaption>
+</div></figure>
+
+<h2 id="s6"><span class="n">6</span>Categories: too many bars and colours</h2>
+<p>High-cardinality categorical data break bar charts (no room for bars or labels) and colour legends (too few distinguishable colours). The remedies are to filter and sort, to aggregate the long tail, and to use a hierarchy where one exists.</p>
+
+<figure class="fig" id="fig5"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 5.</span><span class="ttl">400 categories: bars, colours, top-k and treemaps</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Categories shown (last step) <input type="range" data-p="topk" min="5" max="40" step="1" value="25"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig5-desc"><desc id="fig5-desc">A bar chart of 400 species in alphabetical order; the smallest colour difference between colours spread around a hue wheel against the number of colours; the top 15 species and an “others” bar sorted by count; and a squarified treemap of 12 families containing the 400 species.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 5.</b> Synthetic counts following a power law. Colours: CIE L*a*b* hue wheel at L* = 65 and chroma 45, ΔE*ab between the closest pair.</figcaption>
+</div></figure>
+
+<h2 id="s7"><span class="n">7</span>Many time series</h2>
+<p>Overlaying many time series produces “spaghetti”. Showing the density of lines, or summary bands plus automatically flagged exceptions, scales to thousands or millions of series.</p>
+
+<figure class="fig" id="fig6"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 6.</span><span class="ttl">Spaghetti, line density and summary bands</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Series (last step) <input type="range" data-p="n" min="20" max="2000" step="20" value="2000"><output></output></label>
+    <label>View <select data-p="view"><option value="lines">lines</option><option value="density" selected>line density</option><option value="bands">bands + flagged</option></select></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig6-desc"><desc id="fig6-desc">Twenty and then 1,000 synthetic time series drawn as lines; the same 1,000 series as a normalised line density in which a group with a dip appears; and quantile bands with the series flagged for unusually low values.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 6.</b> Mean-reverting random series of 200 steps; about 4 % have an added dip between steps 115 and 150. Line density: each series spreads weight 1 over the pixels it covers in each column.</figcaption>
+</div></figure>
+
+<h2 id="s8"><span class="n">8</span>Networks: from hairball to structure</h2>
+<p>Node-link diagrams of networks become “hairballs” long before the graphs are large by data standards. Matrices avoid crossings, but need a good ordering; aggregating groups of nodes keeps the overview small.</p>
+
+<figure class="fig" id="fig7"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 7.</span><span class="ttl">Node-link diagrams, adjacency matrices and aggregation</span><span class="tools"></span></div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig7-desc"><desc id="fig7-desc">A synthetic network of 300 nodes in eight planted groups drawn with random positions and with a force-directed layout, as adjacency matrices in arbitrary order and ordered by detected communities, and as an aggregated graph of communities.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 7.</b> Planted partition graph (edge probability 0.2 within and 0.004 between groups). Crossings counted exactly over all edge pairs. Communities: label propagation; purity = share of nodes whose community’s majority planted group is their own.</figcaption>
+</div></figure>
+
+<h2 id="s9"><span class="n">9</span>Values: one pixel each</h2>
+<p>When values outnumber pixels, a line chart can only show an envelope. Pixel-oriented displays assign one value, or one small aggregate, to each pixel and arrange the pixels to match the structure of the data, for example days as rows and time of day as columns.</p>
+
+<figure class="fig" id="fig8"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 8.</span><span class="ttl">Half a year of minute data</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Cell size (last step) <select data-p="bin"><option value="1">1 min</option><option value="2">2 min</option><option value="3">3 min</option><option value="5">5 min</option><option value="10">10 min</option><option value="15" selected>15 min</option><option value="30">30 min</option><option value="60">60 min</option></select></label>
+    <label>Aggregate <select data-p="agg"><option value="mean" selected>mean</option><option value="min">minimum</option><option value="max">maximum</option></select></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig8-desc"><desc id="fig8-desc">A line chart envelope of 262,080 one-minute values over 182 days, the same values as a pixel grid with one row per day and time of day across showing daily peaks, weekends, a short nightly gap from day 70 and an outage on day 121, and the grid with 15-minute cells aggregated by mean.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 8.</b> Synthetic load with a daily cycle, weaker weekends, a seasonal trend and correlated noise. From day 70 the value is 0 for four minutes every night (02:13–02:16).</figcaption>
+</div></figure>
+
+<h2 id="s10"><span class="n">10</span>Failures and solutions at a glance</h2>
+<div style="overflow-x:auto"><table class="cmp" aria-label="Scalability failures and solutions">
+<thead><tr><th>What grows</th><th>Failure</th><th>Measure of failure</th><th>Solutions</th></tr></thead>
+<tbody>
+<tr><td><b>Rows</b></td><td>overplotting; drawing cost</td><td>share of marks adding no pixel</td><td>binned aggregation (Carr et al., 1987), density, sampling</td></tr>
+<tr><td><b>Interaction</b></td><td>latency per update</td><td>ms per brush; 0.1 s and 0.5 s thresholds</td><td>precomputed cubes and tiles, indexes, GPU aggregation</td></tr>
+<tr><td><b>Computation</b></td><td>waiting for full results</td><td>time to first useful view</td><td>progressive computation with uncertainty</td></tr>
+<tr><td><b>Dimensions</b></td><td>d² views, tiny cells</td><td>pairs, pixels per view</td><td>rank views (correlation, mutual information, scagnostics), dimension reduction</td></tr>
+<tr><td><b>Categories</b></td><td>no room for bars, labels, colours</td><td>pixels per bar, ΔE between colours</td><td>sort and filter, top-k + other, hierarchies, treemaps</td></tr>
+<tr><td><b>Series</b></td><td>spaghetti</td><td>area covered by lines</td><td>line density, quantile bands, flagged exceptions, small multiples</td></tr>
+<tr><td><b>Nodes and edges</b></td><td>hairball</td><td>edge crossings</td><td>matrices with reordering, aggregation, filtering</td></tr>
+<tr><td><b>Values</b></td><td>more values than pixels</td><td>values per pixel</td><td>pixel-oriented layouts, task-aware aggregates (min, max, M4)</td></tr>
+</tbody></table></div>
+<div class="callout"><b class="lead">Scalability checklist</b>
+1. Estimate marks per pixel, views per screen, colours per legend and milliseconds per interaction for the largest data you expect. 2. Aggregate to the resolution of the display, and choose aggregates that keep what the task needs (counts, extremes). 3. Precompute what interaction will ask for; compute progressively what cannot be precomputed, and show the uncertainty. 4. Rank, filter and group instead of showing everything. 5. Give users an overview first and a path to the individual records.</div>
+
+<h2 id="s11"><span class="n">11</span>Check your understanding</h2>
+<p>Choose an answer to see immediate feedback.</p>
+<div id="quiz" class="quiz"></div>
+
+<h2 id="s12"><span class="n">12</span>Summary</h2>
+<ol>
+<li>Perceptual scalability is limited by pixels, colours and attention; interactive scalability by response time.</li>
+<li>Scatterplots saturate: beyond a point, extra rows change almost no pixels. Binned aggregation shows the counts and has a fixed cost.</li>
+<li>Full scans make interaction slower as data grow; precomputed cubes and tiles answer brushes in constant time, at a memory cost that grows with dimensions.</li>
+<li>Progressive computation shows useful partial results with confidence intervals long before a full pass completes.</li>
+<li>The number of variable pairs grows with d²; ranking views with suitable measures finds the interesting ones.</li>
+<li>High-cardinality categories need sorting, filtering, an “other” group or a hierarchy; distinct colours run out after a handful.</li>
+<li>Many time series are best shown as line densities or summary bands with flagged exceptions.</li>
+<li>Large graphs become hairballs; ordered matrices and aggregated graphs reveal structure.</li>
+<li>When values outnumber pixels, arrange pixels meaningfully and choose aggregates that preserve the features of interest.</li>
+</ol>
+
+<h3 id="glossary">Glossary</h3>
+<dl class="gloss">
+<dt>Perceptual scalability</dt><dd>Whether patterns remain visible to a person as the data grow.</dd>
+<dt>Interactive scalability</dt><dd>Whether interactions remain fast enough as the data grow.</dd>
+<dt>Overplotting</dt><dd>Marks drawn on top of each other so that the number of data items is hidden.</dd>
+<dt>Binned aggregation</dt><dd>Counting or summarising rows in fixed bins and drawing the bins instead of the rows.</dd>
+<dt>Latency</dt><dd>The delay between a user action and the updated view.</dd>
+<dt>Data cube</dt><dd>Precomputed aggregates for combinations of binned dimensions.</dd>
+<dt>Data tile</dt><dd>A precomputed low-dimensional projection of a data cube, used for linked views.</dd>
+<dt>Progressive visualization</dt><dd>Showing partial results that are refined as computation proceeds.</dd>
+<dt>Confidence interval</dt><dd>A range that, under the sampling model, covers the true value in a stated share of samples.</dd>
+<dt>Scatterplot matrix</dt><dd>A grid of scatterplots for all pairs of variables.</dd>
+<dt>Mutual information</dt><dd>A measure of any statistical dependence between two variables, in bits.</dd>
+<dt>Scagnostics</dt><dd>Measures that characterise the shape of a scatterplot, used to rank views.</dd>
+<dt>Treemap</dt><dd>Nested rectangles whose areas show the sizes of hierarchical categories.</dd>
+<dt>Line density (DenseLines)</dt><dd>A heat map of how many time series pass through each pixel, normalised per series.</dd>
+<dt>Hairball</dt><dd>A node-link diagram too dense to show structure.</dd>
+<dt>Adjacency matrix</dt><dd>A table with one row and one column per node and a filled cell per edge.</dd>
+<dt>Pixel-oriented display</dt><dd>A display that maps each value to one pixel and arranges pixels to reflect the data structure.</dd>
+</dl>
+
+<h2 id="refs">Further reading</h2>
+<ol class="refs">
+<li>Carr, D. B., Littlefield, R. J., Nicholson, W. L., &amp; Littlefield, J. S. (1987). Scatterplot matrix techniques for large N. <i>Journal of the American Statistical Association</i>, 82(398), 424–436.</li>
+<li>Card, S. K., Robertson, G. G., &amp; Mackinlay, J. D. (1991). The information visualizer, an information workspace. In <i>Proceedings of CHI ’91</i>, 181–186. ACM.</li>
+<li>Healey, C. G. (1996). Choosing effective colours for data visualization. In <i>Proceedings of IEEE Visualization ’96</i>, 263–270.</li>
+<li>Keim, D. A. (2000). Designing pixel-oriented visualization techniques: Theory and applications. <i>IEEE Transactions on Visualization and Computer Graphics</i>, 6(1), 59–78.</li>
+<li>Ghoniem, M., Fekete, J.-D., &amp; Castagliola, P. (2004). A comparison of the readability of graphs using node-link and matrix-based representations. In <i>Proceedings of IEEE InfoVis 2004</i>, 17–24.</li>
+<li>Wilkinson, L., Anand, A., &amp; Grossman, R. (2005). Graph-theoretic scagnostics. In <i>Proceedings of IEEE InfoVis 2005</i>, 157–164.</li>
+<li>Fisher, D., Popov, I., Drucker, S., &amp; schraefel, m. c. (2012). Trust me, I’m partially right: Incremental visualization lets analysts explore large datasets faster. In <i>Proceedings of CHI 2012</i>, 1673–1682.</li>
+<li>Liu, Z., Jiang, B., &amp; Heer, J. (2013). imMens: Real-time visual querying of big data. <i>Computer Graphics Forum</i>, 32(3), 421–430.</li>
+<li>Lins, L., Klosowski, J. T., &amp; Scheidegger, C. (2013). Nanocubes for real-time exploration of spatiotemporal datasets. <i>IEEE Transactions on Visualization and Computer Graphics</i>, 19(12), 2456–2465.</li>
+<li>Liu, Z., &amp; Heer, J. (2014). The effects of interactive latency on exploratory visual analysis. <i>IEEE Transactions on Visualization and Computer Graphics</i>, 20(12), 2122–2131.</li>
+<li>Moritz, D., &amp; Fisher, D. (2018). Visualizing a million time series with the density line chart. <i>arXiv:1808.06019</i>.</li>
+</ol>
+<p style="font-size:15px;color:var(--muted)">All data sets are synthetic and generated in your browser; no data leave your device.</p>
+</main>
+</div>
+<footer>Visualization Scalability: Failures and Solutions — a hands-on tutorial · One self-contained file, works offline · Tip: click a figure, then use ← / → to step and Space to play or pause.</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* ===================== Training core: vanilla RNN & LSTM with exact BPTT ===================== */
+const Train = (() => {
+  function rngFrom(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function gauss(r) { let u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  const sig = z => 1 / (1 + Math.exp(-z));
+
+  // Delayed-recall task: x_0 = [b, 1], x_t = [eps_t, 0] (eps ~ U(-1,1)), target = (b+1)/2 at final step.
+  function makeBatch(r, n, T) {
+    const X = [], Y = [];
+    for (let s = 0; s < n; s++) {
+      const b = r() < 0.5 ? -1 : 1, seq = new Float64Array(2 * T);
+      seq[0] = b; seq[1] = 1;
+      for (let t = 1; t < T; t++) seq[2 * t] = 2 * r() - 1;
+      X.push(seq); Y.push(b > 0 ? 1 : 0);
+    }
+    return { X, Y };
+  }
+
+  // ---------- Vanilla RNN ----------
+  function initRNN(r, H) {
+    const D = 2, P = { Wx: new Float64Array(H * D), Wh: new Float64Array(H * H), bh: new Float64Array(H), wy: new Float64Array(H), by: new Float64Array(1) };
+    for (let i = 0; i < H * D; i++) P.Wx[i] = gauss(r) * Math.sqrt(1 / D);
+    for (let i = 0; i < H * H; i++) P.Wh[i] = gauss(r) * Math.sqrt(1 / H);
+    for (let i = 0; i < H; i++) P.wy[i] = gauss(r) * Math.sqrt(1 / H);
+    return { kind: 'rnn', H, D, P };
+  }
+  function rnnSample(M, x, T, y, G) {
+    const { H, D, P } = M, hs = new Float64Array((T + 1) * H);
+    for (let t = 0; t < T; t++) {
+      for (let i = 0; i < H; i++) {
+        let z = P.bh[i];
+        for (let d = 0; d < D; d++) z += P.Wx[i * D + d] * x[t * D + d];
+        for (let j = 0; j < H; j++) z += P.Wh[i * H + j] * hs[t * H + j];
+        hs[(t + 1) * H + i] = Math.tanh(z);
+      }
+    }
+    let s = P.by[0]; for (let i = 0; i < H; i++) s += P.wy[i] * hs[T * H + i];
+    const p = sig(s), loss = -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
+    if (G) {
+      const ds = p - y; G.by[0] += ds;
+      let dh = new Float64Array(H), dz = new Float64Array(H);
+      for (let i = 0; i < H; i++) { G.wy[i] += ds * hs[T * H + i]; dh[i] = ds * P.wy[i]; }
+      for (let t = T - 1; t >= 0; t--) {
+        for (let i = 0; i < H; i++) { const h = hs[(t + 1) * H + i]; dz[i] = dh[i] * (1 - h * h); }
+        const nh = new Float64Array(H);
+        for (let i = 0; i < H; i++) {
+          G.bh[i] += dz[i];
+          for (let d = 0; d < D; d++) G.Wx[i * D + d] += dz[i] * x[t * D + d];
+          for (let j = 0; j < H; j++) { G.Wh[i * H + j] += dz[i] * hs[t * H + j]; nh[j] += P.Wh[i * H + j] * dz[i]; }
+        }
+        dh = nh;
+      }
+    }
+    return { loss, p };
+  }
+
+  // ---------- LSTM (gate order i, f, g, o) ----------
+  function initLSTM(r, H, forgetBias = 1) {
+    const D = 2, P = { Wx: new Float64Array(4 * H * D), Wh: new Float64Array(4 * H * H), b: new Float64Array(4 * H), wy: new Float64Array(H), by: new Float64Array(1) };
+    for (let i = 0; i < 4 * H * D; i++) P.Wx[i] = gauss(r) * Math.sqrt(1 / D);
+    for (let i = 0; i < 4 * H * H; i++) P.Wh[i] = gauss(r) * Math.sqrt(1 / H);
+    for (let i = 0; i < H; i++) { P.b[H + i] = forgetBias; P.wy[i] = gauss(r) * Math.sqrt(1 / H); }
+    return { kind: 'lstm', H, D, P };
+  }
+  function lstmSample(M, x, T, y, G) {
+    const { H, D, P } = M, H4 = 4 * H;
+    const hs = new Float64Array((T + 1) * H), cs = new Float64Array((T + 1) * H), gates = new Float64Array(T * H4);
+    for (let t = 0; t < T; t++) {
+      for (let k = 0; k < H4; k++) {
+        let a = P.b[k];
+        for (let d = 0; d < D; d++) a += P.Wx[k * D + d] * x[t * D + d];
+        for (let j = 0; j < H; j++) a += P.Wh[k * H + j] * hs[t * H + j];
+        gates[t * H4 + k] = (k >= 2 * H && k < 3 * H) ? Math.tanh(a) : sig(a);
+      }
+      for (let i = 0; i < H; i++) {
+        const gi = gates[t * H4 + i], gf = gates[t * H4 + H + i], gg = gates[t * H4 + 2 * H + i], go = gates[t * H4 + 3 * H + i];
+        const c = gf * cs[t * H + i] + gi * gg;
+        cs[(t + 1) * H + i] = c; hs[(t + 1) * H + i] = go * Math.tanh(c);
+      }
+    }
+    let s = P.by[0]; for (let i = 0; i < H; i++) s += P.wy[i] * hs[T * H + i];
+    const p = sig(s), loss = -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
+    if (G) {
+      const ds = p - y; G.by[0] += ds;
+      let dh = new Float64Array(H), dc = new Float64Array(H);
+      const da = new Float64Array(H4);
+      for (let i = 0; i < H; i++) { G.wy[i] += ds * hs[T * H + i]; dh[i] = ds * P.wy[i]; }
+      for (let t = T - 1; t >= 0; t--) {
+        const ndc = new Float64Array(H);
+        for (let i = 0; i < H; i++) {
+          const gi = gates[t * H4 + i], gf = gates[t * H4 + H + i], gg = gates[t * H4 + 2 * H + i], go = gates[t * H4 + 3 * H + i];
+          const c = cs[(t + 1) * H + i], tc = Math.tanh(c);
+          const dO = dh[i] * tc;
+          const dC = dc[i] + dh[i] * go * (1 - tc * tc);
+          da[i] = dC * gg * gi * (1 - gi);
+          da[H + i] = dC * cs[t * H + i] * gf * (1 - gf);
+          da[2 * H + i] = dC * gi * (1 - gg * gg);
+          da[3 * H + i] = dO * go * (1 - go);
+          ndc[i] = dC * gf;
+        }
+        const nh = new Float64Array(H);
+        for (let k = 0; k < H4; k++) {
+          G.b[k] += da[k];
+          for (let d = 0; d < D; d++) G.Wx[k * D + d] += da[k] * x[t * D + d];
+          for (let j = 0; j < H; j++) { G.Wh[k * H + j] += da[k] * hs[t * H + j]; nh[j] += P.Wh[k * H + j] * da[k]; }
+        }
+        dh = nh; dc = ndc;
+      }
+    }
+    return { loss, p };
+  }
+
+  const sampleFn = M => (M.kind === 'rnn' ? rnnSample : lstmSample);
+  function zerosLike(P) { const G = {}; for (const k in P) G[k] = new Float64Array(P[k].length); return G; }
+
+  function gradBatch(M, batch, T) {
+    const G = zerosLike(M.P), f = sampleFn(M), n = batch.X.length; let L = 0;
+    for (let s = 0; s < n; s++) L += f(M, batch.X[s], T, batch.Y[s], G).loss;
+    for (const k in G) for (let i = 0; i < G[k].length; i++) G[k][i] /= n;
+    return { loss: L / n, G };
+  }
+  function evaluate(M, batch, T) {
+    const f = sampleFn(M); let L = 0, acc = 0;
+    for (let s = 0; s < batch.X.length; s++) { const o = f(M, batch.X[s], T, batch.Y[s], null); L += o.loss; acc += ((o.p > 0.5 ? 1 : 0) === batch.Y[s]) ? 1 : 0; }
+    return { loss: L / batch.X.length, acc: acc / batch.X.length };
+  }
+
+  class Adam {
+    constructor(P, lr, clip = 1) { this.lr = lr; this.clip = clip; this.t = 0; this.m = zerosLike(P); this.v = zerosLike(P); }
+    step(P, G) {
+      let nrm = 0; for (const k in G) for (const g of G[k]) nrm += g * g; nrm = Math.sqrt(nrm);
+      const sc = nrm > this.clip ? this.clip / nrm : 1; this.t++;
+      const b1 = 0.9, b2 = 0.999, c1 = 1 - Math.pow(b1, this.t), c2 = 1 - Math.pow(b2, this.t);
+      for (const k in P) {
+        const p = P[k], g = G[k], m = this.m[k], v = this.v[k];
+        for (let i = 0; i < p.length; i++) {
+          const gi = g[i] * sc; m[i] = b1 * m[i] + (1 - b1) * gi; v[i] = b2 * v[i] + (1 - b2) * gi * gi;
+          p[i] -= this.lr * (m[i] / c1) / (Math.sqrt(v[i] / c2) + 1e-8);
+        }
+      }
+      return nrm;
+    }
+  }
+  const countParams = M => Object.values(M.P).reduce((a, p) => a + p.length, 0);
+  return { rngFrom, gauss, sig, makeBatch, initRNN, initLSTM, rnnSample, lstmSample, gradBatch, evaluate, Adam, zerosLike, countParams };
+})();
+if (typeof module !== 'undefined') module.exports = Train;
+/* ============================ Bertin engine: colour science, colormaps, synthetic data ============================ */
+const BM = (() => {
+  const rng = s => Train.rngFrom(s), gauss = Train.gauss;
+  /* ---------- sRGB <-> CIELAB (D65) ---------- */
+  const s2l = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const l2s = c => 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+  const Xn = 0.95047, Zn = 1.08883;
+  const f = t => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+  const fi = t => (t * t * t > 216 / 24389 ? t * t * t : (116 * t - 16) * 27 / 24389);
+  function rgb2lab(c) {
+    const R = s2l(c[0]), G = s2l(c[1]), B = s2l(c[2]);
+    const X = 0.4124 * R + 0.3576 * G + 0.1805 * B, Y = 0.2126 * R + 0.7152 * G + 0.0722 * B, Z = 0.0193 * R + 0.1192 * G + 0.9505 * B;
+    const fx = f(X / Xn), fy = f(Y), fz = f(Z / Zn);
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+  }
+  function lab2rgb(lab) {
+    const fy = (lab[0] + 16) / 116, fx = fy + lab[1] / 500, fz = fy - lab[2] / 200;
+    const X = Xn * fi(fx), Y = fi(fy), Z = Zn * fi(fz);
+    const R = 3.2406 * X - 1.5372 * Y - 0.4986 * Z, G = -0.9689 * X + 1.8758 * Y + 0.0415 * Z, B = 0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+    return [R, G, B].map(v => Math.round(Math.max(0, Math.min(255, l2s(Math.max(0, v))))));
+  }
+  const Lstar = c => rgb2lab(c)[0];
+  const greyOfL = L => lab2rgb([L, 0, 0]);
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const ramp = stops => { const S = stops.map(hex); return t => { t = Math.max(0, Math.min(1, t)) * (S.length - 1); const i = Math.min(S.length - 2, Math.floor(t)), u = t - i; return [0, 1, 2].map(k => Math.round(S[i][k] + (S[i + 1][k] - S[i][k]) * u)); }; };
+  /* ---------- colormaps: t in [0,1] -> [r,g,b] ---------- */
+  const cl = v => Math.max(0, Math.min(1, v));
+  const CMAPS = {
+    grey: { name: 'grey (value only)', fn: t => greyOfL(10 + 85 * cl(t)) },
+    jet: { name: 'rainbow “jet” (hue)', fn: t => [cl(1.5 - Math.abs(4 * t - 3)), cl(1.5 - Math.abs(4 * t - 2)), cl(1.5 - Math.abs(4 * t - 1))].map(v => Math.round(255 * v)) },
+    viridis: { name: 'viridis (value + hue)', fn: ramp(['#440154', '#482475', '#414487', '#355f8d', '#2a788e', '#21918c', '#22a884', '#44bf70', '#7ad151', '#bddf26', '#fde725']) },
+    rdbu: { name: 'diverging blue–white–red', fn: ramp(['#053061', '#2166ac', '#4393c3', '#92c5de', '#d1e5f0', '#f7f7f7', '#fddbc7', '#f4a582', '#d6604d', '#b2182b', '#67001f']) },
+    isolum: { name: 'isoluminant hue (L* = 65)', fn: t => lab2rgb([65, 38 * Math.cos(Math.PI * (0.15 + 1.6 * cl(t))), 38 * Math.sin(Math.PI * (0.15 + 1.6 * cl(t)))]) }
+  };
+  const cmap = (k, t, classes) => { if (classes > 1) t = (Math.min(classes - 1, Math.floor(cl(t) * classes)) + 0.5) / classes; return CMAPS[k].fn(t); };
+  /* categorical hues (ColorBrewer-like, distinct) */
+  const CAT = ['#1b9e77', '#d95f02', '#7570b3', '#e7298a', '#66a61e', '#e6ab02'].map(hex);
+  /* ---------- Bertin's properties (levels of organisation) ---------- */
+  const VARS = [
+    { k: 'pos', name: 'Position (x, y)', a: 1, s: 1, o: 1, q: 1 },
+    { k: 'size', name: 'Size', a: 0, s: 1, o: 1, q: 1 },
+    { k: 'value', name: 'Value (lightness)', a: 0, s: 1, o: 1, q: 0 },
+    { k: 'texture', name: 'Texture (grain)', a: 1, s: 1, o: 1, q: 0 },
+    { k: 'hue', name: 'Colour (hue)', a: 1, s: 1, o: 0, q: 0 },
+    { k: 'orient', name: 'Orientation', a: 1, s: 2, o: 0, q: 0 },
+    { k: 'shape', name: 'Shape', a: 1, s: 0, o: 0, q: 0 }
+  ];
+  const VAR = Object.fromEntries(VARS.map(v => [v.k, v]));
+  /* ---------- Figure 4: synthetic star catalogue (HR diagram) ---------- */
+  function stars(seed = 7, n = 170) {
+    const r = rng(seed), out = [];
+    for (let i = 0; i < n; i++) {
+      const u = r(); let cls, T, logL;
+      if (u < 0.68) { cls = 0; const lt = 3.5 + 0.9 * Math.pow(r(), 1.6); T = Math.pow(10, lt); logL = 7.2 * Math.log10(T / 5772) + 0.22 * gauss(r); }
+      else if (u < 0.88) { cls = 1; T = 3600 + 1900 * r(); logL = 1.4 + 1.6 * (1 - (T - 3600) / 1900) * r() + 0.3 * r(); }
+      else if (u < 0.93) { cls = 2; T = 3500 + 16000 * r(); logL = 4.4 + 1.0 * r(); }
+      else { cls = 3; T = 6000 + 19000 * r(); const R = 0.009 + 0.006 * r(); logL = 2 * Math.log10(R) + 4 * Math.log10(T / 5772); }
+      const logR = 0.5 * logL - 2 * Math.log10(T / 5772); // Stefan–Boltzmann in solar units
+      out.push({ i, cls, T, logL, logR });
+    }
+    return out;
+  }
+  const CLASSES = ['main sequence', 'giant', 'supergiant', 'white dwarf'];
+  /* ---------- Figure 5: synthetic scalar field (temperature anomaly, °C) ---------- */
+  function field(kind, W = 150, H = 90) {
+    const v = new Float64Array(W * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const x = i / (W - 1), y = j / (H - 1);
+      let z = 1.6 * (x - 0.5) + 0.5 * Math.sin(3.1 * y + 1.2 * x);
+      z += 2.2 * Math.exp(-((x - 0.3) ** 2 + (y - 0.4) ** 2) / 0.012);
+      z -= 1.6 * Math.exp(-((x - 0.72) ** 2 + (y - 0.62) ** 2) / 0.02);
+      z += 0.35 * Math.exp(-((x - 0.62) ** 2 + (y - 0.25) ** 2) / 0.0025); // small, weak feature
+      if (kind === 'ramp') z = 4 * x - 2;
+      v[j * W + i] = z;
+    }
+    return { W, H, v, lo: -2.5, hi: 2.5 };
+  }
+  /* ---------- Figure 6: wind field around a vortex ---------- */
+  function wind(x, y) { // x in [0,300], y in [0,180] (y up); m/s
+    const cx = 160, cy = 95, dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy) + 1e-9, r0 = 32, G = 22;
+    const vt = r < r0 ? G * r / r0 : G * r0 / r;
+    return [-dy / r * vt + 4, dx / r * vt + 1];
+  }
+  /* ---------- Figure 7: districts (Voronoi) with counts, density, land use ---------- */
+  function clipHalf(poly, a, b, c) { // keep a*x + b*y <= c
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const P = poly[i], Q = poly[(i + 1) % poly.length], fp = a * P[0] + b * P[1] - c, fq = a * Q[0] + b * Q[1] - c;
+      if (fp <= 0) out.push(P);
+      if ((fp < 0 && fq > 0) || (fp > 0 && fq < 0)) { const t = fp / (fp - fq); out.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]); }
+    }
+    return out;
+  }
+  const polyArea = p => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; };
+  const centroid = p => { let A = 0, x = 0, y = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], c = a[0] * b[1] - b[0] * a[1]; A += c; x += (a[0] + b[0]) * c; y += (a[1] + b[1]) * c; } return [x / (3 * A), y / (3 * A)]; };
+  function districts(seed = 11, W = 100, H = 60) {
+    const r = rng(seed), seeds = [];
+    // dense near the "city" at (30, 35), sparse elsewhere: small urban districts, large rural ones
+    while (seeds.length < 34) {
+      const near = seeds.length < 12, x = near ? 30 + 13 * gauss(r) : 3 + (W - 6) * r(), y = near ? 33 + 9 * gauss(r) : 3 + (H - 6) * r();
+      if (x < 2 || x > W - 2 || y < 2 || y > H - 2) continue;
+      if (seeds.some(s => Math.hypot(s[0] - x, s[1] - y) < (near ? 5 : 9))) continue;
+      seeds.push([x, y]);
+    }
+    const D = seeds.map((s, i) => {
+      let poly = [[0, 0], [W, 0], [W, H], [0, H]];
+      seeds.forEach((t, j) => { if (j === i) return; const a = t[0] - s[0], b = t[1] - s[1], c = (t[0] * t[0] + t[1] * t[1] - s[0] * s[0] - s[1] * s[1]) / 2; poly = clipHalf(poly, a, b, c); });
+      return { i, seed: s, poly, area: polyArea(poly) };
+    });
+    D.forEach(d => {
+      const c = centroid(d.poly); d.c = c;
+      const dc = Math.hypot(c[0] - 30, c[1] - 33);
+      d.density = Math.round(Math.exp(Math.log(4000) - dc / 11 + 0.35 * gauss(r))); // people per km² (1 unit² = 1 km²)
+      d.pop = Math.round(d.density * d.area);
+      const u = r();
+      d.use = dc < 12 ? 2 : (c[0] > 62 && c[1] > 28 ? (u < 0.75 ? 0 : 1) : c[1] < 14 && c[0] > 55 ? 3 : (u < 0.25 ? 0 : 1));
+      d.forest = d.use === 0 ? 55 + 30 * r() : d.use === 3 ? 20 + 20 * r() : d.use === 2 ? 2 + 8 * r() : 8 + 22 * r();
+    });
+    return { W, H, D };
+  }
+  const USES = ['forest', 'farmland', 'urban', 'wetland'];
+  function classBreaks(vals, k, method) {
+    const s = vals.slice().sort((a, b) => a - b), lo = s[0], hi = s[s.length - 1], br = [];
+    for (let i = 1; i < k; i++) br.push(method === 'equal' ? lo + (hi - lo) * i / k : method === 'log' ? Math.exp(Math.log(lo) + (Math.log(hi) - Math.log(lo)) * i / k) : s[Math.floor(i * s.length / k)]);
+    return br;
+  }
+  const classOf = (v, br) => { let c = 0; while (c < br.length && v >= br[c]) c++; return c; };
+  /* ---------- Figure 8: ocean temperature at several depths ---------- */
+  const DEPTHS = [0, 25, 50, 100, 200, 400];
+  function ocean(seed = 5, months = 36) {
+    const r = rng(seed);
+    return DEPTHS.map(d => {
+      const A = 6 * Math.exp(-d / 70), lag = d / 45, base = 4 + 14 * Math.exp(-d / 160);
+      const pts = []; for (let m = 0; m <= months; m += 0.5) pts.push([m, base + A * Math.sin(2 * Math.PI * (m - 2.5 - lag) / 12) + 0.18 * gauss(r)]);
+      return { d, pts };
+    });
+  }
+  /* ---------- Figure 3: magnitude judgement trials ---------- */
+  function trial(seed) {
+    const r = rng(seed), vals = [];
+    for (let i = 0; i < 5; i++) vals.push(10 + Math.round(85 * r()));
+    let a = Math.floor(r() * 5), b = (a + 1 + Math.floor(r() * 4)) % 5;
+    if (vals[a] === vals[b]) vals[b] = vals[a] - 7;
+    if (vals[a] < vals[b]) [a, b] = [b, a];
+    return { vals, a, b, truth: 100 * vals[b] / vals[a] };
+  }
+  const cmErr = (judged, truth) => Math.log2(Math.abs(judged - truth) + 1 / 8);
+  return { rgb2lab, lab2rgb, Lstar, greyOfL, hex, CMAPS, cmap, CAT, VARS, VAR, stars, CLASSES, field, wind, districts, USES, classBreaks, classOf, polyArea, DEPTHS, ocean, trial, cmErr };
+})();
+/* ============================ Core utilities ============================ */
+const NS = 'http://www.w3.org/2000/svg';
+const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const fmt = (v, d = 2) => {
+  if (!isFinite(v)) return v > 0 ? '∞' : '−∞';
+  const s = (Math.abs(v) < 0.5 * Math.pow(10, -d) ? 0 : v).toFixed(d);
+  return s.replace('-', '−');
+};
+const sci = v => {
+  if (v === 0) return '0';
+  const e = Math.floor(Math.log10(Math.abs(v))), m = v / Math.pow(10, e);
+  if (e >= -2 && e <= 3) return fmt(v, e >= 2 ? 0 : 3 - Math.max(0, e));
+  return `${m.toFixed(2)}×10<sup>${String(e).replace('-', '−')}</sup>`;
+};
+const sciPlain = v => (v === 0 ? '0' : v.toExponential(2));
+
+function S(parent, tag, attrs = {}, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) if (attrs[k] !== undefined && attrs[k] !== null) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+/* math-ish labels: "W_{hh}", "h_t", "x^2", "h_{t−1}" -> tspans with sub/superscripts */
+function setMath(t, str) {
+  while (t.firstChild) t.removeChild(t.firstChild);
+  const re = /([_^])(\{([^}]*)\}|(.))/g;
+  let last = 0, m;
+  const add = (s, kind) => {
+    if (!s) return;
+    const sp = S(t, 'tspan', {}, s);
+    if (kind === '_') { sp.setAttribute('dy', '0.45em'); sp.setAttribute('font-size', '72%'); }
+    if (kind === '^') { sp.setAttribute('dy', '-0.7em'); sp.setAttribute('font-size', '72%'); }
+    if (kind === 'back_') sp.setAttribute('dy', '-0.324em');
+    if (kind === 'back^') sp.setAttribute('dy', '0.5em');
+  };
+  let pendingBack = null;
+  while ((m = re.exec(str))) {
+    const before = str.slice(last, m.index);
+    if (before) { add(before, pendingBack); pendingBack = null; }
+    else if (pendingBack) { add('​', pendingBack); pendingBack = null; }
+    add(m[3] !== undefined ? m[3] : m[4], m[1]);
+    pendingBack = 'back' + m[1];
+    last = re.lastIndex;
+  }
+  const rest = str.slice(last);
+  if (rest) add(rest, pendingBack); else if (pendingBack) add('​', pendingBack);
+  return t;
+}
+function T(parent, x, y, str, cls = 't', attrs = {}) {
+  const t = S(parent, 'text', Object.assign({ x, y, class: cls }, attrs));
+  if (/[_^]/.test(str)) setMath(t, str); else t.textContent = str;
+  if (attrs.fill) t.style.fill = attrs.fill;
+  return t;
+}
+function arrowDefs(svg, pre) {
+  const defs = S(svg, 'defs');
+  for (const c of ['f', 'm', 'x', 'h', 'y', 'w', 'g', 'c']) {
+    const mk = S(defs, 'marker', { id: `${pre}-ah-${c}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' });
+    S(mk, 'path', { d: 'M0,0.8 L10,5 L0,9.2 z', class: 'f' + c });
+  }
+  return c => `url(#${pre}-ah-${c})`;
+}
+function mulberry(seed) { return Train.rngFrom(seed); }
+function lerpState(a, b, p) {
+  if (typeof b === 'number') return typeof a === 'number' && isFinite(a) && isFinite(b) ? a + (b - a) * p : b;
+  if (Array.isArray(b)) return b.map((v, i) => lerpState(Array.isArray(a) ? a[i] : undefined, v, p));
+  if (b && typeof b === 'object') { const o = {}; for (const k in b) o[k] = lerpState(a ? a[k] : undefined, b[k], p); return o; }
+  return b;
+}
+const toastEl = () => document.getElementById('toast');
+let toastTimer = null;
+function toast(msg) { const t = toastEl(); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1600); }
+function download(name, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* ============================ Step controller ============================ */
+class Stepper {
+  constructor(fig, o) {
+    this.fig = fig; this.o = Object.assign({ dwell: 2200, dur: 750 }, o);
+    this.k = 0; this.playing = false; this.speed = 1; this.raf = null; this.timer = null;
+    this.textEl = fig.querySelector('.steptext');
+    this._buildUI();
+    this.cur = this.o.state(0);
+    this._render();
+  }
+  get n() { return this.o.count(); }
+  _btn(parent, label, aria, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.innerHTML = label; b.setAttribute('aria-label', aria); b.title = aria; b.addEventListener('click', fn); parent.appendChild(b); return b; }
+  _buildUI() {
+    const c = this.fig.querySelector('.ctrl'); c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Animation controls');
+    this.bPrev = this._btn(c, '&#9198;', 'Previous step', () => { this.pause(); this.goTo(this.k - 1); });
+    this.bPlay = this._btn(c, '&#9654;', 'Play', () => this.play());
+    this.bPause = this._btn(c, '&#10073;&#10073;', 'Pause', () => this.pause());
+    this.bNext = this._btn(c, '&#9197;', 'Next step', () => { this.pause(); this.goTo(this.k + 1); });
+    this.bReplay = this._btn(c, '&#8635;', 'Replay from the start', () => this.replay());
+    this.bReset = this._btn(c, 'Reset', 'Reset figure and parameters', () => this.reset());
+    this.ind = document.createElement('span'); this.ind.className = 'ind'; this.ind.setAttribute('aria-live', 'off'); c.appendChild(this.ind);
+    this.slider = document.createElement('input'); this.slider.type = 'range'; this.slider.min = 0; this.slider.step = 1; this.slider.setAttribute('aria-label', 'Step');
+    this.slider.addEventListener('input', () => { const v = +this.slider.value; this.pause(); this.goTo(v, { dur: 260 }); });
+    c.appendChild(this.slider);
+    const lab = document.createElement('label'); lab.textContent = 'Speed ';
+    this.sp = document.createElement('select'); this.sp.setAttribute('aria-label', 'Animation speed');
+    for (const v of [0.5, 1, 1.5, 2, 3]) { const op = document.createElement('option'); op.value = v; op.textContent = v + '×'; if (v === 1) op.selected = true; this.sp.appendChild(op); }
+    this.sp.addEventListener('change', () => { this.speed = +this.sp.value; if (this.playing) this._schedule(); });
+    lab.appendChild(this.sp); c.appendChild(lab);
+    const viz = this.fig.querySelector('.viz');
+    viz.tabIndex = 0;
+    viz.setAttribute('aria-label', (this.fig.querySelector('.fig-head .num') || {}).textContent + ' visualization. Use left and right arrow keys to step, space to play or pause.');
+    this.fig.addEventListener('keydown', e => {
+      const tg = e.target.tagName;
+      if (tg === 'INPUT' || tg === 'SELECT' || tg === 'TEXTAREA') return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); this.pause(); this.goTo(this.k + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); this.pause(); this.goTo(this.k - 1); }
+      else if ((e.key === ' ' || e.key === 'Spacebar') && tg !== 'BUTTON') { e.preventDefault(); this.playing ? this.pause() : this.play(); }
+    });
+  }
+  _ui() {
+    const n = this.n; this.k = clamp(this.k, 0, n - 1);
+    this.slider.max = Math.max(0, n - 1); this.slider.value = this.k;
+    this.ind.textContent = `Step ${this.k + 1} / ${n}`;
+    this.bPrev.disabled = this.k <= 0; this.bNext.disabled = this.k >= n - 1;
+    this.bPlay.setAttribute('aria-pressed', this.playing); this.bPause.setAttribute('aria-pressed', !this.playing);
+    const tx = this.o.text(this.k);
+    if (this.textEl) this.textEl.innerHTML = `<h4><span class="sn">${this.k + 1}/${n}</span>${tx.h}</h4><p>${tx.p}</p>`;
+  }
+  _render() { this.o.draw(this.cur, this.k); this._ui(); }
+  goTo(k, opt = {}) {
+    k = clamp(Math.round(k), 0, this.n - 1);
+    if (this.o.beforeStep) this.o.beforeStep(k);
+    const from = this.cur, to = this.o.state(k);
+    this.k = k; this._ui();
+    if (this.raf) cancelAnimationFrame(this.raf), (this.raf = null);
+    const dur = (opt.dur !== undefined ? opt.dur : this.o.dur) / this.speed;
+    if (REDUCED || opt.animate === false || dur <= 0) { this.cur = to; this.o.draw(to, k); return; }
+    const t0 = performance.now();
+    const tick = now => {
+      const p = clamp((now - t0) / dur, 0, 1);
+      this.cur = p >= 1 ? to : lerpState(from, to, ease(p));
+      this.o.draw(this.cur, k);
+      this.raf = p < 1 ? requestAnimationFrame(tick) : null;
+    };
+    this.raf = requestAnimationFrame(tick);
+  }
+  _schedule() {
+    clearTimeout(this.timer);
+    const wait = (this.o.dur + this.o.dwell) / this.speed;
+    this.timer = setTimeout(() => {
+      if (!this.playing) return;
+      if (this.k >= this.n - 1) { this.pause(); return; }
+      this.goTo(this.k + 1); this._schedule();
+    }, wait);
+  }
+  play() {
+    if (this.playing) return;
+    if (this.k >= this.n - 1) this.goTo(0, { animate: false });
+    this.playing = true; this._ui();
+    if (REDUCED) { this.pause(); this.goTo(this.n - 1, { animate: false }); return; }
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { if (!this.playing) return; if (this.k < this.n - 1) this.goTo(this.k + 1); this._schedule(); }, 250);
+  }
+  pause() { this.playing = false; clearTimeout(this.timer); this.timer = null; this._ui(); }
+  replay() { this.pause(); this.goTo(0, { animate: false }); this.play(); }
+  reset() { this.pause(); if (this.o.onReset) this.o.onReset(); this.cur = this.o.state(0); this.k = 0; this.goTo(0, { animate: false }); }
+  refresh(dur = 220) { this.k = clamp(this.k, 0, this.n - 1); this.goTo(this.k, { dur }); }
+}
+
+/* ============================ Parameters ============================ */
+function bindParams(fig, fmts, onChange) {
+  const P = {}, defaults = {}, inputs = {};
+  const read = inp => inp.type === 'checkbox' ? inp.checked : (inp.type === 'range' || inp.type === 'number') ? parseFloat(inp.value) : inp.value;
+  const show = (key) => {
+    const inp = inputs[key], out = inp.parentElement.querySelector('output');
+    if (out) out.textContent = fmts[key] ? fmts[key](P[key]) : String(P[key]);
+  };
+  fig.querySelectorAll('[data-p]').forEach(inp => {
+    const key = inp.dataset.p; inputs[key] = inp; P[key] = read(inp); defaults[key] = P[key]; show(key);
+    const ev = (inp.type === 'range' || inp.type === 'text') ? 'input' : 'change';
+    inp.addEventListener(ev, () => {
+      let v = read(inp);
+      if (inp.type === 'number') { const mn = +inp.min, mx = +inp.max; if (!isFinite(v)) v = defaults[key]; v = clamp(Math.round(v), mn, mx); inp.value = v; }
+      P[key] = v; show(key); onChange(key);
+    });
+  });
+  return {
+    P,
+    set(key, v) { P[key] = v; const inp = inputs[key]; if (inp.type === 'checkbox') inp.checked = v; else inp.value = v; show(key); },
+    reset() { for (const k in defaults) this.set(k, defaults[k]); }
+  };
+}
+
+/* ============================ Export & toolbar ============================ */
+const STYLE_PROPS = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'dominant-baseline', 'visibility', 'display', 'paint-order', 'stroke-linejoin', 'image-rendering'];
+function serializeSVG(svg) {
+  const clone = svg.cloneNode(true);
+  const src = svg.querySelectorAll('*'), dst = clone.querySelectorAll('*');
+  src.forEach((n, i) => {
+    const cs = getComputedStyle(n); let st = '';
+    for (const p of STYLE_PROPS) { const v = cs.getPropertyValue(p); if (v) st += `${p}:${v};`; }
+    dst[i].setAttribute('style', st); dst[i].removeAttribute('class');
+  });
+  const vb = svg.viewBox.baseVal;
+  clone.setAttribute('xmlns', NS); clone.setAttribute('width', vb.width); clone.setAttribute('height', vb.height);
+  const bg = document.createElementNS(NS, 'rect');
+  bg.setAttribute('x', vb.x - 10); bg.setAttribute('y', vb.y - 10); bg.setAttribute('width', vb.width + 20); bg.setAttribute('height', vb.height + 20);
+  bg.setAttribute('fill', getComputedStyle(document.body).backgroundColor);
+  clone.insertBefore(bg, clone.firstChild);
+  clone.setAttribute('viewBox', `${vb.x - 10} ${vb.y - 10} ${vb.width + 20} ${vb.height + 20}`);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+}
+function exportPNG(svg, name) {
+  const str = serializeSVG(svg), vb = svg.viewBox.baseVal, scale = 2;
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement('canvas'); cv.width = (vb.width + 20) * scale; cv.height = (vb.height + 20) * scale;
+    const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, cv.width, cv.height);
+    cv.toBlob(b => { if (b) download(name, b); else toast('PNG export failed'); }, 'image/png');
+  };
+  img.onerror = () => toast('PNG export failed in this browser');
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(str);
+}
+const CSV = {};
+function initToolbars() {
+  document.querySelectorAll('figure.fig').forEach(fig => {
+    const tools = fig.querySelector('.tools'), id = fig.id, svg = fig.querySelector('.viz svg');
+    const mk = (label, aria, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = label; b.title = aria; b.setAttribute('aria-label', aria); b.addEventListener('click', fn); tools.appendChild(b); };
+    if (document.fullscreenEnabled) mk('⛶ Full screen', 'Toggle full-screen view of this figure', () => { if (document.fullscreenElement) document.exitFullscreen(); else fig.requestFullscreen().catch(() => toast('Full screen not available')); });
+    mk('SVG', 'Download this figure as SVG', () => download(`scalability-${id}.svg`, new Blob([serializeSVG(svg)], { type: 'image/svg+xml' })));
+    mk('PNG', 'Download this figure as PNG', () => exportPNG(svg, `scalability-${id}.png`));
+    if (CSV[id]) mk('CSV', 'Download the simulation data as CSV', () => download(`scalability-${id}-data.csv`, new Blob([CSV[id]()], { type: 'text/csv' })));
+  });
+}
+
+/* ============================ Page chrome ============================ */
+function initChrome() {
+  // theme
+  const btn = document.getElementById('themeBtn'), root = document.documentElement;
+  let saved = null; try { saved = localStorage.getItem('rnn-theme'); } catch (e) {}
+  const apply = th => { root.dataset.theme = th; btn.setAttribute('aria-pressed', th === 'dark'); btn.textContent = th === 'dark' ? '◑ Light' : '◐ Dark'; };
+  apply(saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  btn.addEventListener('click', () => { const th = root.dataset.theme === 'dark' ? 'light' : 'dark'; apply(th); try { localStorage.setItem('rnn-theme', th); } catch (e) {} });
+  document.getElementById('printBtn').addEventListener('click', () => window.print());
+  // toc
+  const heads = [...document.querySelectorAll('main h2[id]')].filter(h => h.id !== 'abs-h');
+  for (const ol of [document.getElementById('tocSide'), document.getElementById('tocInline')]) {
+    const add = (id, label) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = '#' + id; a.textContent = label; a.dataset.t = id; li.appendChild(a); ol.appendChild(li); };
+    add('abstract', 'Abstract');
+    heads.forEach(h => add(h.id, h.textContent.replace(/^(\d+)/, '$1 ')));
+  }
+  const links = [...document.querySelectorAll('nav.toc a')], prog = document.getElementById('progress'), side = document.querySelector('.toc-side'), hero = document.querySelector('header.hero');
+  let ticking = false;
+  const onScroll = () => {
+    ticking = false;
+    const de = document.documentElement, max = de.scrollHeight - de.clientHeight, f = max > 0 ? de.scrollTop / max : 0;
+    prog.style.width = (f * 100).toFixed(2) + '%'; prog.setAttribute('aria-valuenow', Math.round(f * 100));
+    let cur = 'abstract';
+    for (const h of heads) if (h.getBoundingClientRect().top < 120) cur = h.id;
+    links.forEach(a => a.classList.toggle('active', a.dataset.t === cur));
+    side.classList.toggle('show', hero.getBoundingClientRect().bottom < 90);
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
+  // copyable equations
+  document.querySelectorAll('.eq[data-tex]').forEach(eq => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'copy'; b.textContent = 'copy TeX'; b.setAttribute('aria-label', 'Copy equation as LaTeX');
+    b.addEventListener('click', () => {
+      const tex = eq.dataset.tex;
+      const done = () => toast('LaTeX copied to clipboard');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(tex).then(done, () => fallback());
+      else fallback();
+      function fallback() { const ta = document.createElement('textarea'); ta.value = tex; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Copy failed'); } ta.remove(); }
+    });
+    eq.appendChild(b);
+    eq.setAttribute('role', 'math'); eq.setAttribute('aria-label', eq.textContent.replace('copy TeX', '').trim());
+  });
+}
+/* ============================ Plot helpers ============================ */
+let CLIPN = 0;
+function plotAxes(g, o) {
+  const px = v => o.x0 + (v - o.xr[0]) / (o.xr[1] - o.xr[0]) * o.w, py = v => o.y0 + o.h - (v - o.yr[0]) / (o.yr[1] - o.yr[0]) * o.h;
+  (o.xt || []).forEach(v => { S(g, 'line', { x1: px(v), x2: px(v), y1: o.y0, y2: o.y0 + o.h, class: 'grid' }); T(g, px(v), o.y0 + o.h + 17, (o.xf || String)(v), 'tm ts', { 'text-anchor': 'middle' }); });
+  (o.yt || []).forEach(v => { S(g, 'line', { x1: o.x0, x2: o.x0 + o.w, y1: py(v), y2: py(v), class: 'grid' }); T(g, o.x0 - 7, py(v) + 4, (o.yf || String)(v), 'tm ts', { 'text-anchor': 'end' }); });
+  S(g, 'rect', { x: o.x0, y: o.y0, width: o.w, height: o.h, class: 'nofill sm' });
+  if (o.xl) T(g, o.x0 + o.w, o.y0 + o.h + 36, o.xl, 'tm ts', { 'text-anchor': 'end' });
+  if (o.yl) T(g, o.x0, o.y0 - 10, o.yl, 'tm ts');
+  const id = 'clp' + (++CLIPN), defs = S(g, 'defs'), cp = S(defs, 'clipPath', { id }); S(cp, 'rect', { x: o.x0, y: o.y0, width: o.w, height: o.h });
+  return { px, py, clip: `url(#${id})`, inv: (X, Y) => [o.xr[0] + (X - o.x0) / o.w * (o.xr[1] - o.xr[0]), o.yr[0] + (o.y0 + o.h - Y) / o.h * (o.yr[1] - o.yr[0])], o };
+}
+function svgPt(svg, e) { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+function curvePath(f, px, py, x0, x1, n = 160) { let d = ''; for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = f(x); if (!isFinite(y)) continue; d += (d ? 'L' : 'M') + px(x).toFixed(1) + ',' + clamp(py(y), -4000, 4000).toFixed(1); } return d; }
+function clearG(g) { while (g.firstChild) g.removeChild(g.firstChild); }
+function dragify(el, svg, onMove, onEnd) {
+  el.style.cursor = 'grab'; el.style.touchAction = 'none';
+  let on = false;
+  el.addEventListener('pointerdown', e => { on = true; el.setPointerCapture(e.pointerId); e.preventDefault(); });
+  el.addEventListener('pointermove', e => { if (!on) return; const p = svgPt(svg, e); onMove(p.x, p.y); });
+  const end = () => { if (on && onEnd) onEnd(); on = false; };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+/* ---------- pixel images drawn through a canvas into an SVG <image> ---------- */
+const PAL = { orange: [232, 122, 20], blue: [45, 110, 225], green: [30, 160, 95], red: [215, 50, 70], purple: [135, 85, 205], yellow: [240, 190, 40], teal: [20, 160, 170], pink: [220, 90, 170], grey: [140, 140, 140] };
+const PAL_LIST = [PAL.orange, PAL.blue, PAL.green, PAL.red, PAL.purple, PAL.yellow, PAL.teal, PAL.pink, [120, 170, 60], [200, 120, 80], [90, 90, 200], [180, 60, 120]];
+const rgbStr = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+function pixImage(parent, x, y, w, h) {
+  const im = S(parent, 'image', { x, y, width: w, height: h, preserveAspectRatio: 'none', style: 'image-rendering:pixelated' });
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d');
+  return {
+    el: im,
+    set(W, H, fn) {
+      cv.width = W; cv.height = H; const d = cx.createImageData(W, H);
+      for (let i = 0; i < W * H; i++) { const c = fn(i); if (!c) continue; d.data[i * 4] = c[0]; d.data[i * 4 + 1] = c[1]; d.data[i * 4 + 2] = c[2]; d.data[i * 4 + 3] = c.length > 3 ? c[3] : 255; }
+      cx.putImageData(d, 0, 0); im.setAttribute('href', cv.toDataURL());
+    },
+    show(on) { im.setAttribute('display', on ? null : 'none'); }
+  };
+}
+const grayC = v => { const g = Math.max(0, Math.min(255, Math.round(v))); return [g, g, g]; };
+function panelTitle(svg, x, y, t) { return T(svg, x, y, t, 't', { 'font-weight': 700, 'font-size': 14 }); }
+/* ============================ Helpers for Gestalt figures ============================ */
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+const rng = seed => Train.rngFrom(seed);
+const gauss = r => { let u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+const C3 = [PAL.blue, PAL.orange, PAL.green, PAL.purple, PAL.red, PAL.teal];
+const col = c => rgbStr(c);
+function panelLines(g, x, y, rows, lh = 19) { rows.forEach((r, i) => { if (!r) return; const t = T(g, x, y + i * lh, r[0], r[1] || 't ts'); if (r[2]) t.setAttribute('font-weight', r[2]); if (r[3]) { t.setAttribute('fill', r[3]); t.style.fill = r[3]; } }); }
+function wrapText(g, x, y, str, maxChars, cls = 't ts', lh = 17) { const words = str.split(' '); let line = '', k = 0; for (const w of words) { if ((line + ' ' + w).trim().length > maxChars) { T(g, x, y + k * lh, line.trim(), cls); k++; line = w; } else line += ' ' + w; } if (line.trim()) { T(g, x, y + k * lh, line.trim(), cls); k++; } return k; }
+const title = (g, x, y, s, o = {}) => T(g, x, y, s, 't', Object.assign({ 'font-weight': 700 }, o));
+const sub = (g, x, y, s, o = {}) => T(g, x, y, s, 'tm ts', o);
+/* a marker of a given shape */
+function mark(g, kind, x, y, s, fill, o = {}) {
+  const a = Object.assign({ fill }, o);
+  if (kind === 'circle') return S(g, 'circle', Object.assign({ cx: x, cy: y, r: s }, a));
+  if (kind === 'square') return S(g, 'rect', Object.assign({ x: x - s * 0.9, y: y - s * 0.9, width: s * 1.8, height: s * 1.8 }, a));
+  if (kind === 'triangle') return S(g, 'path', Object.assign({ d: `M${x},${y - s * 1.15}L${x + s * 1.05},${y + s * 0.8}L${x - s * 1.05},${y + s * 0.8}Z` }, a));
+  if (kind === 'diamond') return S(g, 'path', Object.assign({ d: `M${x},${y - s * 1.2}L${x + s * 1.2},${y}L${x},${y + s * 1.2}L${x - s * 1.2},${y}Z` }, a));
+  if (kind === 'cross') return S(g, 'path', Object.assign({ d: `M${x - s},${y - s}L${x + s},${y + s}M${x - s},${y + s}L${x + s},${y - s}`, stroke: fill, 'stroke-width': 2.2, fill: 'none' }, o));
+  return null;
+}
+const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'cross'];
+const mean = a => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
+const sum = a => a.reduce((s, v) => s + v, 0);
+/* a light frame for a sub-panel */
+const frame = (g, x, y, w, h) => S(g, 'rect', { x, y, width: w, height: h, class: 'fp', rx: 6 });
+/* ============================ Helpers for the antipattern figures: colour science, statistics ============================ */
+// MATLAB-style "jet" rainbow
+function jet(t) { t = clamp(t, 0, 1); const r = clamp(1.5 - Math.abs(4 * t - 3), 0, 1), g = clamp(1.5 - Math.abs(4 * t - 2), 0, 1), b = clamp(1.5 - Math.abs(4 * t - 1), 0, 1); return [Math.round(255 * r), Math.round(255 * g), Math.round(255 * b)]; }
+const greyMap = t => { const v = Math.round(20 + 225 * clamp(t, 0, 1)); return [v, v, v]; };
+const CMAPS = { jet, viridis: t => BM.cmap('viridis', clamp(t, 0, 1)), grey: greyMap, rdbu: t => BM.cmap('rdbu', clamp(t, 0, 1)) };
+const toLin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+const toSrgb = c => { c = clamp(c, 0, 1); return Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)); };
+// CIE L*a*b* (D65) of an sRGB colour
+function lab(rgb) {
+  const [r, g, b] = rgb.map(toLin), X = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, Y = 0.2126 * r + 0.7152 * g + 0.0722 * b, Z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
+  const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  return [116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z))];
+}
+const dE = (a, b) => { const p = lab(a), q = lab(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+// colour-vision-deficiency simulation, Machado, Oliveira & Fernandes (2009), severity 1.0, applied in linear RGB
+const CVD = { deutan: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]], protan: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]] };
+function simCVD(rgb, type) { if (!type || type === 'none') return rgb; const M = CVD[type], l = rgb.map(toLin); return M.map(row => toSrgb(row[0] * l[0] + row[1] * l[1] + row[2] * l[2])); }
+const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+const OKABE = ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7'].map(hex);
+// statistics
+const sd = a => { const m = mean(a); return Math.sqrt(sum(a.map(v => (v - m) ** 2)) / (a.length - 1)); };
+function linfit(x, y) { const mx = mean(x), my = mean(y); let sxy = 0, sxx = 0; x.forEach((v, i) => { sxy += (v - mx) * (y[i] - my); sxx += (v - mx) ** 2; }); const b = sxy / sxx; return { b, a: my - b * mx }; }
+function corr(x, y) { const mx = mean(x), my = mean(y); let sxy = 0, sxx = 0, syy = 0; x.forEach((v, i) => { sxy += (v - mx) * (y[i] - my); sxx += (v - mx) ** 2; syy += (y[i] - my) ** 2; }); return sxy / Math.sqrt(sxx * syy); }
+const T975 = n => { const df = n - 1, t = [0, 12.71, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086]; return df < t.length ? t[df] : 1.96 + 2.4 / df; };
+const BADGE = (g, x, y, ok, txt) => { S(g, 'rect', { x, y: y - 15, width: txt.length * 7.4 + 22, height: 22, rx: 11, fill: ok ? col(PAL.green) : col(PAL.red), 'fill-opacity': 0.15, stroke: ok ? col(PAL.green) : col(PAL.red) }); T(g, x + 11, y + 1, (ok ? '✓ ' : '✗ ') + txt, 't ts', { fill: ok ? col(PAL.green) : col(PAL.red), 'font-weight': 700 }); };
+/* ============================ squashing helpers (pure functions) ============================ */
+/* weighted moments of 2-D points [{x,y,w}] or arrays */
+function wstats(P, W) {
+  let n = 0, mx = 0, my = 0; for (let i = 0; i < P.length; i++) { const w = W ? W[i] : 1; n += w; mx += w * P[i][0]; my += w * P[i][1]; }
+  mx /= n; my /= n; let sxx = 0, syy = 0, sxy = 0;
+  for (let i = 0; i < P.length; i++) { const w = W ? W[i] : 1, dx = P[i][0] - mx, dy = P[i][1] - my; sxx += w * dx * dx; syy += w * dy * dy; sxy += w * dx * dy; }
+  return { n, mx, my, sxx: sxx / n, syy: syy / n, sxy: sxy / n };
+}
+/* sigma points (2d = 4 points, equal weights) matching mean and covariance of a region */
+function sigma4(s) {
+  const a = Math.sqrt(Math.max(0, s.sxx)), b = a > 1e-12 ? s.sxy / a : 0, c = Math.sqrt(Math.max(0, s.syy - b * b)), r = Math.SQRT2;
+  return [[s.mx + r * a, s.my + r * b], [s.mx - r * a, s.my - r * b], [s.mx, s.my + r * c], [s.mx, s.my - r * c]].map(p => ({ p, w: s.n / 4 }));
+}
+/* quantile cut points of an array (k bins) */
+function qcuts(v, k) { const s = Float64Array.from(v).sort(); const c = []; for (let i = 1; i < k; i++) c.push(s[Math.floor(i * s.length / k)]); return c; }
+const binOf = (v, cuts) => { let lo = 0, hi = cuts.length; while (lo < hi) { const m = (lo + hi) >> 1; if (v < cuts[m]) hi = m; else lo = m + 1; } return lo; };
+/* group points by a region function -> Map(key -> indices) */
+function groupBy(P, f) { const M = new Map(); for (let i = 0; i < P.length; i++) { const k = f(P[i], i); let a = M.get(k); if (!a) M.set(k, a = []); a.push(i); } return M; }
+/* squash: regions -> pseudo points {p:[x,y], w} using mode 'mean' or 'sigma' */
+function squash(P, groups, mode) {
+  const out = [];
+  groups.forEach(idx => { const s = wstats(idx.map(i => P[i])); if (mode === 'mean' || idx.length < 2) out.push({ p: [s.mx, s.my], w: s.n }); else sigma4(s).forEach(q => out.push(q)); });
+  return out;
+}
+const statsOf = Q => wstats(Q.map(q => q.p), Q.map(q => q.w));
+function covErr(a, b) { const d = Math.hypot(a.sxx - b.sxx, a.syy - b.syy, Math.SQRT2 * (a.sxy - b.sxy)), r = Math.hypot(b.sxx, b.syy, Math.SQRT2 * b.sxy); return d / r; }
+/* ---- 1-D quadrature from empirical moments (Stieltjes + Jacobi eigen) ---- */
+function quad1d(x, k) {
+  const n = x.length; let p0 = new Float64Array(n).fill(1), pm = new Float64Array(n), a = [], b = [0], nrm0 = n;
+  for (let j = 0; j < k; j++) {
+    let s = 0, sx = 0; for (let i = 0; i < n; i++) { s += p0[i] * p0[i]; sx += x[i] * p0[i] * p0[i]; }
+    a.push(sx / s);
+    if (j > 0) b.push(s / nrm0); nrm0 = s;
+    const p1 = new Float64Array(n); for (let i = 0; i < n; i++) p1[i] = (x[i] - a[j]) * p0[i] - (j > 0 ? b[j] * pm[i] : 0);
+    /* rescale to avoid overflow */
+    let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(p1[i])); const sc = m > 0 ? 1 / m : 1;
+    for (let i = 0; i < n; i++) { pm[i] = p0[i] * sc; p1[i] *= sc; } nrm0 *= sc * sc; p0 = p1;
+  }
+  /* Jacobi matrix: diag a, offdiag sqrt(b[1..k-1]) */
+  const J = Array.from({ length: k }, (_, i) => Array.from({ length: k }, (_, j) => i === j ? a[i] : Math.abs(i - j) === 1 ? Math.sqrt(b[Math.max(i, j)]) : 0));
+  const V = Array.from({ length: k }, (_, i) => Array.from({ length: k }, (_, j) => i === j ? 1 : 0));
+  for (let sweep = 0; sweep < 100; sweep++) {
+    let off = 0; for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) off += J[i][j] * J[i][j]; if (off < 1e-24) break;
+    for (let p = 0; p < k; p++) for (let q = p + 1; q < k; q++) { if (Math.abs(J[p][q]) < 1e-300) continue; const th = (J[q][q] - J[p][p]) / (2 * J[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+      for (let r = 0; r < k; r++) { const jp = J[r][p], jq = J[r][q]; J[r][p] = c * jp - s * jq; J[r][q] = s * jp + c * jq; }
+      for (let r = 0; r < k; r++) { const jp = J[p][r], jq = J[q][r]; J[p][r] = c * jp - s * jq; J[q][r] = s * jp + c * jq; }
+      for (let r = 0; r < k; r++) { const vp = V[r][p], vq = V[r][q]; V[r][p] = c * vp - s * vq; V[r][q] = s * vp + c * vq; } }
+  }
+  return Array.from({ length: k }, (_, i) => ({ x: J[i][i], w: n * V[0][i] * V[0][i] })).sort((p, q) => p.x - q.x);
+}
+const rawMoment = (xs, ws, r, c) => { let s = 0, n = 0; for (let i = 0; i < xs.length; i++) { const w = ws ? ws[i] : 1; s += w * Math.pow(xs[i] - c, r); n += w; } return s / n; };
+/* ---- regression ---- */
+function wols(xs, ys, ws) { let n = 0, sx = 0, sy = 0; for (let i = 0; i < xs.length; i++) { const w = ws ? ws[i] : 1; n += w; sx += w * xs[i]; sy += w * ys[i]; } const mx = sx / n, my = sy / n; let sxx = 0, sxy = 0; for (let i = 0; i < xs.length; i++) { const w = ws ? ws[i] : 1; sxx += w * (xs[i] - mx) ** 2; sxy += w * (xs[i] - mx) * (ys[i] - my); } const b = sxy / sxx; return { a: my - b * mx, b }; }
+/* weighted logistic regression, one predictor, IRLS */
+function wlogit(xs, ys, ws) {
+  let a = 0, b = 0;
+  for (let it = 0; it < 50; it++) {
+    let g0 = 0, g1 = 0, h00 = 0, h01 = 0, h11 = 0;
+    for (let i = 0; i < xs.length; i++) { const w = ws ? ws[i] : 1, p = 1 / (1 + Math.exp(-(a + b * xs[i]))), r = ys[i] - p, v = p * (1 - p); g0 += w * r; g1 += w * r * xs[i]; h00 += w * v; h01 += w * v * xs[i]; h11 += w * v * xs[i] * xs[i]; }
+    const det = h00 * h11 - h01 * h01, da = (h11 * g0 - h01 * g1) / det, db = (h00 * g1 - h01 * g0) / det; a += da; b += db; if (Math.abs(da) + Math.abs(db) < 1e-12) break;
+  }
+  return { a, b };
+}
+/* weighted quadratic least squares y = c0 + c1 x + c2 x^2 */
+function wquad(xs, ys, ws) {
+  const S = Array.from({ length: 3 }, () => [0, 0, 0]), r = [0, 0, 0];
+  for (let i = 0; i < xs.length; i++) { const w = ws ? ws[i] : 1, f = [1, xs[i], xs[i] * xs[i]]; for (let p = 0; p < 3; p++) { r[p] += w * f[p] * ys[i]; for (let q = 0; q < 3; q++) S[p][q] += w * f[p] * f[q]; } }
+  /* solve 3x3 */
+  const A = S.map((row, i) => row.concat([r[i]]));
+  for (let c = 0; c < 3; c++) { let pv = c; for (let i = c + 1; i < 3; i++) if (Math.abs(A[i][c]) > Math.abs(A[pv][c])) pv = i; [A[c], A[pv]] = [A[pv], A[c]]; for (let i = 0; i < 3; i++) if (i !== c) { const f = A[i][c] / A[c][c]; for (let j = c; j < 4; j++) A[i][j] -= f * A[c][j]; } }
+  return [A[0][3] / A[0][0], A[1][3] / A[1][1], A[2][3] / A[2][2]];
+}
+/* weighted KDE on a grid (Gaussian kernel) */
+function wkde(xs, ws, grid, h) { let n = 0; for (let i = 0; i < xs.length; i++) n += ws ? ws[i] : 1; const c = 1 / (n * h * Math.sqrt(2 * Math.PI)); return grid.map(g => { let s = 0; for (let i = 0; i < xs.length; i++) { const u = (g - xs[i]) / h; if (u > -6 && u < 6) s += (ws ? ws[i] : 1) * Math.exp(-0.5 * u * u); } return s * c; }); }
+/* weighted quantile */
+function wquantile(xs, ws, q) { const o = Array.from(xs, (_, i) => i).sort((a, b) => xs[a] - xs[b]); let n = 0; for (let i = 0; i < xs.length; i++) n += ws ? ws[i] : 1; let c = 0; for (const i of o) { c += ws ? ws[i] : 1; if (c >= q * n) return xs[i]; } return xs[o[o.length - 1]]; }
+/* the main synthetic data set used in several figures: 60 000 rows (x, y) */
+function makeMain(seed, N) {
+  const r = rng(seed), P = [];
+  for (let i = 0; i < N; i++) { const u = r(), c = u < 0.72 ? 0 : u < 0.97 ? 1 : 2, x = c === 0 ? gauss(r) : c === 1 ? 2.6 + 0.55 * gauss(r) : 3 + 1.6 * Math.abs(gauss(r)); const y = 0.8 * x + 0.22 * x * x + (0.45 + 0.18 * Math.abs(x)) * gauss(r) + (c === 1 ? -0.8 : 0); P.push([x, y, c]); }
+  return P;
+}
+/* draw a density raster of points into an axes object */
+function densityRaster(g, A, P, x0, y0, w, h, W) {
+  const cnt = new Float32Array(w * h); let mx = 0;
+  for (let i = 0; i < P.length; i++) { const px = Math.floor(A.px(P[i][0]) - x0), py = Math.floor(A.py(P[i][1]) - y0); if (px < 0 || py < 0 || px >= w || py >= h) continue; const v = cnt[py * w + px] += (W ? W[i] : 1); if (v > mx) mx = v; }
+  const L = Math.log1p(mx);
+  pixImage(g, x0, y0, w, h).set(w, h, i => cnt[i] ? BM.cmap('viridis', 0.12 + 0.88 * Math.log1p(cnt[i]) / L) : null);
+  return mx;
+}
+const sampleIdx = (N, n, r) => { const a = Array.from({ length: N }, (_, i) => i); for (let i = 0; i < n; i++) { const j = i + Math.floor(r() * (N - i)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
+/* ============================ Figure 1: more rows than pixels ============================ */
+function initFig1() {
+  const fig = document.getElementById('fig1'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { ln: v => Math.round(Math.pow(10, v)).toLocaleString('en-US') + ' rows', view: v => v }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const NMAX = 1000000, X0 = 60, Y0 = 50, W = 520, H = 300, XR = [-4.5, 4.5], YR = [-3.2, 3.2];
+  const PX = new Float32Array(NMAX), PY = new Float32Array(NMAX);
+  (() => { const r = rng(1001); for (let i = 0; i < NMAX; i++) { const u = r(); let x, y; if (u < 0.55) { x = 1.3 * gauss(r); y = 0.5 * x + 0.9 * gauss(r); } else if (u < 0.775) { x = -0.55 + 0.22 * gauss(r); y = -0.25 + 0.22 * gauss(r); } else if (u < 0.995) { x = 0.55 + 0.22 * gauss(r); y = 0.3 + 0.22 * gauss(r); } else { x = 3 + 0.3 * gauss(r); y = -2.2 + 0.25 * gauss(r); } PX[i] = x; PY[i] = y; } })();
+  const sx = x => (x - XR[0]) / (XR[1] - XR[0]) * W, sy = y => H - (y - YR[0]) / (YR[1] - YR[0]) * H;
+  /* dots of radius ~1.5 px stamped as 3x3 pixels, drawn in order */
+  function dots(n) {
+    const cov = new Uint8Array(W * H); let hidden = 0;
+    for (let i = 0; i < n; i++) { const cx = Math.floor(sx(PX[i])), cy = Math.floor(sy(PY[i])); let fresh = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= W || y >= H) continue; const j = y * W + x; if (!cov[j]) { cov[j] = 1; fresh++; } } if (!fresh) hidden++; }
+    let c = 0; for (let j = 0; j < cov.length; j++) c += cov[j];
+    return { cov, covered: c / (W * H), hidden: hidden / n, n };
+  }
+  const BIN = 4, BW = W / BIN, BH = H / BIN;
+  function bins(n) { const c = new Float32Array(BW * BH); let mx = 0; for (let i = 0; i < n; i++) { const x = Math.floor(sx(PX[i]) / BIN), y = Math.floor(sy(PY[i]) / BIN); if (x < 0 || y < 0 || x >= BW || y >= BH) continue; const v = ++c[y * BW + x]; if (v > mx) mx = v; } return { c, mx }; }
+  const DC = {}; const D = n => DC[n] || (DC[n] = dots(n));
+  const BC = {}; const B = n => BC[n] || (BC[n] = bins(n));
+  const changed = (a, b) => { let c = 0; for (let j = 0; j < a.cov.length; j++) if (a.cov[j] !== b.cov[j]) c++; return c / a.cov.length; };
+  const state = k => ({ k });
+  function axes() { return plotAxes(g, { x0: X0, y0: Y0, w: W, h: H, xr: XR, yr: YR, xt: [-4, -2, 0, 2, 4], yt: [-3, -2, -1, 0, 1, 2, 3], xl: 'x', yl: 'y' }); }
+  function drawDots(n) { const d = D(n); pixImage(g, X0, Y0, W, H).set(W, H, j => d.cov[j] ? PAL.blue : null); return d; }
+  function drawBins(n) { const b = B(n), L = Math.log1p(b.mx); pixImage(g, X0, Y0, W, H).set(BW, BH, j => b.c[j] ? BM.cmap('viridis', 0.08 + 0.92 * Math.log1p(b.c[j]) / L) : null); return b; }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const n = k === 4 ? Math.round(Math.pow(10, prm.P.ln)) : [1000, 100000, 1000000, 1000000][k], view = k === 4 ? prm.P.view : k === 3 ? 'bins' : 'dots';
+    axes();
+    if (view === 'dots') {
+      const d = drawDots(n);
+      title(g, 40, 22, `${n.toLocaleString('en-US')} rows as dots`);
+      const rows = [['Ink on the screen', 't', 700], [`plot area: ${(W * H).toLocaleString('en-US')} pixels`, 'tm ts'], [`covered by dots: ${fmt(100 * d.covered, 1)} %`, 'tm ts', 700], [`dots that add no new pixel: ${fmt(100 * d.hidden, 1)} %`, 'tm ts', 700, d.hidden > 0.5 ? col(PAL.red) : null], [`rows per covered pixel: ${fmt(n / (d.covered * W * H), 1)}`, 'tm ts']];
+      if (n === 1000000) rows.push(null, ['From 100,000 to 1,000,000 rows', 't', 700], [`pixels that change: ${fmt(100 * changed(D(100000), d), 2)} %`, 'tm ts', 700, col(PAL.red)]);
+      panelLines(panel, 640, 70, rows);
+    } else {
+      const b = drawBins(n);
+      title(g, 40, 22, `${n.toLocaleString('en-US')} rows as counts in ${BIN} × ${BIN}-pixel bins`);
+      panelLines(panel, 640, 70, [['Binned aggregation', 't', 700], [`${(BW * BH).toLocaleString('en-US')} bins, whatever the number of rows`, 'tm ts'], [`largest count: ${b.mx.toLocaleString('en-US')}`, 'tm ts'], ['colour: log(count) (viridis)', 'tm ts'], null, ['Two dense cores inside the', 'tm ts', 700, col(PAL.green)], ['solid blob are now visible.', 'tm ts', 700, col(PAL.green)]]);
+    }
+  }
+  function text(k) {
+    const a = D(1000), b = D(100000), c = D(1000000), n = Math.round(Math.pow(10, prm.P.ln));
+    return ([
+      { h: 'A thousand rows', p: `With ${(1000).toLocaleString('en-US')} rows a scatterplot works: dots cover ${fmt(100 * a.covered, 1)} % of the plot area and only ${fmt(100 * a.hidden, 1)} % of them are drawn entirely on top of earlier dots.` },
+      { h: 'A hundred thousand rows', p: `With ${(100000).toLocaleString('en-US')} rows, ${fmt(100 * b.hidden, 0)} % of the dots add no new pixel: the centre of the plot is solid blue, and whatever happens inside it is invisible. The plot shows where data exist, not how many.` },
+      { h: 'A million rows: more ink, no more information', p: `With ten times more rows, ${fmt(100 * c.hidden, 1)} % of the dots add no new pixel. The ${fmt(100 * changed(b, c), 0)} % of pixels that do change lie at the fringe, where the cloud grows outward; the dense centre, which holds most of the rows, is already solid and cannot change. Drawing a million marks costs time and memory but no longer shows anything new: the display, not the data, has become the bottleneck.` },
+      { h: 'Solution: bin, aggregate, then draw', p: `Counting rows in ${BIN} × ${BIN}-pixel bins and colouring the counts on a log scale shows the two dense cores hidden inside the blob, and a small separate cluster. The drawing cost depends on the ${(BW * BH).toLocaleString('en-US')} bins, not on the number of rows; Liu, Jiang and Heer (2013) built imMens on this principle.` },
+      { h: 'Your turn', p: `${n.toLocaleString('en-US')} rows: dots cover ${fmt(100 * D(n).covered, 1)} % of the area and ${fmt(100 * D(n).hidden, 1)} % add no new pixel.` }
+    ])[k];
+  }
+  CSV.fig1 = () => { const n = Math.round(Math.pow(10, prm.P.ln)), b = B(n); const rows = []; for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) if (b.c[y * BW + x]) rows.push(`${x},${y},${b.c[y * BW + x]}`); return 'bin_x,bin_y,count\n' + rows.join('\n') + '\n'; };
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 2: interaction latency — scanning vs precomputed cubes ============================ */
+function initFig2() {
+  const fig = document.getElementById('fig2'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { h0: v => String(v).padStart(2, '0') + ':00', hw: v => v + ' h' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const N = 1000000, NH = 24, NB = 40, BMAX = 120;
+  const HR = new Uint8Array(N), DL = new Float32Array(N);
+  (() => { const r = rng(2002); for (let i = 0; i < N; i++) { let h; do { h = Math.floor(6 + 17 * r() + 2 * gauss(r)); } while (h < 0 || h > 23); HR[i] = h; const base = 6 + 14 * Math.max(0, (h - 12) / 11) ** 1.5; DL[i] = Math.min(BMAX - 0.01, Math.max(0, base * Math.exp(0.7 * gauss(r)) - 3)); } })();
+  const CUBE = new Uint32Array(NH * NB); for (let i = 0; i < N; i++) CUBE[HR[i] * NB + Math.floor(DL[i] / BMAX * NB)]++;
+  const HCOUNT = Array.from({ length: NH }, (_, h) => { let s = 0; for (let b = 0; b < NB; b++) s += CUBE[h * NB + b]; return s; });
+  const ALLD = Array.from({ length: NB }, (_, b) => { let s = 0; for (let h = 0; h < NH; h++) s += CUBE[h * NB + b]; return s; });
+  function scan(h0, h1) { const out = new Float64Array(NB); for (let i = 0; i < N; i++) { const h = HR[i]; if (h >= h0 && h < h1) out[Math.floor(DL[i] / BMAX * NB)]++; } return out; }
+  function cube(h0, h1) { const out = new Float64Array(NB); for (let h = h0; h < h1; h++) for (let b = 0; b < NB; b++) out[b] += CUBE[h * NB + b]; return out; }
+  const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  function timeIt(f, reps) { const t = []; let res; for (let r = 0; r < reps; r++) { const a = now(); res = f(); t.push(now() - a); } t.sort((p, q) => p - q); return { ms: t[Math.floor(reps / 2)], res }; }
+  let TSCAN = null, TCUBE = null;
+  const measure = () => { if (!TSCAN) { TSCAN = timeIt(() => scan(17, 20), 3); let reps = 1000, tot = 0; for (;;) { const a = now(); for (let q = 0; q < reps; q++) cube(17, 20); tot = now() - a; if (tot > 30 || reps > 1e7) break; reps *= 4; } TCUBE = { ms: Math.max(tot, 1e-3) / reps }; TSCAN.ms = Math.max(TSCAN.ms, 0.1); } };
+  const state = k => ({ k });
+  function hists(h0, h1, res) {
+    const A = plotAxes(g, { x0: 60, y0: 60, w: 240, h: 280, xr: [0, 24], yr: [0, Math.max(...HCOUNT) * 1.1], xt: [0, 6, 12, 18, 24], yt: [], xl: 'hour of day', yl: 'rows' });
+    HCOUNT.forEach((c, h) => S(g, 'rect', { x: A.px(h) + 0.5, y: A.py(c), width: A.px(1) - A.px(0) - 1, height: A.py(0) - A.py(c), fill: h >= h0 && h < h1 ? col(PAL.orange) : 'var(--fg)', 'fill-opacity': h >= h0 && h < h1 ? 0.9 : 0.25 }));
+    S(g, 'rect', { x: A.px(h0), y: 60, width: A.px(h1) - A.px(h0), height: 280, fill: col(PAL.orange), 'fill-opacity': 0.08, stroke: col(PAL.orange), 'stroke-width': 1.5 }); T(g, A.px(h0) + 3, 74, 'brush', 'tm ts', { fill: col(PAL.orange), 'font-weight': 700 });
+    const tot = res.reduce((s, v) => s + v, 0), ymx = Math.ceil(Math.max(...ALLD.map(c => c / N), ...Array.from(res, c => c / tot)) * 1.08 * 10) / 10, B = plotAxes(g, { x0: 350, y0: 60, w: 240, h: 280, xr: [0, BMAX], yr: [0, ymx], xt: [0, 30, 60, 90, 120], yt: Array.from({ length: Math.round(ymx / 0.1) + 1 }, (_, i) => i * 0.1), yf: v => fmt(100 * v, 0) + ' %', xl: 'delay (minutes)', yl: 'share of rows' });
+    const ntot = N; ALLD.forEach((c, b) => S(g, 'rect', { x: B.px(b * BMAX / NB) + 0.5, y: B.py(c / ntot), width: B.px(BMAX / NB) - B.px(0) - 1, height: B.py(0) - B.py(c / ntot), fill: 'var(--fg)', 'fill-opacity': 0.2 }));
+    S(g, 'path', { d: Array.from(res, (c, b) => `${b ? 'L' : 'M'}${B.px(b * BMAX / NB).toFixed(1)},${B.py(c / tot).toFixed(1)}L${B.px((b + 1) * BMAX / NB).toFixed(1)},${B.py(c / tot).toFixed(1)}`).join(''), fill: 'none', stroke: col(PAL.orange), 'stroke-width': 2.2 });
+    T(g, 594, 76, 'grey: all hours, orange: brushed', 'tm ts', { 'text-anchor': 'end' });
+  }
+  function draw(s, k) {
+    clearG(g); clearG(panel); measure();
+    const h0 = k === 4 ? prm.P.h0 : 17, h1 = Math.min(24, h0 + (k === 4 ? prm.P.hw : 3));
+    if (k === 0 || k === 2 || k === 4) {
+      const viaCube = k !== 0, res = viaCube ? cube(h0, h1) : scan(h0, h1);
+      title(g, 40, 22, viaCube ? 'Same brush, answered from a precomputed 24 × 40 cube' : `Brushing hours re-filters ${N.toLocaleString('en-US')} rows`);
+      hists(h0, h1, res);
+      const ops = viaCube ? (h1 - h0) * NB : N, ms = viaCube ? TCUBE.ms : TSCAN.ms, same = Math.max(...Array.from(cube(h0, h1), (v, i) => Math.abs(v - scan(h0, h1)[i])));
+      panelLines(panel, 640, 70, [[viaCube ? 'Precomputed cube' : 'Full scan', 't', 700, viaCube ? col(PAL.green) : col(PAL.red)], [`values touched per update: ${ops.toLocaleString('en-US')}`, 'tm ts', 700], [`time on this device: ${ms < 0.1 ? fmt(1000 * ms, 1) + ' µs' : fmt(ms, 1) + ' ms'}`, 'tm ts', 700], null, viaCube ? [`cube cells stored: ${(NH * NB).toLocaleString('en-US')}`, 'tm ts'] : ['every brush movement repeats', 'tm ts'], viaCube ? [`difference to full scan: ${same}`, 'tm ts', 700, col(PAL.green)] : ['the scan of all rows', 'tm ts']]);
+    }
+    if (k === 1) {
+      title(g, 40, 22, 'Response time against the number of rows');
+      const per = TSCAN.ms / N, A = plotAxes(g, { x0: 70, y0: 50, w: 480, h: 300, xr: [4, 9], yr: [-4, 5], xt: [4, 5, 6, 7, 8, 9], xf: v => '10^{' + v + '}', yt: [-4, -2, 0, 2, 4], yf: v => v === 0 ? '1 ms' : '10^{' + v + '} ms', xl: 'rows', yl: 'time per brush update (log)' });
+      [[100, '100 ms'], [500, '500 ms']].forEach(([t, lab]) => { S(g, 'line', { x1: 70, x2: 550, y1: A.py(Math.log10(t)), y2: A.py(Math.log10(t)), stroke: 'var(--fg)', 'stroke-dasharray': '5 4', 'stroke-opacity': 0.6 }); T(g, 548, A.py(Math.log10(t)) - 4, lab, 'tm ts', { 'text-anchor': 'end' }); });
+      S(g, 'line', { x1: A.px(4), y1: A.py(Math.log10(per * 1e4)), x2: A.px(9), y2: A.py(Math.log10(per * 1e9)), stroke: col(PAL.red), 'stroke-width': 3 });
+      S(g, 'line', { x1: A.px(4), y1: A.py(Math.log10(TCUBE.ms)), x2: A.px(9), y2: A.py(Math.log10(TCUBE.ms)), stroke: col(PAL.green), 'stroke-width': 3 });
+      S(g, 'circle', { cx: A.px(6), cy: A.py(Math.log10(TSCAN.ms)), r: 5, fill: col(PAL.red) });
+      T(g, 80, A.py(Math.log10(per * 1e4)) - 8, 'full scan (measured at 10^{6}, extrapolated)', 'tm ts', { fill: col(PAL.red), 'font-weight': 700 }); T(g, 80, A.py(Math.log10(TCUBE.ms)) - 8, 'precomputed cube (measured)', 'tm ts', { fill: col(PAL.green), 'font-weight': 700 });
+      const n100 = 0.1 / per * 1000 / 1000 * 1000, n500 = 0.5 / per * 1000;
+      panelLines(panel, 640, 70, [['Scan time grows with rows', 't', 700], [`measured: ${fmt(TSCAN.ms, 1)} ms for 10^{6} rows`, 'tm ts'], [`100 ms reached at ≈ ${fmtBig(100 / per)} rows`, 'tm ts', 700, col(PAL.red)], [`500 ms reached at ≈ ${fmtBig(500 / per)} rows`, 'tm ts', 700, col(PAL.red)], null, ['Cube time depends on the bins', 'tm ts', null, col(PAL.green)], ['in the brush, not on the rows.', 'tm ts', null, col(PAL.green)]]);
+    }
+    if (k === 3) {
+      title(g, 40, 22, 'Precomputation explodes with the number of dimensions');
+      const A = plotAxes(g, { x0: 70, y0: 50, w: 480, h: 300, xr: [1.5, 8.5], yr: [0, 14], xt: [2, 3, 4, 5, 6, 7, 8], yt: [0, 3, 6, 9, 12], yf: v => v ? '10^{' + v + '}' : '1', xl: 'number of binned dimensions d (50 bins each)', yl: 'cells to store (log)' });
+      const full = d => Math.pow(50, d), pairs = d => d * (d - 1) / 2 * 2500, trip = d => d * (d - 1) * (d - 2) / 6 * 125000;
+      [[full, PAL.red, 'full cube: 50^{d}'], [trip, PAL.orange, 'all 3-D projections'], [pairs, PAL.green, 'all 2-D projections']].forEach(([f, c, lab], q) => { const pts = [2, 3, 4, 5, 6, 7, 8].filter(d => f(d) > 0).map(d => [A.px(d), A.py(Math.log10(f(d)))]); S(g, 'path', { d: pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(''), fill: 'none', stroke: col(c), 'stroke-width': 2.5 }); pts.forEach(p => S(g, 'circle', { cx: p[0], cy: p[1], r: 3.5, fill: col(c) })); T(g, 90, 72 + q * 18, lab, 'tm ts', { fill: col(c), 'font-weight': 700 }); });
+      S(g, 'line', { x1: 70, x2: 550, y1: A.py(Math.log10(1e9 / 4)), y2: A.py(Math.log10(1e9 / 4)), stroke: 'var(--fg)', 'stroke-dasharray': '5 4' }); T(g, 548, A.py(Math.log10(1e9 / 4)) - 4, '1 GB of 4-byte counts', 'tm ts', { 'text-anchor': 'end' });
+      panelLines(panel, 640, 70, [['Cells for d = 5', 't', 700], [`full cube: ${fmtBig(full(5))}`, 'tm ts', 700, col(PAL.red)], [`3-D projections: ${fmtBig(trip(5))}`, 'tm ts', 700, col(PAL.orange)], [`2-D projections: ${fmtBig(pairs(5))}`, 'tm ts', 700, col(PAL.green)], null, ['Linked views usually need only', 'tm ts'], ['low-dimensional projections.', 'tm ts']]);
+    }
+  }
+  function fmtBig(v) { if (v < 1e4) return Math.round(v).toLocaleString('en-US'); const e = Math.floor(Math.log10(v)); return fmt(v / Math.pow(10, e), 1) + ' × 10^{' + e + '}'; }
+  const htmlBig = v => fmtBig(v).replace(/\^\{(\d+)\}/, '<sup>$1</sup>');
+  function text(k) {
+    measure(); const per = TSCAN.ms / N, h0 = prm.P.h0, h1 = Math.min(24, h0 + prm.P.hw);
+    return ([
+      { h: 'Every interaction is a query', p: `Brushing the evening hours (17:00–20:00) on the left re-filters ${N.toLocaleString('en-US')} rows and redraws the delay histogram on the right. A naive implementation scans all rows for every movement of the brush; on this device that took about ${fmt(TSCAN.ms, 0)} ms.` },
+      { h: 'Latency grows with the data', p: `Scan time grows linearly with the rows: at the measured speed, a brush update needs 100 ms at about ${htmlBig(100 / per)} rows and 500 ms at about ${htmlBig(500 / per)}. Card, Robertson and Mackinlay (1991) designed interfaces around a perceptual time constant of about 0.1 s, and Liu and Heer (2014) found that adding 500 ms of latency changed how analysts explored data and reduced their observations.` },
+      { h: 'Precompute the aggregates', p: `Counting the rows once into a 24 × 40 table of hour × delay bins (a data cube) turns every brush into a sum over at most ${NH * NB} cells. The answer is identical to the full scan, and it takes about ${fmt(1000 * TCUBE.ms, 1)} µs here, independent of the number of rows. imMens (Liu et al., 2013) and nanocubes (Lins et al., 2013) build visual querying on such precomputed summaries.` },
+      { h: 'But cubes grow with dimensions', p: `A full cube with 50 bins per dimension needs 50<sup>d</sup> cells: ${htmlBig(Math.pow(50, 5))} for five dimensions. Linked views only need the projections that are actually displayed and brushed, so imMens stores small multivariate projections (data tiles), and nanocubes share structure between aggregates to keep memory manageable.` },
+      { h: 'Your turn', p: `Brush ${String(h0).padStart(2, '0')}:00–${String(h1).padStart(2, '0')}:00: the cube sums ${(h1 - h0) * NB} cells instead of scanning ${N.toLocaleString('en-US')} rows.` }
+    ])[k];
+  }
+  CSV.fig2 = () => 'hour,delay_bin_start_min,count\n' + Array.from(CUBE, (c, i) => `${Math.floor(i / NB)},${(i % NB) * BMAX / NB},${c}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 6000, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 3: progressive (incremental) visualization ============================ */
+function initFig3() {
+  const fig = document.getElementById('fig3'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { lf: v => fmt(100 * Math.pow(10, v), Math.pow(10, v) < 0.01 ? 2 : 1) + ' % processed' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const N = 1000000, K = 6, NAMES = ['Carrier A', 'Carrier B', 'Carrier C', 'Carrier D', 'Carrier E', 'Carrier F'], MU = [14.0, 15.1, 15.8, 16.3, 18.4, 21.5];
+  const CAT = new Uint8Array(N), VAL = new Float32Array(N);
+  (() => { const r = rng(3003); for (let i = 0; i < N; i++) { const c = Math.floor(r() * K); CAT[i] = c; VAL[i] = MU[c] * Math.exp(0.9 * gauss(r) - 0.405); } })();
+  /* prefix sums at checkpoints (rows arrive in random order = growing random sample) */
+  const CP = []; for (let e = 2; e <= 6; e += 0.05) CP.push(Math.round(Math.pow(10, e))); CP[CP.length - 1] = N;
+  const STATS = (() => { const n = new Float64Array(K), s = new Float64Array(K), s2 = new Float64Array(K), out = []; let i = 0; CP.forEach(m => { for (; i < m; i++) { const c = CAT[i], v = VAL[i]; n[c]++; s[c] += v; s2[c] += v * v; } out.push({ m, est: Array.from(n, (nn, c) => { const mu = s[c] / nn, sd = Math.sqrt(Math.max(0, s2[c] / nn - mu * mu)); return { mu, ci: 1.96 * sd / Math.sqrt(nn), n: nn }; }) }); }); return out; })();
+  const at = m => { let best = STATS[0]; STATS.forEach(q => { if (q.m <= m) best = q; }); return best; };
+  const FINAL = STATS[STATS.length - 1].est;
+  const order = FINAL.map((e, c) => c).sort((a, b) => FINAL[b].mu - FINAL[a].mu);
+  /* first checkpoint from which the top carrier's CI stays separated from all others */
+  const sepTop = (() => { for (let q = 0; q < STATS.length; q++) { const ok = STATS.slice(q).every(S2 => { const t = S2.est[order[0]]; return S2.est.every((e, c) => c === order[0] || e.mu + e.ci < t.mu - t.ci); }); if (ok) return STATS[q].m; } return N; })();
+  const sepAll = (() => { for (let q = 0; q < STATS.length; q++) { const ok = STATS.slice(q).every(S2 => order.slice(0, -1).every((c, j) => { const a = S2.est[c], b = S2.est[order[j + 1]]; return b.mu + b.ci < a.mu - a.ci; })); if (ok) return STATS[q].m; } return null; })();
+  const state = k => ({ k });
+  const CC = [PAL.blue, PAL.orange, PAL.green, PAL.purple, PAL.red, PAL.teal];
+  function bars(m) {
+    const S2 = at(m), A = plotAxes(g, { x0: 140, y0: 56, w: 440, h: 290, xr: [0, 30], yr: [0, K], xt: [0, 5, 10, 15, 20, 25, 30], yt: [], xl: 'mean delay (minutes) with 95 % confidence interval' });
+    order.forEach((c, j) => { const e = S2.est[c], y = A.py(K - j - 0.5); S(g, 'rect', { x: A.px(0), y: y - 13, width: A.px(e.mu) - A.px(0), height: 26, fill: col(CC[c]), 'fill-opacity': 0.55 }); S(g, 'line', { x1: A.px(Math.max(0, e.mu - e.ci)), x2: A.px(Math.min(30, e.mu + e.ci)), y1: y, y2: y, stroke: 'var(--fg)', 'stroke-width': 2.5 }); [e.mu - e.ci, e.mu + e.ci].forEach(v => S(g, 'line', { x1: A.px(clamp(v, 0, 30)), x2: A.px(clamp(v, 0, 30)), y1: y - 7, y2: y + 7, stroke: 'var(--fg)', 'stroke-width': 2 })); T(g, 132, y + 4, NAMES[c], 'tm ts', { 'text-anchor': 'end', 'font-weight': 700 }); T(g, A.px(Math.min(30, e.mu + e.ci)) + 6, y + 4, `${fmt(e.mu, 1)} ± ${fmt(e.ci, 1)}`, 'tm ts'); });
+    return S2;
+  }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 3) {
+      title(g, 40, 22, 'Estimates and confidence bands as rows arrive');
+      const A = plotAxes(g, { x0: 70, y0: 50, w: 480, h: 300, xr: [2, 6], yr: [5, 30], xt: [2, 3, 4, 5, 6], xf: v => '10^{' + v + '}', yt: [5, 10, 15, 20, 25, 30], xl: 'rows processed (log)', yl: 'mean delay (min)' });
+      order.forEach(c => { const up = STATS.map(q => [A.px(Math.log10(q.m)), A.py(clamp(q.est[c].mu + q.est[c].ci, 5, 30))]), lo = STATS.map(q => [A.px(Math.log10(q.m)), A.py(clamp(q.est[c].mu - q.est[c].ci, 5, 30))]).reverse(); S(g, 'path', { d: 'M' + up.concat(lo).map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L') + 'Z', fill: col(CC[c]), 'fill-opacity': 0.15 }); S(g, 'path', { d: STATS.map((q, i) => (i ? 'L' : 'M') + A.px(Math.log10(q.m)).toFixed(1) + ',' + A.py(clamp(q.est[c].mu, 5, 30)).toFixed(1)).join(''), fill: 'none', stroke: col(CC[c]), 'stroke-width': 2 }); });
+      S(g, 'line', { x1: A.px(Math.log10(sepTop)), x2: A.px(Math.log10(sepTop)), y1: 50, y2: 350, stroke: 'var(--fg)', 'stroke-dasharray': '5 4' }); T(g, A.px(Math.log10(sepTop)) + 4, 64, 'top carrier certain', 'tm ts', { 'font-weight': 700 });
+      panelLines(panel, 640, 70, [['When is the answer clear?', 't', 700], [`top carrier separated after ${sepTop.toLocaleString('en-US')} rows`, 'tm ts', 700, col(PAL.green)], [`(${fmt(100 * sepTop / N, 2)} % of the data)`, 'tm ts'], [sepAll ? `full ranking stable after ${sepAll.toLocaleString('en-US')} rows` : 'carriers B, C, D overlap even at the end', 'tm ts'], null, ...order.map(c => [NAMES[c], 'tm ts', 700, col(CC[c])])]);
+      return;
+    }
+    const m = k === 4 ? Math.round(N * Math.pow(10, prm.P.lf)) : [1000, 10000, 100000][k], S2 = bars(m);
+    title(g, 40, 22, `After ${S2.m.toLocaleString('en-US')} of ${N.toLocaleString('en-US')} rows (${fmt(100 * S2.m / N, S2.m < 10000 ? 1 : 0)} %)`);
+    const top = S2.est[order[0]], clear = S2.est.every((e, c) => c === order[0] || e.mu + e.ci < top.mu - top.ci);
+    panelLines(panel, 640, 70, [['Partial answer', 't', 700], [`rows used: ${S2.m.toLocaleString('en-US')}`, 'tm ts'], [`widest interval: ± ${fmt(Math.max(...S2.est.map(e => e.ci)), 1)} min`, 'tm ts'], [clear ? 'highest delay: clearly Carrier F' : 'highest delay: not yet certain', 'tm ts', 700, clear ? col(PAL.green) : col(PAL.red)], null, ['Final means (all rows):', 'tm ts'], ...order.map(c => [`${NAMES[c]}: ${fmt(FINAL[c].mu, 2)}`, 'tm ts'])]);
+  }
+  function text(k) {
+    const m = Math.round(N * Math.pow(10, prm.P.lf)), S2 = at(m), a = at(1000);
+    return ([
+      { h: 'Show something now', p: `Instead of making the analyst wait for a full pass over ${N.toLocaleString('en-US')} rows, a progressive system processes them in random order and updates the chart as it goes. After ${(1000).toLocaleString('en-US')} rows (0.1 %), the 95 % confidence intervals are up to ± ${fmt(Math.max(...a.est.map(e => e.ci)), 1)} minutes wide: the overall picture is visible, details are not.` },
+      { h: 'Intervals shrink like 1/√n', p: `Ten times more rows should make the intervals √10 ≈ 3.2 times narrower; after 1 % of the rows the widest interval has shrunk from ± ${fmt(Math.max(...at(1000).est.map(e => e.ci)), 1)} to ± ${fmt(Math.max(...at(10000).est.map(e => e.ci)), 1)} min. Fisher et al. (2012) found that analysts were willing to act on such incremental results when uncertainty was shown, and explored faster.` },
+      { h: 'Most decisions need a fraction', p: `After 10 % of the rows, Carrier F is clearly the slowest and the remaining work would only refine the decimals of the other estimates. The full scan is still needed for exact numbers, but it no longer blocks the analyst.` },
+      { h: 'Watching convergence', p: `The top carrier separates from all others after ${sepTop.toLocaleString('en-US')} rows (${fmt(100 * sepTop / N, 2)} % of the data). ${sepAll ? `The complete ranking is stable after ${sepAll.toLocaleString('en-US')} rows.` : 'Some carriers stay within each other’s intervals even after all rows: their order is not resolved by these data, and a progressive display makes that visible.'}` },
+      { h: 'Your turn', p: `${S2.m.toLocaleString('en-US')} rows processed: widest interval ± ${fmt(Math.max(...S2.est.map(e => e.ci)), 2)} minutes.` }
+    ])[k];
+  }
+  CSV.fig3 = () => 'rows_processed,' + NAMES.map(n => `${n} mean,${n} ci95`).join(',') + '\n' + STATS.map(q => q.m + ',' + q.est.map(e => `${e.mu.toFixed(4)},${e.ci.toFixed(4)}`).join(',')).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 4: many dimensions ============================ */
+function initFig4() {
+  const fig = document.getElementById('fig4'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { d: v => v + ' variables' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const D = 30, N = 1500, PL = [[1, 4, 'linear'], [8, 22, 'curved'], [13, 27, 'four clusters']];
+  const V = Array.from({ length: D }, () => new Float64Array(N));
+  (() => { const r = rng(4004); for (let i = 0; i < N; i++) { for (let j = 0; j < D; j++) V[j][i] = gauss(r); V[4][i] = 0.8 * V[1][i] + 0.6 * gauss(r); const u = 1.6 * gauss(r) * 0.75; V[8][i] = u; V[22][i] = 0.55 * (u * u - 1.4) + 0.35 * gauss(r); const cl = Math.floor(r() * 4), cxy = [[0, 1.7], [0, -1.7], [1.7, 0], [-1.7, 0]][cl]; V[13][i] = cxy[0] + 0.4 * gauss(r); V[27][i] = cxy[1] + 0.4 * gauss(r); } })();
+  const corr = (a, b) => { const ma = mean(a), mb = mean(b); let s = 0, sa = 0, sb = 0; for (let i = 0; i < N; i++) { s += (a[i] - ma) * (b[i] - mb); sa += (a[i] - ma) ** 2; sb += (b[i] - mb) ** 2; } return s / Math.sqrt(sa * sb); };
+  const QB = 8, RANK = V.map(a => { const o = Array.from(a, (_, i) => i).sort((p, q) => a[p] - a[q]), rk = new Uint8Array(N); o.forEach((i, j) => rk[i] = Math.floor(j * QB / N)); return rk; });
+  const mi = (i, j) => { const c = new Float64Array(QB * QB); for (let t = 0; t < N; t++) c[RANK[i][t] * QB + RANK[j][t]]++; let s = 0; for (let p = 0; p < QB * QB; p++) if (c[p]) { const pij = c[p] / N; s += pij * Math.log2(pij * QB * QB); } return s; };
+  const PAIRS = []; for (let i = 0; i < D; i++) for (let j = i + 1; j < D; j++) PAIRS.push({ i, j, r: corr(V[i], V[j]), mi: mi(i, j) });
+  const byR = PAIRS.slice().sort((a, b) => Math.abs(b.r) - Math.abs(a.r)), byMI = PAIRS.slice().sort((a, b) => b.mi - a.mi);
+  const isPl = p => PL.find(q => (q[0] === p.i && q[1] === p.j));
+  const rankOf = (arr, p) => arr.findIndex(q => q.i === p[0] && q.j === p[1]) + 1;
+  const state = k => ({ k });
+  const LIM = 3.6;
+  function splom(d, x0, y0, size) {
+    const cs = size / d, px = Math.max(1, Math.floor(cs)), tot = px * d, buf = new Float32Array(tot * tot);
+    for (let i = 0; i < d; i++) for (let j = 0; j < d; j++) { if (i === j) continue; for (let t = 0; t < N; t++) { const a = Math.floor((V[j][t] + LIM) / (2 * LIM) * (px - 1)), b = Math.floor((LIM - V[i][t]) / (2 * LIM) * (px - 1)); if (a < 0 || b < 0 || a >= px || b >= px) continue; buf[(i * px + b) * tot + j * px + a]++; } }
+    let mx = 0; buf.forEach(v => { if (v > mx) mx = v; });
+    pixImage(g, x0, y0, tot, tot).set(tot, tot, q => { const row = Math.floor(Math.floor(q / tot) / px), colm = Math.floor((q % tot) / px); if (row === colm) return [200, 200, 200, 90]; return buf[q] ? BM.cmap('viridis', 0.15 + 0.85 * Math.sqrt(buf[q] / mx)) : [235, 238, 242, 255]; });
+    for (let i = 0; i <= d; i++) { S(g, 'line', { x1: x0, x2: x0 + tot, y1: y0 + i * px, y2: y0 + i * px, stroke: 'var(--bg, white)', 'stroke-width': d > 15 ? 0.6 : 1.2 }); S(g, 'line', { y1: y0, y2: y0 + tot, x1: x0 + i * px, x2: x0 + i * px, stroke: 'var(--bg, white)', 'stroke-width': d > 15 ? 0.6 : 1.2 }); }
+    return { px, tot };
+  }
+  function mini(p, x0, y0, w, h, lab) {
+    S(g, 'rect', { x: x0, y: y0, width: w, height: h, class: 'nofill sm' });
+    const cl = S(g, 'g'); for (let t = 0; t < N; t += 2) { const x = x0 + (V[p.i][t] + LIM) / (2 * LIM) * w, y = y0 + h - (V[p.j][t] + LIM) / (2 * LIM) * h; if (x > x0 && x < x0 + w && y > y0 && y < y0 + h) S(cl, 'circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: 1, fill: isPl(p) ? col(PAL.green) : 'var(--fg)', 'fill-opacity': 0.45 }); }
+    T(g, x0, y0 - 5, lab, 'tm ts', { 'font-weight': 700, fill: isPl(p) ? col(PAL.green) : 'var(--fg)' });
+  }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0 || k === 1 || k === 4) {
+      const d = k === 0 ? 6 : k === 1 ? D : prm.P.d, sp = splom(d, 70, 44, 340);
+      title(g, 40, 22, `Scatterplot matrix of ${d} variables`);
+      if (d <= 10) for (let i = 0; i < d; i++) { T(g, 64, 44 + (i + 0.5) * sp.px + 4, 'v' + i, 'tm ts', { 'text-anchor': 'end' }); }
+      const pairs = d * (d - 1) / 2;
+      panelLines(panel, 640, 70, [['Scale of the matrix', 't', 700], [`${d} variables → ${pairs.toLocaleString('en-US')} distinct pairs`, 'tm ts', 700], [`each cell: ${sp.px} × ${sp.px} pixels`, 'tm ts', 700, sp.px < 20 ? col(PAL.red) : col(PAL.green)], null, ['Pairs grow with d²; pixels per', 'tm ts'], ['cell shrink with 1/d.', 'tm ts'], [`d = 100 would give ${(4950).toLocaleString('en-US')} pairs`, 'tm ts'], ['of 3 × 3 pixels in this space.', 'tm ts']]);
+    }
+    if (k === 2 || k === 3) {
+      const arr = k === 2 ? byR : byMI;
+      title(g, 40, 22, k === 2 ? 'Top 6 of 435 pairs ranked by |correlation|' : 'Top 6 of 435 pairs ranked by mutual information');
+      arr.slice(0, 6).forEach((p, q) => mini(p, 60 + (q % 3) * 185, 64 + Math.floor(q / 3) * 170, 160, 140, `#${q + 1} v${p.i} × v${p.j}: ${k === 2 ? 'r = ' + fmt(p.r, 2) : 'MI = ' + fmt(p.mi, 2) + ' bits'}`));
+      panelLines(panel, 640, 70, [['Rank of the planted pairs', 't', 700], ...PL.map(p => [`${p[2]} (v${p[0]} × v${p[1]}): #${rankOf(arr, p)}`, 'tm ts', 700, rankOf(arr, p) <= 6 ? col(PAL.green) : col(PAL.red)]), null, [k === 2 ? 'Correlation only finds straight' : 'Binned mutual information finds', 'tm ts'], [k === 2 ? 'lines; r of the others ≈ 0.' : 'any dependence, not only lines.', 'tm ts'], null, ['green dots: planted structure', 'tm ts', null, col(PAL.green)]]);
+    }
+  }
+  function text(k) {
+    const d = prm.P.d;
+    return ([
+      { h: 'A few variables: a matrix works', p: 'A scatterplot matrix shows every pair of variables. With six variables there are 15 pairs, each cell is large enough to read, and the one strong relation (v1 × v4) stands out.' },
+      { h: 'Thirty variables: the matrix fails', p: `With ${D} variables there are ${PAIRS.length} pairs, each only ${Math.floor(340 / D)} pixels wide. Three relations are hidden in these data (linear, curved and four clusters), but finding them by scanning ${PAIRS.length} thumbnails is slow and error-prone. The number of pairs grows with the square of the number of variables, while the screen does not grow at all.` },
+      { h: 'Rank the views: correlation', p: `Instead of showing all pairs, compute a measure for each and show the best ones. Ranking by absolute correlation puts the linear pair first, but the curved pair is #${rankOf(byR, PL[1])} and the four-cluster pair #${rankOf(byR, PL[2])}: their correlations are close to zero.` },
+      { h: 'Rank the views: a better measure', p: `Binned mutual information detects any kind of dependence: the three planted pairs rank #${rankOf(byMI, PL[0])}, #${rankOf(byMI, PL[1])} and #${rankOf(byMI, PL[2])}. Scagnostics (Wilkinson et al., 2005) extend this idea with measures for shapes such as clumpy, skinny, striated or outlying, so that interesting views can be selected automatically.` },
+      { h: 'Your turn', p: `${d} variables give ${(d * (d - 1) / 2).toLocaleString('en-US')} pairs of ${Math.floor(340 / d)} × ${Math.floor(340 / d)} pixels each.` }
+    ])[k];
+  }
+  CSV.fig4 = () => 'var_i,var_j,pearson_r,mutual_information_bits\n' + PAIRS.map(p => `v${p.i},v${p.j},${p.r.toFixed(4)},${p.mi.toFixed(4)}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 5: many categories ============================ */
+function initFig5() {
+  const fig = document.getElementById('fig5'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { topk: v => 'top ' + v }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const K = 400, NF = 12, TOTAL = 250000;
+  const CATS = (() => { const r = rng(5005), w = Array.from({ length: K }, (_, i) => 1 / Math.pow(i + 1, 1.1)), s = w.reduce((a, b) => a + b, 0); const c = w.map((v, i) => ({ rank: i, n: Math.max(1, Math.round(TOTAL * v / s)), fam: Math.floor(r() * NF) })); /* alphabetical order = random permutation */ const perm = sampleIdx(K, K, r); perm.forEach((p, j) => c[p].name = 'sp. ' + String(j + 1).padStart(3, '0')); return c; })();
+  const FAMS = ['Asteraceae', 'Poaceae', 'Fabaceae', 'Rosaceae', 'Lamiaceae', 'Apiaceae', 'Brassicaceae', 'Cyperaceae', 'Ranunculaceae', 'Caryophyllaceae', 'Orchidaceae', 'Juncaceae'];
+  const SUM = CATS.reduce((a, c) => a + c.n, 0), SORTED = CATS.slice().sort((a, b) => b.n - a.n), ALPHA = CATS.slice().sort((a, b) => a.name < b.name ? -1 : 1);
+  const share = k => SORTED.slice(0, k).reduce((a, c) => a + c.n, 0) / SUM;
+  /* LCh hue wheel -> sRGB, min Delta E among k colours */
+  function lab2rgb(L, a, b) { const fy = (L + 16) / 116, fx = fy + a / 500, fz = fy - b / 200, f = t => t ** 3 > 0.008856 ? t ** 3 : (t - 16 / 116) / 7.787; const X = 0.95047 * f(fx), Y = f(fy), Z = 1.08883 * f(fz); const rl = 3.2406 * X - 1.5372 * Y - 0.4986 * Z, gl = -0.9689 * X + 1.8758 * Y + 0.0415 * Z, bl = 0.0557 * X - 0.204 * Y + 1.057 * Z; const g2 = v => 255 * clamp(v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055, 0, 1); return [g2(rl), g2(gl), g2(bl)].map(Math.round); }
+  const wheel = k => Array.from({ length: k }, (_, i) => { const h = 2 * Math.PI * i / k; return lab2rgb(65, 45 * Math.cos(h), 45 * Math.sin(h)); });
+  const minDE = k => { const c = wheel(k); let m = Infinity; for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) m = Math.min(m, dE(c[i], c[j])); return m; };
+  const KS = [2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 30, 40, 60, 100, 200, 400], DEK = KS.map(minDE);
+  /* squarified treemap */
+  function squarify(items, x, y, w, h, out) {
+    const tot = items.reduce((a, b) => a + b.v, 0); if (!items.length) return; const sc = w * h / tot; let rest = items.map(it => Object.assign({}, it, { a: it.v * sc }));
+    while (rest.length) { const side = Math.min(w, h); let row = [rest[0]], worst = wr(row, side); let i = 1; while (i < rest.length) { const nr = row.concat([rest[i]]), nw = wr(nr, side); if (nw > worst) break; row = nr; worst = nw; i++; } const ra = row.reduce((a, b) => a + b.a, 0); if (w >= h) { const cw = ra / h; let yy = y; row.forEach(it => { const ch = it.a / cw; out.push(Object.assign(it, { x, y: yy, w: cw, h: ch })); yy += ch; }); x += cw; w -= cw; } else { const ch = ra / w; let xx = x; row.forEach(it => { const cw = it.a / ch; out.push(Object.assign(it, { x: xx, y, w: cw, h: ch })); xx += cw; }); y += ch; h -= ch; } rest = rest.slice(i); }
+    function wr(row, side) { const s = row.reduce((a, b) => a + b.a, 0), mx = Math.max(...row.map(r2 => r2.a)), mn = Math.min(...row.map(r2 => r2.a)); return Math.max(side * side * mx / (s * s), s * s / (side * side * mn)); }
+  }
+  const FAMTOT = FAMS.map((f, i) => ({ v: CATS.filter(c => c.fam === i).reduce((a, c) => a + c.n, 0), i })).sort((a, b) => b.v - a.v);
+  const state = k => ({ k });
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, `${K} categories as bars, in alphabetical order`);
+      const A = plotAxes(g, { x0: 70, y0: 50, w: 520, h: 270, xr: [0, K], yr: [0, SORTED[0].n * 1.05], xt: [], yt: [0, 10000, 20000, 30000, 40000, 50000].filter(v => v < SORTED[0].n * 1.05), yl: 'records' });
+      ALPHA.forEach((c, i) => S(g, 'rect', { x: A.px(i), y: A.py(c.n), width: Math.max(0.6, A.px(1) - A.px(0) - 0.2), height: A.py(0) - A.py(c.n), fill: col(PAL.blue) }));
+      ALPHA.forEach((c, i) => { if (i % 10 === 0) { const t = T(g, A.px(i) + 2, 326, c.name, 'tm ts', { 'font-size': 9 }); t.setAttribute('transform', `rotate(60 ${A.px(i) + 2} 326)`); } });
+      panelLines(panel, 640, 70, [['Too many bars', 't', 700], [`${fmt(520 / K, 2)} pixels per bar`, 'tm ts', 700, col(PAL.red)], [`room for ≈ ${Math.floor(520 / 12)} horizontal labels`, 'tm ts'], ['(only every 10th label shown)', 'tm ts'], null, [`smallest ${K - 20} categories:`, 'tm ts'], [`${fmt(100 * (1 - share(20)), 0)} % of all records`, 'tm ts']]);
+    }
+    if (k === 1) {
+      title(g, 40, 22, 'Distinct colours run out');
+      const A = plotAxes(g, { x0: 70, y0: 50, w: 480, h: 230, xr: [Math.log10(2), Math.log10(400)], yr: [0, 100], xt: [2, 5, 10, 20, 50, 100, 200, 400].map(Math.log10), xf: v => String(Math.round(Math.pow(10, v))), yt: [0, 25, 50, 75, 100], xl: 'number of categories coloured by hue', yl: 'smallest ΔE between two colours' });
+      const pts = KS.map((kk, i) => [A.px(Math.log10(kk)), A.py(Math.min(100, DEK[i]))]); S(g, 'path', { d: pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(''), fill: 'none', stroke: col(PAL.red), 'stroke-width': 2.5 }); pts.forEach(p => S(g, 'circle', { cx: p[0], cy: p[1], r: 3.5, fill: col(PAL.red) }));
+      S(g, 'rect', { x: A.px(Math.log10(5)), y: 50, width: A.px(Math.log10(7)) - A.px(Math.log10(5)), height: 230, fill: col(PAL.green), 'fill-opacity': 0.15 }); T(g, A.px(Math.log10(5)) + 3, 64, '5–7', 'tm ts', { fill: col(PAL.green), 'font-weight': 700 });
+      [[8, 320], [40, 352]].forEach(([kk, y]) => { const c = wheel(kk), w = 480 / kk; T(g, 66, y + 12, String(kk), 'tm ts', { 'text-anchor': 'end' }); c.forEach((rgb, i) => S(g, 'rect', { x: 70 + i * w, y, width: w - (kk < 20 ? 2 : 0.5), height: 20, fill: rgbStr(rgb) })); });
+      panelLines(panel, 640, 70, [['Hue wheel at L* 65, chroma 45', 't', 700], ...[7, 20, 40, 400].map(kk => [`${kk} colours: min ΔE = ${fmt(minDE(kk), 1)}`, 'tm ts', 700, minDE(kk) < 10 ? col(PAL.red) : null]), null, ['Neighbouring hues become', 'tm ts'], ['indistinguishable in small marks.', 'tm ts']]);
+    }
+    if (k === 2 || k === 4) {
+      const kk = k === 4 ? prm.P.topk : 15, top = SORTED.slice(0, kk), other = SUM - top.reduce((a, c) => a + c.n, 0), rows = top.map(c => ({ name: c.name, n: c.n })).concat([{ name: `${K - kk} others`, n: other, other: true }]);
+      title(g, 40, 22, `Top ${kk} categories + “other”, sorted`);
+      const bh = Math.min(20, 300 / rows.length), A = plotAxes(g, { x0: 160, y0: 50, w: 420, h: bh * rows.length, xr: [0, Math.max(...rows.map(r2 => r2.n)) * 1.08], yr: [0, rows.length], xt: [], yt: [] });
+      rows.forEach((r2, i) => { const y = 50 + i * bh; S(g, 'rect', { x: 160, y: y + 1, width: A.px(r2.n) - 160, height: bh - 2, fill: r2.other ? 'var(--fg)' : col(PAL.blue), 'fill-opacity': r2.other ? 0.35 : 0.85 }); if (bh >= 9) { T(g, 154, y + bh / 2 + 4, r2.name, 'tm ts', { 'text-anchor': 'end', 'font-size': Math.min(12, bh - 1), 'font-weight': r2.other ? 700 : 400 }); T(g, A.px(r2.n) + 4, y + bh / 2 + 4, r2.n.toLocaleString('en-US'), 'tm ts', { 'font-size': Math.min(11, bh - 1) }); } });
+      panelLines(panel, 640, 70, [['Filter and sort', 't', 700], [`top ${kk}: ${fmt(100 * share(kk), 1)} % of records`, 'tm ts', 700, col(PAL.green)], [`${K - kk} others: ${fmt(100 * (1 - share(kk)), 1)} %`, 'tm ts'], null, ['The tail stays visible as one', 'tm ts'], ['bar and can be expanded on demand.', 'tm ts']]);
+    }
+    if (k === 3) {
+      title(g, 40, 22, `Group into a hierarchy: ${NF} families → ${K} species`);
+      const fr = []; squarify(FAMTOT, 60, 50, 520, 320, fr);
+      const FC = [PAL.blue, PAL.orange, PAL.green, PAL.purple, PAL.red, PAL.teal, PAL.pink, PAL.yellow, PAL.blue, PAL.orange, PAL.green, PAL.purple];
+      fr.forEach((f, q) => { const sp = CATS.filter(c => c.fam === f.i).map(c => ({ v: c.n, name: c.name })).sort((a, b) => b.v - a.v), out = []; squarify(sp, f.x + 1, f.y + 1, f.w - 2, f.h - 2, out); out.forEach(o => S(g, 'rect', { x: o.x, y: o.y, width: Math.max(0.3, o.w), height: Math.max(0.3, o.h), fill: col(FC[q]), 'fill-opacity': q < 8 ? 0.55 : 0.35, stroke: 'white', 'stroke-width': 0.4 })); S(g, 'rect', { x: f.x, y: f.y, width: f.w, height: f.h, fill: 'none', stroke: 'var(--fg)', 'stroke-width': 1.5 }); if (f.w > 70 && f.h > 22) T(g, f.x + 4, f.y + 15, FAMS[f.i], 'tm ts', { 'font-weight': 700, fill: 'var(--fg)' }); });
+      panelLines(panel, 640, 70, [['Treemap (squarified)', 't', 700], [`${NF} labelled families`, 'tm ts'], [`${K} species as nested rectangles`, 'tm ts'], ['area ∝ records', 'tm ts'], null, ['Overview by family; species', 'tm ts'], ['detail by zooming into one.', 'tm ts']]);
+    }
+  }
+  function text(k) {
+    return ([
+      { h: 'Hundreds of categories', p: `${K} plant species with ${SUM.toLocaleString('en-US')} records, drawn as bars in alphabetical order: each bar is ${fmt(520 / K, 1)} pixels wide, there is room for only about ${Math.floor(520 / 12)} horizontal labels, and the long tail of rare species makes most bars invisible.` },
+      { h: 'Colour does not scale either', p: `Spreading k colours evenly around a hue wheel of fixed lightness, the smallest colour difference falls from ΔE ≈ ${fmt(minDE(7), 0)} for 7 colours to ${fmt(minDE(40), 1)} for 40 and ${fmt(minDE(400), 1)} for 400. Healey (1996) studied how many colours can be told apart rapidly and accurately in a display; practical guidelines often recommend no more than five to seven categorical colours.` },
+      { h: 'Solution: filter, sort, group the tail', p: `Sorting by count and showing the top 15 with one “other” bar covers ${fmt(100 * share(15), 0)} % of the records with readable labels; the remaining ${K - 15} species can be expanded on demand.` },
+      { h: 'Solution: a hierarchy', p: `If categories have a natural hierarchy, aggregate first: ${NF} families can be labelled and compared, and the ${K} species become nested rectangles inside them. A squarified treemap keeps rectangles close to square, so even small areas remain comparable.` },
+      { h: 'Your turn', p: `Top ${prm.P.topk}: ${fmt(100 * share(prm.P.topk), 1)} % of the records; the other ${K - prm.P.topk} species hold ${fmt(100 * (1 - share(prm.P.topk)), 1)} %.` }
+    ])[k];
+  }
+  CSV.fig5 = () => 'species,family,records\n' + SORTED.map(c => `${c.name},${FAMS[c.fam]},${c.n}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 6: many time series ============================ */
+function initFig6() {
+  const fig = document.getElementById('fig6'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { n: v => v.toLocaleString('en-US') + ' series', view: v => v }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const NS = 2000, T0 = 200, X0 = 60, Y0 = 50, W = 520, H = 300, YR = [-9, 9], DIP = 0.04;
+  const SER = [], ISDIP = new Uint8Array(NS);
+  (() => { const r = rng(6006); for (let s = 0; s < NS; s++) { const a = new Float32Array(T0); let x = 1.5 * gauss(r); const dip = r() < DIP; ISDIP[s] = dip ? 1 : 0; for (let t = 0; t < T0; t++) { x = 0.96 * x + 0.4 * gauss(r); const bump = dip && t >= 115 && t <= 150 ? -5 * Math.sin(Math.PI * (t - 115) / 35) : 0; a[t] = x + bump; } SER.push(a); } })();
+  const sx = t => t / (T0 - 1) * (W - 1), sy = v => (YR[1] - clamp(v, YR[0], YR[1])) / (YR[1] - YR[0]) * (H - 1);
+  /* rasterise one series: for each pixel column the covered rows */
+  function rast(a, cb) { for (let t = 0; t < T0 - 1; t++) { const x0 = sx(t), x1 = sx(t + 1), y0 = sy(a[t]), y1 = sy(a[t + 1]); for (let c = Math.floor(x0); c <= Math.floor(x1) && c < W; c++) { const u0 = clamp((c - x0) / (x1 - x0), 0, 1), u1 = clamp((c + 1 - x0) / (x1 - x0), 0, 1), ya = y0 + u0 * (y1 - y0), yb = y0 + u1 * (y1 - y0); const lo = Math.floor(Math.min(ya, yb)), hi = Math.floor(Math.max(ya, yb)); cb(c, lo, hi); } } }
+  function lines(n) { const cov = new Uint8Array(W * H); for (let s = 0; s < n; s++) rast(SER[s], (c, lo, hi) => { for (let y = lo; y <= hi; y++) cov[y * W + c] = 1; }); let k = 0; cov.forEach(v => k += v); return { cov, covered: k / (W * H) }; }
+  function dense(n) { const d = new Float32Array(W * H); for (let s = 0; s < n; s++) { const colLo = new Int16Array(W).fill(32767), colHi = new Int16Array(W).fill(-1); rast(SER[s], (c, lo, hi) => { if (lo < colLo[c]) colLo[c] = lo; if (hi > colHi[c]) colHi[c] = hi; }); for (let c = 0; c < W; c++) if (colHi[c] >= 0) { const w = 1 / (colHi[c] - colLo[c] + 1); for (let y = colLo[c]; y <= colHi[c]; y++) d[y * W + c] += w; } } let mx = 0; d.forEach(v => { if (v > mx) mx = v; }); return { d, mx }; }
+  const LC = {}, DC = {}; const L = n => LC[n] || (LC[n] = lines(n)), DN = n => DC[n] || (DC[n] = dense(n));
+  function bands(n) { const q = [0.05, 0.25, 0.5, 0.75, 0.95], out = q.map(() => new Float32Array(T0)), col2 = new Float32Array(n); for (let t = 0; t < T0; t++) { for (let s = 0; s < n; s++) col2[s] = SER[s][t]; const srt = Float32Array.from(col2).sort(); q.forEach((p, i) => out[i][t] = srt[Math.floor(p * (n - 1))]); } const all = []; for (let s = 0; s < n; s++) for (let t = 0; t < T0; t += 5) all.push(SER[s][t]); all.sort((a, b) => a - b); const thr = all[Math.floor(0.001 * all.length)]; const flag = []; for (let s = 0; s < n; s++) { let m = Infinity; for (let t = 0; t < T0; t++) m = Math.min(m, SER[s][t]); if (m < thr) flag.push(s); } return { out, flag, thr }; }
+  const nDip = n => { let c = 0; for (let s = 0; s < n; s++) c += ISDIP[s]; return c; };
+  const state = k => ({ k });
+  function axes() { return plotAxes(g, { x0: X0, y0: Y0, w: W, h: H, xr: [0, T0 - 1], yr: YR, xt: [0, 50, 100, 150, 199], yt: [-8, -4, 0, 4, 8], xl: 'time step', yl: 'value' }); }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const n = k === 4 ? prm.P.n : k === 0 ? 20 : 1000, view = k === 4 ? prm.P.view : k <= 1 ? 'lines' : k === 2 ? 'density' : 'bands', A = axes();
+    if (view === 'lines') {
+      if (n <= 30) { const cs = [PAL.blue, PAL.orange, PAL.green, PAL.purple, PAL.red, PAL.teal]; for (let s2 = 0; s2 < n; s2++) S(g, 'path', { d: Array.from(SER[s2], (v, t) => (t ? 'L' : 'M') + (X0 + sx(t)).toFixed(1) + ',' + (Y0 + sy(v)).toFixed(1)).join(''), fill: 'none', stroke: col(cs[s2 % 6]), 'stroke-width': 1.2, 'stroke-opacity': 0.85 }); }
+      else { const l = L(n); pixImage(g, X0, Y0, W, H).set(W, H, j => l.cov[j] ? PAL.blue : null); }
+      title(g, 40, 22, `${n.toLocaleString('en-US')} time series as lines`);
+      panelLines(panel, 640, 70, [['Spaghetti', 't', 700], [`${n.toLocaleString('en-US')} lines × ${T0} steps`, 'tm ts'], [`plot area covered: ${fmt(100 * L(n).covered, 0)} %`, 'tm ts', 700, L(n).covered > 0.5 ? col(PAL.red) : null], [`series with a dip at t ≈ 115–150: ${nDip(n)}`, 'tm ts'], [n > 30 ? '(invisible in this view)' : '', 'tm ts', null, col(PAL.red)]]);
+    }
+    if (view === 'density') {
+      const d = DN(n), LM = Math.log1p(d.mx);
+      pixImage(g, X0, Y0, W, H).set(W, H, j => d.d[j] > 0.02 ? BM.cmap('viridis', 0.05 + 0.95 * Math.log1p(d.d[j]) / LM) : null);
+      title(g, 40, 22, `${n.toLocaleString('en-US')} series as a line density (DenseLines)`);
+      panelLines(panel, 640, 70, [['Density of lines', 't', 700], ['each series contributes weight 1', 'tm ts'], ['per pixel column (arc-length', 'tm ts'], ['normalisation), colour: log density', 'tm ts'], null, [`${nDip(n)} series with a dip now form`, 'tm ts', 700, col(PAL.green)], ['a visible branch below the bulk', 'tm ts', 700, col(PAL.green)]]);
+    }
+    if (view === 'bands') {
+      const b = bands(n), pathOf = a => Array.from(a, (v, t) => (t ? 'L' : 'M') + (X0 + sx(t)).toFixed(1) + ',' + (Y0 + sy(v)).toFixed(1)).join(''), area = (lo, hi) => pathOf(hi) + Array.from(lo, (v, t) => 'L' + (X0 + sx(T0 - 1 - t)).toFixed(1) + ',' + (Y0 + sy(lo[T0 - 1 - t])).toFixed(1)).join('') + 'Z';
+      S(g, 'path', { d: area(b.out[0], b.out[4]), fill: col(PAL.blue), 'fill-opacity': 0.18 }); S(g, 'path', { d: area(b.out[1], b.out[3]), fill: col(PAL.blue), 'fill-opacity': 0.35 }); S(g, 'path', { d: pathOf(b.out[2]), fill: 'none', stroke: col(PAL.blue), 'stroke-width': 2 });
+      b.flag.forEach(s2 => S(g, 'path', { d: pathOf(SER[s2]), fill: 'none', stroke: col(PAL.red), 'stroke-width': 1, 'stroke-opacity': 0.7 }));
+      const hit = b.flag.filter(s2 => ISDIP[s2]).length;
+      title(g, 40, 22, `Summary bands + automatically flagged series (${n.toLocaleString('en-US')} series)`);
+      panelLines(panel, 640, 70, [['Summarise, then show exceptions', 't', 700], ['band: 5–95 % and 25–75 % per step', 'tm ts', null, col(PAL.blue)], ['line: median', 'tm ts', null, col(PAL.blue)], [`flagged (minimum below the 0.1 %`, 'tm ts', null, col(PAL.red)], [`quantile): ${b.flag.length} series`, 'tm ts', 700, col(PAL.red)], [`of which have the dip: ${hit} of ${nDip(n)}`, 'tm ts', 700]]);
+    }
+  }
+  function text(k) {
+    const n = prm.P.n, b = bands(1000);
+    return ([
+      { h: 'A few series: lines work', p: 'Twenty time series can be drawn as lines, distinguished by colour, and followed one by one.' },
+      { h: 'A thousand series: spaghetti', p: `With 1,000 series the lines cover ${fmt(100 * L(1000).covered, 0)} % of the plot area. ${nDip(1000)} of the series share a pronounced dip between steps 115 and 150, but in the solid mass of lines they show only as a ragged lower edge: it is impossible to tell how many series dip, whether they dip together, or how values are distributed inside the band.` },
+      { h: 'Solution: line density', p: 'DenseLines (Moritz &amp; Fisher, 2018) rasterises each series and normalises it so that every series contributes the same weight to each time column, however steep it is. The resulting density shows where most series run, and the group with the dip appears as a separate branch.' },
+      { h: 'Solution: summarise and flag', p: `Quantile bands summarise the bulk with five numbers per time step, and a simple rule flags series whose minimum falls below the 0.1 % quantile of all values: ${b.flag.length} series are flagged, ${b.flag.filter(s2 => ISDIP[s2]).length} of them with the dip. Overview plus automatically selected exceptions scales to any number of series.` },
+      { h: 'Your turn', p: `${n.toLocaleString('en-US')} series (${nDip(n)} with a dip): lines cover ${fmt(100 * L(n).covered, 0)} % of the plot.` }
+    ])[k];
+  }
+  CSV.fig6 = () => 'series,has_dip,' + Array.from({ length: T0 }, (_, t) => 't' + t).join(',') + '\n' + SER.slice(0, 200).map((a, s) => `${s},${ISDIP[s]},${Array.from(a, v => v.toFixed(3)).join(',')}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 7: large graphs ============================ */
+function initFig7() {
+  const fig = document.getElementById('fig7'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const NN = 300, NC = 8, PIN = 0.2, POUT = 0.004;
+  const COM = new Uint8Array(NN), E = [];
+  (() => { const r = rng(7007), sizes = [60, 50, 45, 40, 35, 30, 22, 18]; let i = 0; sizes.forEach((s, c) => { for (let q = 0; q < s; q++) COM[i++] = c; }); const perm = sampleIdx(NN, NN, r), C2 = Uint8Array.from(perm, p => COM[p]); C2.forEach((c, j) => COM[j] = c); for (let a = 0; a < NN; a++) for (let b = a + 1; b < NN; b++) if (r() < (COM[a] === COM[b] ? PIN : POUT)) E.push([a, b]); })();
+  const ADJ = Array.from({ length: NN }, () => []); E.forEach(([a, b]) => { ADJ[a].push(b); ADJ[b].push(a); });
+  const M = E.length;
+  /* layouts */
+  const RND = (() => { const r = rng(71); return Array.from({ length: NN }, () => [r(), r()]); })();
+  const FR = (() => { const r = rng(72), P = Array.from({ length: NN }, () => [r(), r()]), k = Math.sqrt(1 / NN); let T = 0.1; for (let it = 0; it < 200; it++) { const Dp = P.map(() => [0, 0]); for (let a = 0; a < NN; a++) for (let b = a + 1; b < NN; b++) { let dx = P[a][0] - P[b][0], dy = P[a][1] - P[b][1], d = Math.hypot(dx, dy) + 1e-4; const f = k * k / d; dx /= d; dy /= d; Dp[a][0] += dx * f; Dp[a][1] += dy * f; Dp[b][0] -= dx * f; Dp[b][1] -= dy * f; } E.forEach(([a, b]) => { let dx = P[a][0] - P[b][0], dy = P[a][1] - P[b][1], d = Math.hypot(dx, dy) + 1e-4; const f = d * d / k; dx /= d; dy /= d; Dp[a][0] -= dx * f; Dp[a][1] -= dy * f; Dp[b][0] += dx * f; Dp[b][1] += dy * f; }); P.forEach((p, a) => { const L2 = Math.hypot(...Dp[a]) + 1e-9, s = Math.min(L2, T) / L2; p[0] += Dp[a][0] * s; p[1] += Dp[a][1] * s; }); T *= 0.975; } const q = (a, f) => { const b = a.slice().sort((u, v) => u - v); return b[Math.floor(f * (b.length - 1))]; }, xs = P.map(p => p[0]), ys = P.map(p => p[1]), lx = q(xs, 0.01), hx = q(xs, 0.99), ly = q(ys, 0.01), hy = q(ys, 0.99); return P.map(p => [clamp((p[0] - lx) / (hx - lx), 0, 1), clamp((p[1] - ly) / (hy - ly), 0, 1)]); })();
+  function crossings(P) { let c = 0; const ccw = (a, b, q) => (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]); for (let i = 0; i < M; i++) { const [a, b] = E[i], A = P[a], B = P[b]; for (let j = i + 1; j < M; j++) { const [u, v] = E[j]; if (u === a || u === b || v === a || v === b) continue; const U = P[u], V2 = P[v]; if (ccw(A, B, U) * ccw(A, B, V2) < 0 && ccw(U, V2, A) * ccw(U, V2, B) < 0) c++; } } return c; }
+  const XR = crossings(RND), XF = crossings(FR);
+  /* label propagation communities */
+  const LP = (() => { const r = rng(73), lab = Int32Array.from({ length: NN }, (_, i) => i); for (let it = 0; it < 30; it++) { let ch = 0; sampleIdx(NN, NN, r).forEach(a => { const cnt = new Map(); ADJ[a].forEach(b => cnt.set(lab[b], (cnt.get(lab[b]) || 0) + 1)); let best = lab[a], bc = -1; cnt.forEach((v, l) => { if (v > bc || (v === bc && r() < 0.5)) { bc = v; best = l; } }); if (best !== lab[a]) { lab[a] = best; ch++; } }); if (!ch) break; } const ids = [...new Set(lab)]; return Int32Array.from(lab, l => ids.indexOf(l)); })();
+  const NLP = Math.max(...LP) + 1;
+  const purity = (() => { let s = 0; for (let c = 0; c < NLP; c++) { const cnt = new Array(NC).fill(0); for (let a = 0; a < NN; a++) if (LP[a] === c) cnt[COM[a]]++; s += Math.max(...cnt); } return s / NN; })();
+  const ORDER_R = sampleIdx(NN, NN, rng(74)), ORDER_C = Array.from({ length: NN }, (_, i) => i).sort((a, b) => LP[a] - LP[b] || ADJ[b].length - ADJ[a].length);
+  const CC = [PAL.blue, PAL.orange, PAL.green, PAL.purple, PAL.red, PAL.teal, PAL.pink, PAL.yellow];
+  const state = k => ({ k });
+  function nodeLink(P, colored) { const x0 = 70, y0 = 50, w = 500, h = 320, px = p => x0 + p[0] * w, py = p => y0 + p[1] * h; let d = ''; E.forEach(([a, b]) => d += `M${px(P[a]).toFixed(1)},${py(P[a]).toFixed(1)}L${px(P[b]).toFixed(1)},${py(P[b]).toFixed(1)}`); S(g, 'path', { d, stroke: 'var(--fg)', 'stroke-width': 0.5, 'stroke-opacity': 0.35, fill: 'none' }); P.forEach((p, a) => S(g, 'circle', { cx: px(p), cy: py(p), r: 2.6, fill: colored ? col(CC[COM[a]]) : col(PAL.blue), stroke: 'white', 'stroke-width': 0.4 })); }
+  function matrix(order) { const sz = 330, x0 = 150, y0 = 44, pos = new Int32Array(NN); order.forEach((a, i) => pos[a] = i); const buf = new Uint8Array(NN * NN); E.forEach(([a, b]) => { buf[pos[a] * NN + pos[b]] = 1; buf[pos[b] * NN + pos[a]] = 1; }); pixImage(g, x0, y0, sz, sz).set(NN, NN, j => buf[j] ? [40, 40, 60] : [238, 240, 244]); S(g, 'rect', { x: x0, y: y0, width: sz, height: sz, class: 'nofill sm' }); return { x0, y0, sz, pos }; }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0 || k === 1) {
+      nodeLink(k ? FR : RND, false);
+      title(g, 40, 22, k ? 'Force-directed layout' : 'Node-link diagram, random positions');
+      panelLines(panel, 640, 70, [['Graph', 't', 700], [`${NN} nodes, ${M.toLocaleString('en-US')} edges`, 'tm ts'], null, ['Edge crossings', 't', 700], [`random layout: ${XR.toLocaleString('en-US')}`, 'tm ts', 700, col(PAL.red)], [`force-directed: ${XF.toLocaleString('en-US')}`, 'tm ts', 700, k ? col(PAL.orange) : null], null, ['Crossings grow roughly with the', 'tm ts'], ['square of the number of edges.', 'tm ts']]);
+    }
+    if (k === 2 || k === 3) {
+      const m = matrix(k === 2 ? ORDER_R : ORDER_C);
+      if (k === 3) { let start = 0; for (let c = 0; c < NLP; c++) { const n = LP.filter(l => l === c).length; const a = m.x0 + start / NN * m.sz, w = n / NN * m.sz; S(g, 'rect', { x: a, y: m.y0 + start / NN * m.sz, width: w, height: w, fill: 'none', stroke: col(PAL.red), 'stroke-width': 1.5 }); start += n; } }
+      title(g, 40, 22, k === 2 ? 'Adjacency matrix, rows in arbitrary order' : 'Adjacency matrix, rows ordered by detected community');
+      panelLines(panel, 640, 70, [['Matrix', 't', 700], [`${NN} × ${NN} cells, no crossings`, 'tm ts'], [`density: ${fmt(100 * 2 * M / (NN * (NN - 1)), 1)} % of cells filled`, 'tm ts'], null, k === 3 ? ['Reordered (label propagation)', 't', 700] : ['Arbitrary order', 't', 700], k === 3 ? [`${NLP} communities found`, 'tm ts', 700, col(PAL.green)] : ['structure invisible', 'tm ts', 700, col(PAL.red)], k === 3 ? [`purity vs planted groups: ${fmt(100 * purity, 0)} %`, 'tm ts'] : ['', 'tm ts']]);
+    }
+    if (k === 4) {
+      title(g, 40, 22, `Aggregated graph: ${NLP} communities`);
+      const cnt = Array.from({ length: NLP }, (_, c) => LP.filter(l => l === c).length), W2 = Array.from({ length: NLP }, () => new Array(NLP).fill(0)); E.forEach(([a, b]) => { W2[LP[a]][LP[b]]++; if (LP[a] !== LP[b]) W2[LP[b]][LP[a]]++; });
+      const cx = 320, cy = 210, R = 140, pos = cnt.map((_, c) => [cx + R * Math.cos(2 * Math.PI * c / NLP - Math.PI / 2), cy + R * Math.sin(2 * Math.PI * c / NLP - Math.PI / 2)]), mw = Math.max(...W2.flatMap((r2, i) => r2.filter((_, j) => j > i)));
+      for (let i = 0; i < NLP; i++) for (let j = i + 1; j < NLP; j++) if (W2[i][j]) S(g, 'line', { x1: pos[i][0], y1: pos[i][1], x2: pos[j][0], y2: pos[j][1], stroke: 'var(--fg)', 'stroke-opacity': 0.5, 'stroke-width': 0.8 + 6 * W2[i][j] / mw });
+      pos.forEach((p, c) => { const maj = (() => { const q = new Array(NC).fill(0); for (let a = 0; a < NN; a++) if (LP[a] === c) q[COM[a]]++; return q.indexOf(Math.max(...q)); })(); S(g, 'circle', { cx: p[0], cy: p[1], r: 6 + 3.2 * Math.sqrt(cnt[c]), fill: col(CC[maj]), 'fill-opacity': 0.85, stroke: 'white', 'stroke-width': 1.5 }); T(g, p[0], p[1] + 4, String(cnt[c]), 'tm ts', { 'text-anchor': 'middle', fill: 'white', 'font-weight': 700 }); });
+      const inside = E.filter(([a, b]) => LP[a] === LP[b]).length;
+      panelLines(panel, 640, 70, [['Aggregate, then drill down', 't', 700], [`${NLP} meta-nodes (size = members)`, 'tm ts'], ['edge width = edges between groups', 'tm ts'], null, [`${inside.toLocaleString('en-US')} of ${M.toLocaleString('en-US')} edges inside groups`, 'tm ts'], [`${(M - inside).toLocaleString('en-US')} between groups`, 'tm ts']]);
+    }
+  }
+  function text(k) {
+    return ([
+      { h: 'Nodes and links at scale', p: `This network has only ${NN} nodes and ${M.toLocaleString('en-US')} edges, yet a node-link drawing with random positions has ${XR.toLocaleString('en-US')} edge crossings. Nothing about its structure can be read.` },
+      { h: 'Better layout, still a hairball', p: `A force-directed layout (Fruchterman–Reingold) pulls connected nodes together and reduces the crossings to ${XF.toLocaleString('en-US')}, but the result is the familiar “hairball”: dense groups overlap, and edges between them cover each other.` },
+      { h: 'A matrix has no crossings', p: `An adjacency matrix gives each node a row and a column and each edge a cell: no crossings, no overlapping nodes. Ghoniem, Fekete and Castagliola (2004) found that matrices outperform node-link diagrams for most tasks once graphs exceed about twenty vertices, path finding being the exception. In arbitrary order, however, the matrix looks like noise.` },
+      { h: 'Order reveals structure', p: `Ordering rows and columns by communities found with label propagation turns the matrix into ${NLP} dense blocks along the diagonal; ${fmt(100 * purity, 0)} % of the nodes fall in a block dominated by their planted group. The order of rows is as important for a matrix as the layout is for a node-link diagram.` },
+      { h: 'Aggregate and drill down', p: `Replacing each community by a single node gives a graph with ${NLP} nodes that fits any screen. Users explore the overview first and open a group to see its members, keeping the number of visible elements bounded at every step.` }
+    ])[k];
+  }
+  CSV.fig7 = () => 'source,target,source_community,target_community\n' + E.map(([a, b]) => `${a},${b},${LP[a]},${LP[b]}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0 });
+  return st;
+}
+/* ============================ Figure 8: one value per pixel ============================ */
+function initFig8() {
+  const fig = document.getElementById('fig8'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { bin: v => v + ' min per cell', agg: v => v }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const ND = 182, NM = 1440, N = ND * NM, F0 = 70, OUT = 121;
+  const V = new Float32Array(N);
+  (() => { const r = rng(8008); let e = 0; for (let d = 0; d < ND; d++) { const wk = d % 7 >= 5; for (let m = 0; m < NM; m++) { const h = m / 60; const peaks = 40 * Math.exp(-((h - 10) ** 2) / 8) + 30 * Math.exp(-((h - 18.5) ** 2) / 3); e = 0.98 * e + 1.2 * gauss(r); let v = (45 + (wk ? 0.45 : 1) * peaks) * (1 + 0.15 * Math.sin(2 * Math.PI * d / 182)) + e; if (d >= F0 && m >= 133 && m < 137) v = 0; if (d === OUT && m >= 840 && m < 1020) v = 0; V[d * NM + m] = Math.max(0, v); } } })();
+  const X0 = 60, Y0 = 50, W = 520, H = 300;
+  function grid(bin, agg) { const nc = NM / bin, out = new Float32Array(ND * nc); for (let d = 0; d < ND; d++) for (let c = 0; c < nc; c++) { let s = 0, mn = Infinity, mx = -Infinity; for (let m = c * bin; m < (c + 1) * bin; m++) { const v = V[d * NM + m]; s += v; if (v < mn) mn = v; if (v > mx) mx = v; } out[d * nc + c] = agg === 'mean' ? s / bin : agg === 'min' ? mn : mx; } return { nc, out }; }
+  const VMAX = 140;
+  /* how visible is the nightly fault? contrast of the fault cells vs the same time on days before F0 */
+  function faultContrast(bin, agg) { const G2 = grid(bin, agg), c = Math.floor(135 / bin), before = [], after = []; for (let d = 30; d < ND; d++) (d < F0 ? before : after).push(G2.out[d * G2.nc + c]); return { before: mean(before), after: mean(after) }; }
+  const state = k => ({ k });
+  function pix(bin, agg) {
+    const G2 = grid(bin, agg);
+    pixImage(g, X0, Y0, W, H).set(G2.nc, ND, j => BM.cmap('viridis', clamp(G2.out[j] / VMAX, 0, 1)));
+    S(g, 'rect', { x: X0, y: Y0, width: W, height: H, class: 'nofill sm' });
+    [0, 6, 12, 18, 24].forEach(h => T(g, X0 + h / 24 * W, Y0 + H + 16, String(h).padStart(2, '0') + ':00', 'tm ts', { 'text-anchor': 'middle' }));
+    [0, 30, 60, 90, 120, 150, 180].forEach(d => T(g, X0 - 6, Y0 + d / ND * H + 4, 'day ' + d, 'tm ts', { 'text-anchor': 'end' }));
+    T(g, X0 + W / 2, Y0 + H + 34, 'time of day →   (one row per day)', 'tm ts', { 'text-anchor': 'middle' });
+    const lg = 600; for (let i = 0; i < 100; i++) S(g, 'rect', { x: lg, y: Y0 + H - i * 2.5 - 2.5, width: 12, height: 2.6, fill: rgbStr(BM.cmap('viridis', i / 99)) }); T(g, lg + 16, Y0 + H, '0', 'tm ts'); T(g, lg + 16, Y0 + 8, String(VMAX), 'tm ts');
+    return G2;
+  }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, `${N.toLocaleString('en-US')} one-minute values as a line chart`);
+      const A = plotAxes(g, { x0: X0, y0: Y0, w: W, h: H, xr: [0, ND], yr: [0, VMAX], xt: [0, 30, 60, 90, 120, 150, 180], yt: [0, 40, 80, 120], xl: 'day', yl: 'load' });
+      const per = N / W; let up = '', lo = '';
+      for (let c = 0; c < W; c++) { let mn = Infinity, mx = -Infinity; for (let i = Math.floor(c * per); i < Math.floor((c + 1) * per); i++) { if (V[i] < mn) mn = V[i]; if (V[i] > mx) mx = V[i]; } up += (c ? 'L' : 'M') + (X0 + c + 0.5) + ',' + A.py(mx).toFixed(1); lo = 'L' + (X0 + c + 0.5) + ',' + A.py(mn).toFixed(1) + lo; }
+      S(g, 'path', { d: up + lo + 'Z', fill: col(PAL.blue), 'fill-opacity': 0.85 });
+      panelLines(panel, 640, 70, [['Line chart', 't', 700], [`${ND} days × ${NM} minutes`, 'tm ts'], [`${fmt(N / W, 0)} values per pixel column`, 'tm ts', 700, col(PAL.red)], null, ['Visible: weekly rhythm, slow trend', 'tm ts'], ['Hidden: when within the day', 'tm ts', 700, col(PAL.red)], ['anything happens', 'tm ts', 700, col(PAL.red)]]);
+    }
+    if (k === 1 || k === 2) {
+      const G2 = pix(3, 'mean');
+      title(g, 40, 22, k === 1 ? 'Pixel-oriented: one row per day, one pixel per 3 minutes' : 'How many values fit on a screen?');
+      if (k === 1) panelLines(panel, 650, 70, [['Same data, rearranged', 't', 700], [`${ND} rows × ${G2.nc} columns`, 'tm ts'], [`= ${(ND * G2.nc).toLocaleString('en-US')} cells`, 'tm ts'], null, ['Visible now:', 't', 700], ['• morning and evening peaks', 'tm ts'], ['• weekends (darker rows)', 'tm ts'], [`• nightly gap from day ${F0}`, 'tm ts', 700, col(PAL.green)], [`• outage on day ${OUT} afternoon`, 'tm ts', 700, col(PAL.green)]]);
+      else panelLines(panel, 650, 70, [['Pixel budget', 't', 700], ['1920 × 1080 display:', 'tm ts'], [`${(1920 * 1080).toLocaleString('en-US')} pixels`, 'tm ts', 700], [`this view: ${(ND * G2.nc).toLocaleString('en-US')} cells`, 'tm ts'], [`one pixel per value: ${N.toLocaleString('en-US')}`, 'tm ts'], [`(${fmt(100 * N / (1920 * 1080), 0)} % of the full display)`, 'tm ts'], null, ['Beyond that, values must', 'tm ts'], ['be aggregated per pixel.', 'tm ts']]);
+    }
+    if (k === 3 || k === 4) {
+      const bin = k === 4 ? +prm.P.bin : 15, agg = k === 4 ? prm.P.agg : 'mean', fc = faultContrast(bin, agg), fm = faultContrast(bin, 'min');
+      pix(bin, agg);
+      title(g, 40, 22, `${bin}-minute cells, ${agg} per cell`);
+      panelLines(panel, 650, 70, [['Aggregation decides what survives', 't', 700], [`cell at 02:15, days 30–${F0 - 1}: ${fmt(fc.before, 1)}`, 'tm ts'], [`same cell, days ${F0}–${ND - 1}: ${fmt(fc.after, 1)}`, 'tm ts', 700, fc.after < 0.5 * fc.before ? col(PAL.green) : col(PAL.red)], null, [`with the minimum instead: ${fmt(fm.before, 1)} → ${fmt(fm.after, 1)}`, 'tm ts'], null, ['A 4-minute gap is diluted by', 'tm ts'], ['the mean of a longer cell;', 'tm ts'], ['the minimum keeps it.', 'tm ts']]);
+    }
+  }
+  function text(k) {
+    const f10 = faultContrast(15, 'mean'), m10 = faultContrast(15, 'min'), u = faultContrast(prm.P.bin, prm.P.agg);
+    return ([
+      { h: 'More values than pixels', p: `Half a year of one-minute measurements (${N.toLocaleString('en-US')} values) in a 520-pixel line chart puts ${fmt(N / W, 0)} values into each pixel column. The chart shows the weekly rhythm and the slow trend, but nothing about the time of day.` },
+      { h: 'Pixel-oriented display', p: 'Pixel-oriented techniques map each value (or small group of values) to one pixel and arrange the pixels meaningfully (Keim, 2000). With one row per day and time of day across, daily peaks, weekends, a nightly gap that starts on day 70 and a one-afternoon outage on day 121 become visible at a glance.' },
+      { h: 'The pixel budget', p: `Even a full-HD screen has only ${(1920 * 1080).toLocaleString('en-US')} pixels. One pixel per value would need ${fmt(100 * N / (1920 * 1080), 0)} % of it for this single variable; years of data or several variables cannot be shown one value per pixel.` },
+      { h: 'Aggregate, but choose what to keep', p: `With 15-minute cells, the mean of the cell containing the 4-minute nightly gap drops only from ${fmt(f10.before, 0)} to ${fmt(f10.after, 0)}, a small shift in colour that is easy to miss. Showing the minimum per cell keeps it: ${fmt(m10.before, 0)} → ${fmt(m10.after, 0)}. Like M4 for line charts, the aggregate must preserve the feature the task needs.` },
+      { h: 'Your turn', p: `${prm.P.bin}-minute cells with the ${prm.P.agg}: the 02:15 cell changes from ${fmt(u.before, 1)} to ${fmt(u.after, 1)} after day ${F0}.` }
+    ])[k];
+  }
+  CSV.fig8 = () => { const G2 = grid(prm.P.bin, prm.P.agg); return 'day,cell_start_min,value\n' + Array.from(G2.out, (v, j) => `${Math.floor(j / G2.nc)},${(j % G2.nc) * prm.P.bin},${v.toFixed(2)}`).join('\n') + '\n'; };
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Quiz ============================ */
+function initQuiz() {
+  const Q = [
+{q:'What is the difference between perceptual and interactive scalability?',o:['There is none','Perceptual: can people still see the patterns; interactive: do views still respond fast enough','Perceptual concerns colour only','Interactive concerns printing'],a:1,e:'Both limits are reached long before memory runs out.'},
+{q:'A scatterplot of 1 million rows changes only a fraction of a percent of its pixels compared with 100,000 rows. What does that mean?',o:['The extra rows are wrong','The display is saturated: extra rows cost time but add almost no information','The plot is now accurate','Nothing'],a:1,e:'Overplotting hides counts; binned aggregation restores them.'},
+{q:'Why does a precomputed data cube make brushing fast?',o:['It samples the data','A brush becomes a sum over a fixed number of bins, independent of the number of rows','It uses a faster scan','It drops outliers'],a:1,e:'imMens and nanocubes rely on such precomputed aggregates.'},
+{q:'What limits full data cubes?',o:['They are inaccurate','Their size grows exponentially with the number of binned dimensions','They cannot be brushed','They need sampling'],a:1,e:'50 bins in 5 dimensions are 312.5 million cells; systems store low-dimensional projections instead.'},
+{q:'In progressive visualization, why process rows in random order?',o:['To hide the data','So that every prefix is a random sample and partial results come with valid confidence intervals','To make it slower','Random order is required by SQL'],a:1,e:'Intervals then shrink roughly with 1/√n.'},
+{q:'With 30 variables, how many distinct pairs does a scatterplot matrix contain?',o:['30','60','435','900'],a:2,e:'d(d − 1)/2 = 30 × 29 / 2 = 435.'},
+{q:'Why can ranking by correlation miss interesting pairs?',o:['Correlation is slow','Correlation measures only linear relations; curved or clustered patterns can have r ≈ 0','Correlation ignores outliers','It always ranks the same pair first'],a:1,e:'Measures such as mutual information or scagnostics capture other shapes.'},
+{q:'A legend needs 40 colours. Best remedy?',o:['Use a rainbow palette','Show the top categories, group the rest as “other”, or aggregate into a hierarchy','Use smaller dots','Use 3-D bars'],a:1,e:'Only a handful of categorical colours stay distinct.'},
+{q:'What does a line-density display (DenseLines) show for thousands of series?',o:['Each series in its own colour','How many series pass through each pixel, with every series weighted equally','Only the mean','Only outliers'],a:1,e:'Normalisation per series prevents steep series from dominating.'},
+{q:'For graphs larger than about twenty nodes, Ghoniem et al. (2004) found that…',o:['node-link diagrams are always better','matrices performed better on most tasks, except path finding','matrices cannot show edges','both are equal'],a:1,e:'Matrices need a good row ordering to reveal structure.'}
+];
+
+  const root = document.getElementById('quiz'); let answered = {}, score = 0;
+  const scoreEl = document.createElement('div'); scoreEl.className = 'quiz-score';
+  const upd = () => { scoreEl.innerHTML = `<span>Score: ${score} / ${Q.length} (answered ${Object.keys(answered).length})</span>`; scoreEl.appendChild(resetBtn); };
+  const resetBtn = document.createElement('button'); resetBtn.type = 'button'; resetBtn.className = 'btn'; resetBtn.textContent = 'Reset quiz';
+  resetBtn.addEventListener('click', () => { answered = {}; score = 0; root.querySelectorAll('input').forEach(i => { i.checked = false; i.disabled = false; }); root.querySelectorAll('label').forEach(l => l.classList.remove('right', 'wrong')); root.querySelectorAll('.fb').forEach(f => (f.innerHTML = '')); upd(); });
+  Q.forEach((it, qi) => {
+    const fs = document.createElement('fieldset'), lg = document.createElement('legend'); lg.textContent = `${qi + 1}. ${it.q}`; fs.appendChild(lg);
+    const fb = document.createElement('div'); fb.className = 'fb'; fb.setAttribute('aria-live', 'polite');
+    it.o.forEach((op, oi) => {
+      const lab = document.createElement('label'), inp = document.createElement('input');
+      inp.type = 'radio'; inp.name = 'q' + qi; inp.value = oi;
+      inp.addEventListener('change', () => {
+        if (answered[qi] !== undefined) return;
+        answered[qi] = oi; const ok = oi === it.a; if (ok) score++;
+        fs.querySelectorAll('input').forEach(x => (x.disabled = true));
+        fs.querySelectorAll('label')[it.a].classList.add('right'); if (!ok) lab.classList.add('wrong');
+        fb.innerHTML = `<b>${ok ? 'Correct!' : 'Not quite.'}</b> ${it.e}`; upd();
+      });
+      lab.appendChild(inp); lab.appendChild(document.createTextNode(op)); fs.appendChild(lab);
+    });
+    fs.appendChild(fb); root.appendChild(fs);
+  });
+  root.appendChild(scoreEl); upd();
+}
+/* ============================ Boot ============================ */
+(function boot() {
+  initChrome();
+  const steppers = {};
+  [['fig1', initFig1], ['fig2', initFig2], ['fig3', initFig3], ['fig4', initFig4], ['fig5', initFig5], ['fig6', initFig6], ['fig7', initFig7], ['fig8', initFig8]].forEach(([id, f]) => {
+    try { steppers[id] = f(); } catch (e) { console.error('Figure init failed:', id, e); }
+  });
+  try { initQuiz(); } catch (e) { console.error('Quiz init failed', e); }
+  initToolbars();
+  document.getElementById('themeBtn').addEventListener('click', () => setTimeout(() => Object.values(steppers).forEach(st => st.refresh(0)), 30));
+  window.__RNN = steppers;
+})();
+</script>
+</body>
+</html>

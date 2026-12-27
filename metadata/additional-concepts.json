@@ -1,0 +1,18 @@
+[
+ [1,"Accessibility","Design that enables readers with differing sensory, motor or cognitive abilities to complete the intended task.","Use a text label alongside colour to identify a series.",[2,4,8]],
+ [2,"Selectivity","The ability to identify a subset of marks by a visual property while disregarding other marks.","A distinctive hue can isolate one group in a dense scatterplot.",[4,5]],
+ [2,"Closure","Perception of a complete form from an incomplete outline.","A partially obscured boundary may still group marks.",[8]],
+ [3,"Brushing and linking","Selecting records in one view and showing the same selection in coordinated views.","Brush outliers in a scatterplot and locate the matching stations on a map.",[5,7]],
+ [3,"Ordinal data","Values with a meaningful order and potentially unequal spacing.","Low, medium and high severity support rank comparisons.",[2,4]],
+ [3,"Rollup","Aggregation from finer groups to a coarser level in a hierarchy.","Combine hourly sums to obtain a daily sum.",[5,7]],
+ [4,"Sequential scale","An ordered colour progression for an increasing quantity.","Map increasing density to increasing darkness.",[5,7]],
+ [4,"Cyclic scale","A mapping whose two endpoints meet perceptually, matching a periodic domain.","Midnight joins adjacent days on a time-of-day scale.",[7]],
+ [4,"Simultaneous contrast","A context effect in which surrounding colours influence the appearance of a target colour.","Compare identical grey patches on dark and light backgrounds.",[2,8]],
+ [5,"Random sampling","Selecting observations according to a specified random mechanism.","A uniform sample can approximate common patterns while missing rare events.",[3,7]],
+ [5,"Jitter","A small displacement used to separate overlapping marks.","Show duplicate discrete values by horizontal displacement with a disclosed jitter width.",[7,8]],
+ [6,"Streamline","A curve tangent to an instantaneous velocity field.","Freeze a flow field at noon and trace its local directions.",[3,7]],
+ [6,"Pathline","The trajectory of a single particle through a flow over time.","Integrate the velocity at the evolving particle position.",[3,7]],
+ [7,"Principal component analysis","Projection of centred measurements onto orthogonal directions ordered by the variance they explain.","Compare scores after deciding whether to standardize features.",[3,5]],
+ [7,"Scatterplot matrix","A grid of bivariate plots showing pairwise relationships among variables.","Inspect whether clusters persist across different feature pairs.",[3,5]],
+ [8,"Chartjunk","Visual elements that interfere with interpreting the data while adding little relevant information.","A textured background can obscure a thin confidence band.",[2,4]]
+]

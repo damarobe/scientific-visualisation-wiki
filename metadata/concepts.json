@@ -1,0 +1,367 @@
+[
+  {
+    "id": "reading-task",
+    "name": "Reading task",
+    "definition": "The operation a reader must perform to answer a question from a display.",
+    "introduced": 1,
+    "related": [
+      2,
+      8
+    ],
+    "lab": 1
+  },
+  {
+    "id": "visual-hierarchy",
+    "name": "Visual hierarchy",
+    "definition": "Differences in prominence that guide attention among elements.",
+    "introduced": 1,
+    "related": [
+      2,
+      8
+    ],
+    "lab": 1
+  },
+  {
+    "id": "visual-variable",
+    "name": "Visual variable",
+    "definition": "A property of a mark, such as position, area or hue, controlled by an attribute.",
+    "introduced": 2,
+    "related": [
+      1,
+      4,
+      8
+    ],
+    "lab": 2
+  },
+  {
+    "id": "proximity",
+    "name": "Proximity",
+    "definition": "The tendency to perceive nearby marks as belonging together.",
+    "introduced": 2,
+    "related": [
+      1,
+      4,
+      8
+    ],
+    "lab": 2
+  },
+  {
+    "id": "aggregation",
+    "name": "Aggregation",
+    "definition": "Replacement of a group of records by one or more summaries.",
+    "introduced": 3,
+    "related": [
+      1,
+      5,
+      7
+    ],
+    "lab": 3
+  },
+  {
+    "id": "drilldown",
+    "name": "Drilldown",
+    "definition": "Navigation from a coarser summary to its finer constituent groups.",
+    "introduced": 3,
+    "related": [
+      1,
+      5,
+      7
+    ],
+    "lab": 3
+  },
+  {
+    "id": "normalization",
+    "name": "Normalization",
+    "definition": "Transformation from a measurement domain to the coordinate used to sample a scale.",
+    "introduced": 4,
+    "related": [
+      2,
+      5,
+      8
+    ],
+    "lab": 4
+  },
+  {
+    "id": "diverging-scale",
+    "name": "Diverging scale",
+    "definition": "A colour mapping with two ordered directions around a meaningful reference.",
+    "introduced": 4,
+    "related": [
+      2,
+      5,
+      8
+    ],
+    "lab": 4
+  },
+  {
+    "id": "binning",
+    "name": "Binning",
+    "definition": "Assignment of observations to disjoint intervals or cells for summary.",
+    "introduced": 5,
+    "related": [
+      3,
+      6,
+      7
+    ],
+    "lab": 5
+  },
+  {
+    "id": "level-of-detail",
+    "name": "Level of detail",
+    "definition": "A representation whose resolution is chosen for the current scale or task.",
+    "introduced": 5,
+    "related": [
+      3,
+      6,
+      7
+    ],
+    "lab": 5
+  },
+  {
+    "id": "interpolation",
+    "name": "Interpolation",
+    "definition": "Estimation of intermediate values from specified endpoints and a rule.",
+    "introduced": 6,
+    "related": [
+      2,
+      5,
+      7
+    ],
+    "lab": 6
+  },
+  {
+    "id": "object-constancy",
+    "name": "Object constancy",
+    "definition": "Perception of the same entity across changes in a display.",
+    "introduced": 6,
+    "related": [
+      2,
+      5,
+      7
+    ],
+    "lab": 6
+  },
+  {
+    "id": "parallel-coordinates",
+    "name": "Parallel coordinates",
+    "definition": "A multivariate display using an ordered set of axes joined by observation-specific polylines.",
+    "introduced": 7,
+    "related": [
+      3,
+      5,
+      6
+    ],
+    "lab": 7
+  },
+  {
+    "id": "extrema-envelope",
+    "name": "Extrema envelope",
+    "definition": "The minimum and maximum observed in each display interval.",
+    "introduced": 7,
+    "related": [
+      3,
+      5,
+      6
+    ],
+    "lab": 7
+  },
+  {
+    "id": "overplotting",
+    "name": "Overplotting",
+    "definition": "Occlusion or saturation caused when many marks occupy the same region.",
+    "introduced": 8,
+    "related": [
+      2,
+      4,
+      7
+    ],
+    "lab": 8
+  },
+  {
+    "id": "baseline",
+    "name": "Baseline",
+    "definition": "The reference coordinate from which a plotted extent is measured.",
+    "introduced": 8,
+    "related": [
+      2,
+      4,
+      7
+    ],
+    "lab": 8
+  },
+  {
+    "id": "accessibility",
+    "name": "Accessibility",
+    "definition": "Design that enables readers with differing sensory, motor or cognitive abilities to complete the intended task. **Example.** Use a text label alongside colour to identify a series.",
+    "introduced": 1,
+    "related": [
+      2,
+      4,
+      8
+    ],
+    "lab": 1
+  },
+  {
+    "id": "selectivity",
+    "name": "Selectivity",
+    "definition": "The ability to identify a subset of marks by a visual property while disregarding other marks. **Example.** A distinctive hue can isolate one group in a dense scatterplot.",
+    "introduced": 2,
+    "related": [
+      4,
+      5
+    ],
+    "lab": 2
+  },
+  {
+    "id": "closure",
+    "name": "Closure",
+    "definition": "Perception of a complete form from an incomplete outline. **Example.** A partially obscured boundary may still group marks.",
+    "introduced": 2,
+    "related": [
+      8
+    ],
+    "lab": 2
+  },
+  {
+    "id": "brushing-and-linking",
+    "name": "Brushing and linking",
+    "definition": "Selecting records in one view and showing the same selection in coordinated views. **Example.** Brush outliers in a scatterplot and locate the matching stations on a map.",
+    "introduced": 3,
+    "related": [
+      5,
+      7
+    ],
+    "lab": 3
+  },
+  {
+    "id": "ordinal-data",
+    "name": "Ordinal data",
+    "definition": "Values with a meaningful order and potentially unequal spacing. **Example.** Low, medium and high severity support rank comparisons.",
+    "introduced": 3,
+    "related": [
+      2,
+      4
+    ],
+    "lab": 3
+  },
+  {
+    "id": "rollup",
+    "name": "Rollup",
+    "definition": "Aggregation from finer groups to a coarser level in a hierarchy. **Example.** Combine hourly sums to obtain a daily sum.",
+    "introduced": 3,
+    "related": [
+      5,
+      7
+    ],
+    "lab": 3
+  },
+  {
+    "id": "sequential-scale",
+    "name": "Sequential scale",
+    "definition": "An ordered colour progression for an increasing quantity. **Example.** Map increasing density to increasing darkness.",
+    "introduced": 4,
+    "related": [
+      5,
+      7
+    ],
+    "lab": 4
+  },
+  {
+    "id": "cyclic-scale",
+    "name": "Cyclic scale",
+    "definition": "A mapping whose two endpoints meet perceptually, matching a periodic domain. **Example.** Midnight joins adjacent days on a time-of-day scale.",
+    "introduced": 4,
+    "related": [
+      7
+    ],
+    "lab": 4
+  },
+  {
+    "id": "simultaneous-contrast",
+    "name": "Simultaneous contrast",
+    "definition": "A context effect in which surrounding colours influence the appearance of a target colour. **Example.** Compare identical grey patches on dark and light backgrounds.",
+    "introduced": 4,
+    "related": [
+      2,
+      8
+    ],
+    "lab": 4
+  },
+  {
+    "id": "random-sampling",
+    "name": "Random sampling",
+    "definition": "Selecting observations according to a specified random mechanism. **Example.** A uniform sample can approximate common patterns while missing rare events.",
+    "introduced": 5,
+    "related": [
+      3,
+      7
+    ],
+    "lab": 5
+  },
+  {
+    "id": "jitter",
+    "name": "Jitter",
+    "definition": "A small displacement used to separate overlapping marks. **Example.** Show duplicate discrete values by horizontal displacement with a disclosed jitter width.",
+    "introduced": 5,
+    "related": [
+      7,
+      8
+    ],
+    "lab": 5
+  },
+  {
+    "id": "streamline",
+    "name": "Streamline",
+    "definition": "A curve tangent to an instantaneous velocity field. **Example.** Freeze a flow field at noon and trace its local directions.",
+    "introduced": 6,
+    "related": [
+      3,
+      7
+    ],
+    "lab": 6
+  },
+  {
+    "id": "pathline",
+    "name": "Pathline",
+    "definition": "The trajectory of a single particle through a flow over time. **Example.** Integrate the velocity at the evolving particle position.",
+    "introduced": 6,
+    "related": [
+      3,
+      7
+    ],
+    "lab": 6
+  },
+  {
+    "id": "principal-component-analysis",
+    "name": "Principal component analysis",
+    "definition": "Projection of centred measurements onto orthogonal directions ordered by the variance they explain. **Example.** Compare scores after deciding whether to standardize features.",
+    "introduced": 7,
+    "related": [
+      3,
+      5
+    ],
+    "lab": 7
+  },
+  {
+    "id": "scatterplot-matrix",
+    "name": "Scatterplot matrix",
+    "definition": "A grid of bivariate plots showing pairwise relationships among variables. **Example.** Inspect whether clusters persist across different feature pairs.",
+    "introduced": 7,
+    "related": [
+      3,
+      5
+    ],
+    "lab": 7
+  },
+  {
+    "id": "chartjunk",
+    "name": "Chartjunk",
+    "definition": "Visual elements that interfere with interpreting the data while adding little relevant information. **Example.** A textured background can obscure a thin confidence band.",
+    "introduced": 8,
+    "related": [
+      2,
+      4
+    ],
+    "lab": 8
+  }
+]

@@ -1,0 +1,99 @@
+site_name: Scientific Visualisation
+site_description: T120D102 · Scientific Visualisation course companion
+site_url: https://damarobe.github.io/scientific-visualisation-wiki/
+use_directory_urls: false
+theme:
+  name: material
+  font: false
+  features: [navigation.footer, search.highlight, search.suggest, content.code.copy]
+  palette:
+    - scheme: default
+      toggle: {icon: material/weather-night, name: Switch to dark theme}
+    - scheme: slate
+      toggle: {icon: material/weather-sunny, name: Switch to light theme}
+plugins: [search, autorefs]
+markdown_extensions:
+  - attr_list
+  - pymdownx.superfences
+  - pymdownx.arithmatex: {generic: true}
+extra_css: [assets/style.css]
+extra_javascript: [assets/graph.js, assets/labs.js]
+exclude_docs: |
+  **/inventory.json
+nav:
+- index.md
+- syllabus.md
+- Chapters:
+  - lectures/l1.md
+  - lectures/l2.md
+  - lectures/l3.md
+  - lectures/l4.md
+  - lectures/l5.md
+  - lectures/l6.md
+  - lectures/l7.md
+  - lectures/l8.md
+- Concepts:
+  - concepts/index.md
+  - concepts/graph.md
+- Experiments:
+  - tutorials/index.md
+  - tutorials/l1.md
+  - tutorials/l2.md
+  - tutorials/l3.md
+  - tutorials/l4.md
+  - tutorials/l5.md
+  - tutorials/l6.md
+  - tutorials/l7.md
+  - tutorials/l8.md
+  - tutorials/projection.md
+  - Teaching tutorials:
+    - tutorials/workshops/animation.md
+    - tutorials/workshops/antipatterns.md
+    - tutorials/workshops/bertin.md
+    - tutorials/workshops/bigdata.md
+    - tutorials/workshops/colormaps.md
+    - tutorials/workshops/gestalt.md
+    - tutorials/workshops/lod.md
+    - tutorials/workshops/multidim.md
+    - tutorials/workshops/overplotting.md
+    - tutorials/workshops/periodic.md
+    - tutorials/workshops/scalability.md
+    - tutorials/workshops/spatiotemporal.md
+    - tutorials/workshops/squashing.md
+    - tutorials/workshops/timeseries.md
+    - tutorials/workshops/uncertainty.md
+  - animations/index.md
+  - Course films:
+    - animations/films/from-numbers-to-insight.md
+    - animations/films/anatomy-of-infographics.md
+    - animations/films/gestalt-laws-in-scientific-visualization.md
+    - animations/films/bertin-visual-variables.md
+    - animations/films/what-is-visual-analytics.md
+    - animations/films/color-in-visualization.md
+    - animations/films/data-reduction-strategies-in-visualization.md
+    - animations/films/data-squashing-in-visualization.md
+    - animations/films/jittering-in-visualization.md
+    - animations/films/level-of-detail-visualization.md
+    - animations/films/overplotting.md
+    - animations/films/visualization-scalability-problems.md
+    - animations/films/visualization-of-big-data.md
+    - animations/films/visualization-of-dense-data.md
+    - animations/films/animation-in-scientific-visualization-film.md
+    - animations/films/data-animation-example-covid19-comorbidities.md
+    - animations/films/visualization-of-multidimensional-data.md
+    - animations/films/visualizing-massive-time-series.md
+    - animations/films/misleading-visual-encoding.md
+    - animations/films/visualization-antipatterns-film.md
+  - notebooks/index.md
+- quizzes/index.md
+- Slide editions:
+  - slides/l1/index.md
+  - slides/l2/index.md
+  - slides/l3/index.md
+  - slides/l4/index.md
+  - slides/l5/index.md
+  - slides/l6/index.md
+  - slides/l7/index.md
+  - slides/l8/index.md
+- references.md
+- audit.md

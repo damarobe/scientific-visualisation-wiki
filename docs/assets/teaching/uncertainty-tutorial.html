@@ -1,0 +1,1689 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visualizing Uncertainty — Student Tutorial</title>
+<meta name="description" content="Interactive tutorial on visualizing uncertainty: error bars, distributions, fan charts, hypothetical outcome plots, uncertainty maps, quantile dotplots, Monte Carlo propagation and ensembles.">
+<style>
+:root{
+  --bg:#ffffff; --fg:#1b1d22; --muted:#626873; --faint:#a9aeb7; --rule:#e3e5e9; --panel:#f7f8fa; --panel2:#eef0f4;
+  --accent:#1f5fbf;
+  --c-x:#2c6fd6;   /* inputs */
+  --c-h:#e07b16;   /* hidden state */
+  --c-y:#1f9a63;   /* outputs */
+  --c-w:#7b52c7;   /* weights / parameters */
+  --c-g:#cf3349;   /* gradients */
+  --c-c:#0e8f9c;   /* LSTM cell state */
+  --hl:#fff3d6;
+  --serif: "Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Times New Roman",serif;
+  --sans: system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono: ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --col: 700px; --wide: 1060px;
+}
+html[data-theme="dark"]{
+  --bg:#121418; --fg:#e7e9ee; --muted:#a3a9b4; --faint:#5d636e; --rule:#2b2f37; --panel:#1a1d23; --panel2:#23272f;
+  --accent:#7fb0ff; --c-x:#6ea4ff; --c-h:#ffa34d; --c-y:#4fd193; --c-w:#b493ff; --c-g:#ff6b80; --c-c:#3fd0dc; --hl:#3a321c;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{transition:none!important;animation:none!important} }
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--serif);font-size:19px;line-height:1.62;-webkit-font-smoothing:antialiased;transition:background .25s,color .25s}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+a:hover{border-bottom-color:var(--accent)}
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:var(--c-h);z-index:50}
+.topbar{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--rule);font-family:var(--sans);font-size:14px}
+.topbar .in{max-width:var(--wide);margin:0 auto;padding:8px 20px;display:flex;align-items:center;gap:14px}
+.topbar .brand{font-weight:650;letter-spacing:.01em;color:var(--fg)}
+.topbar .sp{flex:1}
+.btn{font:500 13px/1 var(--sans);color:var(--fg);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:7px 10px;cursor:pointer;min-height:32px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--panel2)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn[aria-pressed="true"]{background:var(--panel2);border-color:var(--faint)}
+header.hero{max-width:var(--wide);margin:0 auto;padding:64px 20px 24px}
+header.hero .kicker{font:600 13px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--c-h)}
+header.hero h1{font:700 clamp(36px,6vw,62px)/1.05 var(--sans);letter-spacing:-.02em;margin:10px 0 14px;max-width:900px}
+header.hero .sub{font:400 clamp(19px,2.4vw,24px)/1.4 var(--serif);color:var(--muted);max-width:820px;margin:0}
+header.hero .meta{font:13px var(--sans);color:var(--muted);margin-top:22px;display:flex;gap:18px;flex-wrap:wrap}
+.layout{position:relative}
+main{max-width:var(--col);margin:0 auto;padding:0 20px 80px}
+main > p, main > ul, main > ol{margin:0 0 1.05em}
+h2{font:700 30px/1.2 var(--sans);letter-spacing:-.01em;margin:2.4em 0 .6em;scroll-margin-top:70px}
+h2 .n{color:var(--faint);font-weight:600;margin-right:.45em}
+h3{font:650 21px/1.3 var(--sans);margin:1.8em 0 .5em;scroll-margin-top:70px}
+.abstract{border-left:3px solid var(--c-h);padding:4px 0 4px 20px;margin:18px 0 30px;color:var(--fg)}
+.abstract h2{margin:0 0 6px;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.callout{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:14px 18px;margin:1.4em 0;font-size:17px}
+.callout b.lead{font-family:var(--sans);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px}
+.steps-row{display:flex;gap:10px;flex-wrap:wrap;margin:-.2em 0 1.2em;font:600 13px var(--sans);color:var(--muted)}
+.steps-row span{border:1px solid var(--rule);border-radius:999px;padding:3px 11px}
+.steps-row span i{font-style:normal;color:var(--c-h);margin-right:5px}
+/* math */
+.m{font-family:var(--serif);font-style:italic;white-space:nowrap}
+.m .u, .eq .u{font-style:normal}
+.vb{font-weight:700;font-style:italic}
+.mb{font-weight:700;font-style:normal}
+sub,sup{font-size:.72em;line-height:0}
+.eq{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;margin:1.1em 0;padding:12px 70px 12px 16px;background:transparent;border-radius:6px;font-family:var(--serif);font-style:italic;font-size:20px;overflow-x:auto}
+.eq:hover{background:var(--panel)}
+.eq .eq-num{position:absolute;right:12px;font-style:normal;color:var(--muted);font-size:16px}
+.eq .copy{position:absolute;right:48px;opacity:0;font:500 11px var(--sans);font-style:normal;padding:3px 7px;border:1px solid var(--rule);background:var(--bg);color:var(--muted);border-radius:4px;cursor:pointer}
+.eq:hover .copy,.eq .copy:focus-visible{opacity:1}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .15em}
+.frac > span:first-child{border-bottom:1px solid currentColor;padding:0 .2em}
+.frac > span{line-height:1.25}
+.big{font-size:1.5em;font-style:normal;vertical-align:-.12em}
+.sm-stack{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 .1em}
+.sm-stack small{font-size:.55em;font-style:italic}
+/* legend chips */
+.chip{display:inline-block;width:.8em;height:.8em;border-radius:2px;vertical-align:-.05em;margin-right:.25em}
+.k-x{color:var(--c-x)} .k-h{color:var(--c-h)} .k-y{color:var(--c-y)} .k-w{color:var(--c-w)} .k-g{color:var(--c-g)} .k-c{color:var(--c-c)}
+/* figures */
+figure.fig{margin:2.2em calc(50% - min(50vw, var(--wide)/2) + 0px);padding:0 20px;max-width:none;scroll-margin-top:60px}
+figure.fig > .fi{max-width:var(--wide);margin:0 auto;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:14px 0 10px;background:var(--bg)}
+.fig-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-family:var(--sans)}
+.fig-head .num{font-weight:700;font-size:14px;color:var(--fg)}
+.fig-head .ttl{font-weight:600;font-size:15px;color:var(--muted)}
+.fig-head .tools{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.fig-head .tools .btn{font-size:12px;padding:5px 8px;min-height:28px}
+.params{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;font:13px var(--sans);color:var(--muted);margin:10px 0 4px;padding:8px 12px;background:var(--panel);border-radius:8px}
+.params label{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.params output{font-family:var(--mono);font-size:12.5px;color:var(--fg);min-width:3.6em;display:inline-block}
+.params input[type=range]{width:120px;accent-color:var(--c-h)}
+.params input[type=number]{width:72px;font:13px var(--mono);padding:4px 6px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg)}
+.params select{font:13px var(--sans);padding:4px 6px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);min-height:30px}
+.params .status{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.viz{width:100%;margin:6px 0 0;touch-action:manipulation}
+.viz svg{-webkit-user-select:none;user-select:none}
+.viz svg{width:100%;height:auto;display:block;overflow:visible}
+.below{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.steptext{font:15px/1.5 var(--sans);min-height:4.6em;padding:8px 2px 2px;color:var(--fg)}
+.steptext h4{margin:0 0 3px;font-size:15px;font-weight:650}
+.steptext h4 .sn{color:var(--c-h);font-variant-numeric:tabular-nums;margin-right:6px}
+.steptext p{margin:0;color:var(--muted)}
+.steptext p b{color:var(--fg);font-weight:600}
+.steptext .mono{font-family:var(--mono);font-size:13px;color:var(--fg)}
+.ctrl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:13px var(--sans);color:var(--muted);padding:6px 0 2px}
+.ctrl .btn{min-width:34px;justify-content:center}
+.ctrl .ind{font-variant-numeric:tabular-nums;min-width:6.5em;text-align:center;color:var(--fg)}
+.ctrl input[type=range]{flex:1;min-width:120px;accent-color:var(--c-h)}
+.ctrl select{font:13px var(--sans);padding:4px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);min-height:32px}
+figcaption{font:italic 15.5px/1.5 var(--serif);color:var(--muted);margin-top:8px;max-width:900px}
+figcaption b{font-style:normal;font-family:var(--sans);font-size:14px;color:var(--fg)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font:12.5px var(--sans);color:var(--muted);margin:4px 0 0}
+.fig:fullscreen{background:var(--bg);overflow:auto;margin:0;padding:20px}
+.fig:fullscreen > .fi{max-width:1400px}
+/* SVG semantic styles */
+svg text{font-family:var(--sans)}
+.t{fill:var(--fg);font-size:15px}
+.tm{fill:var(--muted);font-size:13px}
+.ts{font-size:12px}
+.tl{font-size:17px;font-weight:600}
+.tser{font-family:var(--serif)!important;font-style:italic}
+.mono{font-family:var(--mono)!important}
+.ln{stroke:var(--fg);stroke-width:1.5;fill:none}
+.lnm{stroke:var(--faint);stroke-width:1.2;fill:none}
+.grid{stroke:var(--rule);stroke-width:1;fill:none}
+.box{fill:var(--bg);stroke:var(--fg);stroke-width:1.5}
+.boxp{fill:var(--panel);stroke:var(--faint);stroke-width:1}
+.fx{fill:var(--c-x)} .fh{fill:var(--c-h)} .fy{fill:var(--c-y)} .fw{fill:var(--c-w)} .fg{fill:var(--c-g)} .fc{fill:var(--c-c)} .ff{fill:var(--fg)} .fm{fill:var(--muted)} .fb{fill:var(--bg)} .fp{fill:var(--panel)} .fhl{fill:var(--hl)}
+.sx{stroke:var(--c-x)} .sh{stroke:var(--c-h)} .sy{stroke:var(--c-y)} .sw{stroke:var(--c-w)} .sg{stroke:var(--c-g)} .sc{stroke:var(--c-c)} .sf{stroke:var(--fg)} .sm{stroke:var(--faint)}
+.nofill{fill:none}
+.halo{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.flow{stroke-dasharray:8 5;animation:dashflow .8s linear infinite}
+@keyframes dashflow{to{stroke-dashoffset:-13}}
+.hit{cursor:crosshair}
+/* layout: toc */
+nav.toc{font:14px/1.45 var(--sans)}
+nav.toc ol{list-style:none;margin:0;padding:0}
+nav.toc li{margin:0}
+nav.toc a{display:block;padding:3px 0 3px 10px;border:0;border-left:2px solid transparent;color:var(--muted)}
+nav.toc a.active{color:var(--fg);border-left-color:var(--c-h)}
+nav.toc .tt{font-weight:650;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.toc-side{position:fixed;top:90px;left:max(16px, calc(50% - var(--col)/2 - 280px));width:220px;max-height:calc(100vh - 120px);overflow:auto;display:none}
+@media (min-width:1360px){ .toc-side{display:block} .toc-inline{display:none} }
+.toc-side{opacity:0;pointer-events:none;transition:opacity .25s}
+.toc-side.show{opacity:1;pointer-events:auto}
+@media (max-width:780px){ .viz{overflow-x:auto;-webkit-overflow-scrolling:touch} .viz svg{min-width:740px} .topbar .brand{font-size:13px} }
+.toc-inline{margin:0 0 26px;border:1px solid var(--rule);border-radius:8px;padding:8px 14px}
+.toc-inline summary{cursor:pointer;font:600 14px var(--sans)}
+.refs{font-size:15.5px;line-height:1.5;padding-left:1.6em}
+.refs li{margin-bottom:.55em}
+.refs .doi{font-family:var(--mono);font-size:12.5px}
+table.cmp{border-collapse:collapse;width:100%;font:14.5px/1.4 var(--sans);margin:1.2em 0}
+table.cmp th,table.cmp td{border-bottom:1px solid var(--rule);padding:7px 8px;text-align:left;vertical-align:top}
+table.cmp th{font-weight:650;color:var(--muted);font-size:12.5px;letter-spacing:.05em;text-transform:uppercase}
+@media (max-width:560px){table.cmp{font-size:13px}table.cmp th,table.cmp td{padding:6px 4px}table.cmp th{font-size:11px;letter-spacing:0}}
+footer{border-top:1px solid var(--rule);font:13px var(--sans);color:var(--muted);text-align:center;padding:28px 20px 40px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);font:13px var(--sans);padding:8px 14px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
+.toast.on{opacity:1}
+@media (max-width:640px){
+  body{font-size:17.5px}
+  .eq{font-size:17px;padding-right:44px;justify-content:flex-start}
+  .eq .copy{display:none}
+  .params input[type=range]{width:100px}
+  .params label{white-space:normal;flex-wrap:wrap}
+  .params select{max-width:calc(100vw - 150px)}
+  .ctrl .btn{min-width:40px;min-height:38px}
+  h2{font-size:25px}
+}
+@media print{
+  .topbar,#progress,.toc-side,.toc-inline,.ctrl,.params,.fig-head .tools,.eq .copy,.toast{display:none!important}
+  body{font-size:11.5pt;background:#fff;color:#000}
+  figure.fig{margin:1.2em 0;padding:0;break-inside:avoid}
+  figure.fig > .fi{border:0}
+  a{border:0;color:#000}
+  h2{break-after:avoid}
+  .steptext{min-height:0}
+}
+
+.goals{margin:.3em 0 .6em;padding-left:1.2em}
+.goals li{margin:.15em 0}
+.hint{font:15px/1.5 var(--sans);color:var(--muted);margin:.4em 0 0}
+.code{font:13.5px/1.55 var(--mono);background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 16px;margin:1em 0;overflow-x:auto;white-space:pre}
+.eq-words{font:600 17px/1.5 var(--sans);text-align:center;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;margin:1em 0}
+.params input[type=text]{font:13px var(--mono);padding:5px 7px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);max-width:100%}
+.params label.wide{flex-basis:100%}
+.params [hidden]{display:none!important}
+.params label.wide input{flex:1}
+.gen{font:14px var(--sans);margin:6px 0 0;padding:10px 12px;border:1px solid var(--rule);border-radius:8px}
+.gen-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap;color:var(--muted)}
+.gen-row input[type=range]{width:120px;accent-color:var(--c-h)}
+.gen-row output{font:12.5px var(--mono);color:var(--fg)}
+.gen-out{font:15px/1.6 var(--mono);margin-top:8px;word-break:break-word;color:var(--fg);min-height:1.6em}
+.gen-out .gen-prefix{background:var(--hl);border-radius:3px;padding:0 2px}
+.quiz{display:grid;gap:14px;margin:1em 0}
+.quiz fieldset{border:1px solid var(--rule);border-radius:10px;padding:12px 16px 10px;margin:0;font:15.5px/1.45 var(--sans)}
+.quiz legend{font-weight:650;padding:0 6px}
+.quiz label{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border-radius:6px;cursor:pointer}
+.quiz label:hover{background:var(--panel)}
+.quiz input{margin-top:3px;accent-color:var(--c-h)}
+.quiz label.right{background:color-mix(in srgb,var(--c-y) 16%,transparent)}
+.quiz label.wrong{background:color-mix(in srgb,var(--c-g) 14%,transparent)}
+.quiz .fb{font-size:14.5px;color:var(--muted);margin:6px 8px 2px;min-height:0}
+.quiz .fb b{color:var(--fg)}
+.quiz-score{font:600 15px var(--sans);display:flex;gap:14px;align-items:center}
+dl.gloss{font-size:17px;margin:.6em 0}
+dl.gloss dt{font:650 15.5px var(--sans);margin-top:.7em}
+dl.gloss dd{margin:.1em 0 0 0;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="progress" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+<div class="topbar"><div class="in">
+  <span class="brand">Visualizing Uncertainty</span><span class="sp"></span>
+  <button class="btn" id="themeBtn" aria-pressed="false" aria-label="Toggle dark mode">◐ Dark</button>
+  <button class="btn" id="printBtn" aria-label="Print or save as PDF">⎙ PDF</button>
+</div></div>
+
+<header class="hero">
+  <div class="kicker">Student tutorial · Scientific visualization</div>
+  <h1>Visualizing Uncertainty</h1>
+  <p class="sub">Every measurement, estimate, model and forecast is uncertain, and a chart that hides this invites overconfident conclusions. This tutorial shows how to make uncertainty visible and understandable: error bars and what they really mean, distributions instead of summaries, fan charts, hypothetical outcome plots, uncertainty on maps, quantile dotplots for decisions, Monte Carlo propagation and ensemble forecasts.</p>
+  <div class="meta"><span>Prerequisites: mean, standard deviation, normal distribution</span><span>8 interactive demos + quiz</span><span>≈ 50 min</span></div>
+</header>
+
+<div class="layout">
+<nav class="toc toc-side" aria-label="Table of contents"><div class="tt">Contents</div><ol id="tocSide"></ol></nav>
+<main id="main">
+<details class="toc-inline"><summary>Contents</summary><nav class="toc" aria-label="Table of contents (inline)"><ol id="tocInline"></ol></nav></details>
+
+<section class="abstract" id="abstract" aria-labelledby="abs-h">
+<h2 id="abs-h">What you will learn</h2>
+<ul class="goals">
+<li>To tell apart <b>variability</b> of outcomes and <b>uncertainty of estimates</b>, and to choose and label error bars (SD, SE, CI) correctly.</li>
+<li>To show <b>distributions</b> with strip, box, violin plots and quantile dotplots instead of a mean with a bar.</li>
+<li>To display forecast uncertainty with <b>fan charts</b>, sampled paths and <b>hypothetical outcome plots</b>.</li>
+<li>To add uncertainty to <b>maps</b> and to read <b>ensemble</b> forecasts as probabilities.</li>
+<li>To <b>propagate</b> uncertainty through a calculation by Monte Carlo simulation and to find its main sources.</li>
+</ul>
+<p class="hint">All data are synthetic and generated in your browser. Every number in the figure texts is computed from the data shown.</p>
+</section>
+
+<h2 id="s1"><span class="n">1</span>What uncertainty is</h2>
+<p>Uncertainty has several sources, and good charts say which one they show. <b>Variability</b> is real spread between individuals or days: plants differ, production varies. <b>Estimation uncertainty</b> comes from having only a sample: a mean from 10 plants is less precise than one from 1,000. <b>Measurement uncertainty</b> comes from instruments and procedures. <b>Model and forecast uncertainty</b> comes from simplified models and an unknown future. Variability does not shrink with more data; estimation uncertainty does.</p>
+<div class="eq-words">standard deviation (SD) = spread of the data · standard error (SE) = SD ÷ √n = spread of the mean over repeated samples · 95 % confidence interval ≈ mean ± t × SE · prediction interval = range for a new outcome</div>
+<p>A visualization of uncertainty should answer the question the reader actually has. “Is B better on average?” needs estimation uncertainty; “will B do better tomorrow?” or “when should I leave for the bus?” needs the distribution of outcomes.</p>
+
+<h2 id="s2"><span class="n">2</span>Error bars: which one?</h2>
+<p>Error bars are the most common display of uncertainty and among the most misread. The same data can be drawn with bars for the standard deviation, the standard error or a confidence interval, which differ several-fold in length. Surveys of published researchers found widespread confusion about what the bars mean and what their overlap implies.</p>
+
+<figure class="fig" id="fig1"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 1.</span><span class="ttl">Three kinds of error bars on the same data</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Plants per group (last step) <input type="range" data-p="n" min="3" max="100" step="1" value="10"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig1-desc"><desc id="fig1-desc">Synthetic yields of three fertiliser groups shown as bars of means, then as means with standard deviation, standard error and 95 % confidence interval error bars over the individual plants, and finally all three bar types side by side for an adjustable sample size.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 1.</b> Population means 50, 56 and 60 g, SD 10 g. t is the 97.5 % quantile of Student’s t with n − 1 degrees of freedom; the CI of a difference uses √(SE₁² + SE₂²) and 2n − 2 degrees of freedom.</figcaption>
+</div></figure>
+
+<h2 id="s3"><span class="n">3</span>Show the distribution</h2>
+<p>A mean and an error bar reduce a sample to two numbers. Samples with the same mean and standard deviation can look completely different: skewed, with outliers or made of two separate groups. Showing the observations, or a density estimate of them, keeps this information.</p>
+
+<figure class="fig" id="fig2"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 2.</span><span class="ttl">Same mean and SD, different distributions</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Violin bandwidth (last step) <input type="range" data-p="bw" min="0.2" max="5" step="0.1" value="1"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig2-desc"><desc id="fig2-desc">Four synthetic samples with identical mean and standard deviation (symmetric, skewed, two groups, outliers) shown as bars with error bars, as box plots, as jittered strip plots and as violin plots with adjustable kernel bandwidth.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 2.</b> Each sample has n = 60 and was rescaled to mean 20 and SD 4. Violins are Gaussian kernel density estimates, scaled to the same maximum width; peaks are counted on a grid of 200 points.</figcaption>
+</div></figure>
+
+<h2 id="s4"><span class="n">4</span>Forecasts: fans and futures</h2>
+<p>A forecast is a distribution over possible futures. A single line hides how fast that distribution widens. Fan charts shade nested prediction intervals; sampled paths (spaghetti) show what individual futures look like. The two answer different questions, and a band for each time point is not a band for the whole path.</p>
+
+<figure class="fig" id="fig3"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 3.</span><span class="ttl">A two-year forecast: line, fan chart and sampled paths</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Band level (last step) <input type="range" data-p="lev" min="50" max="99" step="1" value="80"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig3-desc"><desc id="fig3-desc">A synthetic monthly price index (last four years shown) followed by a two-year forecast shown as a point forecast, as a fan chart with 50, 80 and 95 % bands, as twenty sampled future paths, and as 200 paths coloured by whether they leave the band.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 3.</b> Model: the log index is a random walk with drift; drift and volatility are the mean and SD of the historical monthly changes. 1,000 future paths are simulated from the same model.</figcaption>
+</div></figure>
+
+<h2 id="s5"><span class="n">5</span>Outcomes you can count</h2>
+<p>People reason better about frequencies (“3 out of 5 days”) than about probabilities or abstract intervals. <b>Hypothetical outcome plots</b> (HOPs) show one random outcome per animation frame, so viewers experience the uncertainty and can count how often one option wins. They also make clear the difference between uncertainty about a mean and variability of single outcomes.</p>
+
+<figure class="fig" id="fig4"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 4.</span><span class="ttl">Which production line does better on a given day?</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Gap B − A (last step) <input type="range" data-p="gap" min="0" max="30" step="1" value="8"><output></output></label>
+    <label>Daily SD <input type="range" data-p="sd" min="5" max="30" step="1" value="15"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig4-desc"><desc id="fig4-desc">Synthetic daily output of two production lines shown as bars with error bars, as twelve hypothetical outcome frames with the winning frames marked, as a histogram of the difference over 1,000 simulated days, and as standard deviation bars next to much narrower confidence intervals of the means.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 4.</b> Daily outputs are independent normal draws with the same SD. Exact P(B &gt; A) = Φ(gap ÷ (SD × √2)), where Φ is the standard normal distribution function.</figcaption>
+</div></figure>
+
+<h2 id="s6"><span class="n">6</span>Uncertainty on maps</h2>
+<p>Interpolated maps fill every pixel, whether it is close to a measurement or far from any. Geostatistical methods such as kriging give an uncertainty for every pixel, which can be shown as a second map or combined with the value in one map: by fading, by blurring, or with a <b>value-suppressing uncertainty palette</b> that shows fewer value classes where the estimate is uncertain.</p>
+
+<figure class="fig" id="fig5"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 5.</span><span class="ttl">Kriged nitrate map with and without uncertainty</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Number of wells (last step) <input type="range" data-p="n" min="5" max="60" step="1" value="40"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig5-desc"><desc id="fig5-desc">A synthetic nitrate concentration field interpolated from wells concentrated in the west, shown as a value map, as value and standard deviation maps side by side, as one map in which colours fade to white with uncertainty, and with a value-suppressing palette next to the true field, whose eastern hotspot was missed by the wells.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 5.</b> Simple kriging (Gaussian-process regression) with a squared-exponential covariance, length scale 1.8 km, variance and mean estimated from the wells, and a small nugget. The coverage is the share of cells where |estimate − truth| ≤ 2 SD.</figcaption>
+</div></figure>
+
+<h2 id="s7"><span class="n">7</span>Uncertainty for decisions</h2>
+<p>Many everyday decisions depend on a probability: when to leave for the bus, whether to take an umbrella. The best display lets the user read the probability that matters for the decision quickly and correctly. A <b>quantile dotplot</b> shows a distribution as a small number of equally likely outcomes, so a risk can be counted instead of estimated from an area.</p>
+
+<figure class="fig" id="fig6"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 6.</span><span class="ttl">When will the bus arrive?</span><span class="tools"></span></div>
+  <div class="params">
+    <label>You reach the stop at (last step) <input type="range" data-p="t" min="3" max="25" step="0.5" value="8"><output></output></label>
+    <label>Dots <select data-p="nd"><option value="10">10</option><option value="20" selected>20</option><option value="50">50</option><option value="100">100</option></select></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig6-desc"><desc id="fig6-desc">A predicted bus arrival time shown as a single number, as a skewed probability density with the earliest ten percent shaded, as a cumulative distribution curve, and as a quantile dotplot of twenty equally likely arrival times, with dots before the user's arrival marked in red.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 6.</b> Arrival time = 3 min + a log-normal delay (median 7 min, log-SD 0.45). Dots are the (i − ½)/n quantiles, stacked in bins one dot wide.</figcaption>
+</div></figure>
+
+<h2 id="s8"><span class="n">8</span>Propagating uncertainty</h2>
+<p>A result computed from uncertain inputs is uncertain too. The classical first-order formulas combine relative errors; Monte Carlo simulation draws many random sets of inputs, runs the calculation for each and shows the resulting distribution. The simulation works for any calculation, shows skewness, and an uncertainty budget tells which input to improve.</p>
+
+<figure class="fig" id="fig7"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 7.</span><span class="ttl">Measuring g with a pendulum</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Period uncertainty σT (last step) <input type="range" data-p="sT" min="0.002" max="0.2" step="0.002" value="0.1"><output></output></label>
+    <label>Length uncertainty σL <input type="range" data-p="sL" min="0.001" max="0.05" step="0.001" value="0.006"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig7-desc"><desc id="fig7-desc">Normal distributions of a pendulum's measured length and period, a histogram of g computed from 10,000 Monte Carlo draws with its 95 % interval, the same histogram with the normal curve from linear error propagation, and an uncertainty budget showing the shares of variance from period and length.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 7.</b> L and T are independent normal inputs; g = 4π²L/T². Linear propagation: σg = g × √((σL/L)² + (2σT/T)²). Dashed lines: 2.5 % and 97.5 % quantiles of the simulated g.</figcaption>
+</div></figure>
+
+<h2 id="s9"><span class="n">9</span>Ensembles</h2>
+<p>Weather and climate centres run a model many times with slightly different starting conditions. The resulting <b>ensemble</b> can be summarised (a mean track and a cone), drawn member by member (a spaghetti plot), or turned into probabilities for each location. Each choice leads readers to different, sometimes wrong, conclusions.</p>
+
+<figure class="fig" id="fig8"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 8.</span><span class="ttl">A storm forecast: mean track, cone, spaghetti, probabilities</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Strike radius (last step) <input type="range" data-p="r" min="25" max="200" step="5" value="100"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig8-desc"><desc id="fig8-desc">Fifty synthetic forecast tracks of a storm approaching a coast with four towns, shown as the mean track, as a cone containing two thirds of the members at each time, as a spaghetti plot of all members, and as a map of the probability that the storm centre passes within a chosen distance.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 8.</b> Members differ in speed, time and rate of turning and in small random heading changes; positions every 6 h for 120 h. Cone radius at each time = 2/3 quantile of member distances from the mean position. Strike probability = share of members whose track passes within the radius.</figcaption>
+</div></figure>
+
+<h2 id="s10"><span class="n">10</span>Choosing an uncertainty display</h2>
+<div style="overflow-x:auto"><table class="cmp" aria-label="Uncertainty displays compared">
+<thead><tr><th>Display</th><th>Shows</th><th>Good for</th><th>Pitfalls</th><th>Tips</th></tr></thead>
+<tbody>
+<tr><td><b>Error bars</b></td><td>an interval around a point</td><td>compact comparison of many estimates</td><td>type often unstated; overlap misread; hides shape</td><td>label SD, SE or CI and n; prefer CIs for inference</td></tr>
+<tr><td><b>Strip / dot plot</b></td><td>every observation</td><td>small and medium samples</td><td>overplotting with large n</td><td>jitter or stack; add a summary</td></tr>
+<tr><td><b>Box plot</b></td><td>five-number summary, outliers</td><td>comparing many groups</td><td>hides gaps and multiple peaks</td><td>overlay the data</td></tr>
+<tr><td><b>Violin / density</b></td><td>estimated distribution shape</td><td>large samples</td><td>depends on bandwidth; tails invented</td><td>state the bandwidth; show the data</td></tr>
+<tr><td><b>Fan chart</b></td><td>nested prediction intervals over time</td><td>forecasts for a general audience</td><td>pointwise bands read as path corridors</td><td>label the levels; add sample paths</td></tr>
+<tr><td><b>Spaghetti / ensemble</b></td><td>individual possible outcomes</td><td>joint behaviour, alternatives</td><td>clutter; outliers over-weighted</td><td>limit the number; add a summary</td></tr>
+<tr><td><b>HOPs</b></td><td>one outcome per frame</td><td>comparisons, non-experts</td><td>needs animation; slow to read precisely</td><td>show enough frames; allow pausing</td></tr>
+<tr><td><b>Quantile dotplot</b></td><td>equally likely outcomes as dots</td><td>decisions based on risk</td><td>coarse with few dots</td><td>20–50 dots; state what one dot means</td></tr>
+<tr><td><b>Uncertainty map</b></td><td>value plus its reliability</td><td>interpolated and modelled fields</td><td>two maps are hard to combine; fading lowers contrast</td><td>bivariate key; value-suppressing palette</td></tr>
+<tr><td><b>Probability map</b></td><td>chance of an event at each place</td><td>warnings and risk decisions</td><td>depends on the event definition</td><td>state the threshold or distance</td></tr>
+</tbody></table></div>
+<div class="callout"><b class="lead">Checklist for showing uncertainty</b>
+1. Decide which uncertainty the reader needs: variability of outcomes, precision of an estimate, or both. 2. Never show an estimate without its uncertainty when the uncertainty could change a conclusion. 3. Label every interval: type (SD, SE, CI, prediction interval), level (e.g. 95 %) and n. 4. Show the data or the distribution when samples are small or shapes may matter. 5. Prefer frequencies (dots, frames, paths) for non-expert audiences. 6. State the method and its assumptions (model, bandwidth, ensemble size). 7. For maps and forecasts, combine value and uncertainty so unreliable areas cannot be mistaken for reliable ones. 8. Check that intervals are calibrated: about 95 % of outcomes should fall inside a 95 % interval.</div>
+
+<h2 id="s11"><span class="n">11</span>Check your understanding</h2>
+<p>Choose an answer to see immediate feedback.</p>
+<div id="quiz" class="quiz"></div>
+
+<h2 id="s12"><span class="n">12</span>Summary</h2>
+<ol>
+<li>Variability of outcomes and uncertainty of estimates are different; only the second shrinks with more data.</li>
+<li>SD, SE and CI bars differ several-fold for the same data: always label them. Overlapping CIs do not imply “no difference”.</li>
+<li>Samples with the same mean and SD can differ completely; show the data, box plots or densities.</li>
+<li>Density estimates depend on the bandwidth; overlay the observations.</li>
+<li>Fan charts show widening forecast uncertainty; pointwise bands contain far fewer whole paths than their level suggests.</li>
+<li>Hypothetical outcome plots and quantile dotplots turn probabilities into countable frequencies.</li>
+<li>Maps should show where estimates are reliable, for example by fading or with value-suppressing palettes.</li>
+<li>Monte Carlo simulation propagates uncertainty through any calculation and reveals skewness; an uncertainty budget shows what to improve.</li>
+<li>Ensembles can be shown as summaries, members or probabilities; cones are often misread, probability maps answer “how likely here?”.</li>
+</ol>
+
+<h3 id="glossary">Glossary</h3>
+<dl class="gloss">
+<dt>Variability</dt><dd>Real differences between individuals, days or repetitions.</dd>
+<dt>Standard deviation (SD)</dt><dd>The typical distance of observations from their mean.</dd>
+<dt>Standard error (SE)</dt><dd>The standard deviation of an estimate (such as a mean) over repeated samples; SD ÷ √n for a mean.</dd>
+<dt>Confidence interval (CI)</dt><dd>An interval computed from a sample that, over repeated samples, contains the true value with a stated frequency (e.g. 95 %).</dd>
+<dt>Prediction interval</dt><dd>An interval expected to contain a new, single outcome with a stated probability.</dd>
+<dt>Kernel density estimate</dt><dd>A smooth estimate of a distribution, made by placing a small bump (kernel) at every observation.</dd>
+<dt>Bandwidth</dt><dd>The width of the kernel; it controls how smooth a density estimate is.</dd>
+<dt>Fan chart</dt><dd>A forecast chart with nested, shaded prediction intervals.</dd>
+<dt>Simultaneous band</dt><dd>A band that contains a whole path with the stated probability; wider than a pointwise band.</dd>
+<dt>Hypothetical outcome plot (HOP)</dt><dd>An animated display showing one random outcome per frame.</dd>
+<dt>Quantile dotplot</dt><dd>A dot plot of a fixed number of equally spaced quantiles of a distribution.</dd>
+<dt>Kriging</dt><dd>Geostatistical interpolation that also gives the uncertainty of each interpolated value.</dd>
+<dt>Value-suppressing uncertainty palette (VSUP)</dt><dd>A colour scheme that uses fewer distinguishable value colours as uncertainty increases.</dd>
+<dt>Monte Carlo propagation</dt><dd>Computing a result for many random draws of the inputs to obtain its distribution.</dd>
+<dt>Uncertainty budget</dt><dd>A breakdown of the total uncertainty into contributions from each input.</dd>
+<dt>Ensemble</dt><dd>A set of model runs with varied initial conditions or parameters.</dd>
+<dt>Cone of uncertainty</dt><dd>A forecast display enclosing the likely positions of a storm centre; not its size.</dd>
+</dl>
+
+<h2 id="refs">Further reading</h2>
+<ol class="refs">
+<li>Britton, E., Fisher, P., &amp; Whitley, J. (1998). The Inflation Report projections: understanding the fan chart. <i>Bank of England Quarterly Bulletin</i>, 38(1), 30–37.</li>
+<li>Belia, S., Fidler, F., Williams, J., &amp; Cumming, G. (2005). Researchers misunderstand confidence intervals and standard error bars. <i>Psychological Methods</i>, 10(4), 389–396.</li>
+<li>MacEachren, A. M., Robinson, A., Hopper, S., Gardner, S., Murray, R., Gahegan, M., &amp; Hetzler, E. (2005). Visualizing geospatial information uncertainty: What we know and what we need to know. <i>Cartography and Geographic Information Science</i>, 32(3), 139–160.</li>
+<li>Joint Committee for Guides in Metrology (2008). <i>JCGM 101:2008. Evaluation of measurement data — Supplement 1 to the “Guide to the expression of uncertainty in measurement” — Propagation of distributions using a Monte Carlo method</i>. JCGM.</li>
+<li>Spiegelhalter, D., Pearson, M., &amp; Short, I. (2011). Visualizing uncertainty about the future. <i>Science</i>, 333(6048), 1393–1400.</li>
+<li>Hullman, J., Resnick, P., &amp; Adar, E. (2015). Hypothetical outcome plots outperform error bars and violin plots for inferences about reliability of variable ordering. <i>PLOS ONE</i>, 10(11), e0142444.</li>
+<li>Kay, M., Kola, T., Hullman, J. R., &amp; Munson, S. A. (2016). When (ish) is my bus? User-centered visualizations of uncertainty in everyday, mobile predictive systems. In <i>Proceedings of CHI 2016</i>, 5092–5103.</li>
+<li>Ruginski, I. T., Boone, A. P., Padilla, L. M., Liu, L., Heydari, N., Kramer, H. S., Hegarty, M., Thompson, W. B., House, D. H., &amp; Creem-Regehr, S. H. (2016). Non-expert interpretations of hurricane forecast uncertainty visualizations. <i>Spatial Cognition &amp; Computation</i>, 16(2), 154–172.</li>
+<li>Correll, M., Moritz, D., &amp; Heer, J. (2018). Value-suppressing uncertainty palettes. In <i>Proceedings of CHI 2018</i>.</li>
+<li>Fernandes, M., Walls, L., Munson, S., Hullman, J., &amp; Kay, M. (2018). Uncertainty displays using quantile dotplots or CDFs improve transit decision-making. In <i>Proceedings of CHI 2018</i>.</li>
+</ol>
+<p style="font-size:15px;color:var(--muted)">All data sets are synthetic and generated in your browser; no data leave your device.</p>
+</main>
+</div>
+<footer>Visualizing Uncertainty — a hands-on tutorial · One self-contained file, works offline · Tip: click a figure, then use ← / → to step and Space to play or pause.</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* ===================== Training core: vanilla RNN & LSTM with exact BPTT ===================== */
+const Train = (() => {
+  function rngFrom(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function gauss(r) { let u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  const sig = z => 1 / (1 + Math.exp(-z));
+
+  // Delayed-recall task: x_0 = [b, 1], x_t = [eps_t, 0] (eps ~ U(-1,1)), target = (b+1)/2 at final step.
+  function makeBatch(r, n, T) {
+    const X = [], Y = [];
+    for (let s = 0; s < n; s++) {
+      const b = r() < 0.5 ? -1 : 1, seq = new Float64Array(2 * T);
+      seq[0] = b; seq[1] = 1;
+      for (let t = 1; t < T; t++) seq[2 * t] = 2 * r() - 1;
+      X.push(seq); Y.push(b > 0 ? 1 : 0);
+    }
+    return { X, Y };
+  }
+
+  // ---------- Vanilla RNN ----------
+  function initRNN(r, H) {
+    const D = 2, P = { Wx: new Float64Array(H * D), Wh: new Float64Array(H * H), bh: new Float64Array(H), wy: new Float64Array(H), by: new Float64Array(1) };
+    for (let i = 0; i < H * D; i++) P.Wx[i] = gauss(r) * Math.sqrt(1 / D);
+    for (let i = 0; i < H * H; i++) P.Wh[i] = gauss(r) * Math.sqrt(1 / H);
+    for (let i = 0; i < H; i++) P.wy[i] = gauss(r) * Math.sqrt(1 / H);
+    return { kind: 'rnn', H, D, P };
+  }
+  function rnnSample(M, x, T, y, G) {
+    const { H, D, P } = M, hs = new Float64Array((T + 1) * H);
+    for (let t = 0; t < T; t++) {
+      for (let i = 0; i < H; i++) {
+        let z = P.bh[i];
+        for (let d = 0; d < D; d++) z += P.Wx[i * D + d] * x[t * D + d];
+        for (let j = 0; j < H; j++) z += P.Wh[i * H + j] * hs[t * H + j];
+        hs[(t + 1) * H + i] = Math.tanh(z);
+      }
+    }
+    let s = P.by[0]; for (let i = 0; i < H; i++) s += P.wy[i] * hs[T * H + i];
+    const p = sig(s), loss = -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
+    if (G) {
+      const ds = p - y; G.by[0] += ds;
+      let dh = new Float64Array(H), dz = new Float64Array(H);
+      for (let i = 0; i < H; i++) { G.wy[i] += ds * hs[T * H + i]; dh[i] = ds * P.wy[i]; }
+      for (let t = T - 1; t >= 0; t--) {
+        for (let i = 0; i < H; i++) { const h = hs[(t + 1) * H + i]; dz[i] = dh[i] * (1 - h * h); }
+        const nh = new Float64Array(H);
+        for (let i = 0; i < H; i++) {
+          G.bh[i] += dz[i];
+          for (let d = 0; d < D; d++) G.Wx[i * D + d] += dz[i] * x[t * D + d];
+          for (let j = 0; j < H; j++) { G.Wh[i * H + j] += dz[i] * hs[t * H + j]; nh[j] += P.Wh[i * H + j] * dz[i]; }
+        }
+        dh = nh;
+      }
+    }
+    return { loss, p };
+  }
+
+  // ---------- LSTM (gate order i, f, g, o) ----------
+  function initLSTM(r, H, forgetBias = 1) {
+    const D = 2, P = { Wx: new Float64Array(4 * H * D), Wh: new Float64Array(4 * H * H), b: new Float64Array(4 * H), wy: new Float64Array(H), by: new Float64Array(1) };
+    for (let i = 0; i < 4 * H * D; i++) P.Wx[i] = gauss(r) * Math.sqrt(1 / D);
+    for (let i = 0; i < 4 * H * H; i++) P.Wh[i] = gauss(r) * Math.sqrt(1 / H);
+    for (let i = 0; i < H; i++) { P.b[H + i] = forgetBias; P.wy[i] = gauss(r) * Math.sqrt(1 / H); }
+    return { kind: 'lstm', H, D, P };
+  }
+  function lstmSample(M, x, T, y, G) {
+    const { H, D, P } = M, H4 = 4 * H;
+    const hs = new Float64Array((T + 1) * H), cs = new Float64Array((T + 1) * H), gates = new Float64Array(T * H4);
+    for (let t = 0; t < T; t++) {
+      for (let k = 0; k < H4; k++) {
+        let a = P.b[k];
+        for (let d = 0; d < D; d++) a += P.Wx[k * D + d] * x[t * D + d];
+        for (let j = 0; j < H; j++) a += P.Wh[k * H + j] * hs[t * H + j];
+        gates[t * H4 + k] = (k >= 2 * H && k < 3 * H) ? Math.tanh(a) : sig(a);
+      }
+      for (let i = 0; i < H; i++) {
+        const gi = gates[t * H4 + i], gf = gates[t * H4 + H + i], gg = gates[t * H4 + 2 * H + i], go = gates[t * H4 + 3 * H + i];
+        const c = gf * cs[t * H + i] + gi * gg;
+        cs[(t + 1) * H + i] = c; hs[(t + 1) * H + i] = go * Math.tanh(c);
+      }
+    }
+    let s = P.by[0]; for (let i = 0; i < H; i++) s += P.wy[i] * hs[T * H + i];
+    const p = sig(s), loss = -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
+    if (G) {
+      const ds = p - y; G.by[0] += ds;
+      let dh = new Float64Array(H), dc = new Float64Array(H);
+      const da = new Float64Array(H4);
+      for (let i = 0; i < H; i++) { G.wy[i] += ds * hs[T * H + i]; dh[i] = ds * P.wy[i]; }
+      for (let t = T - 1; t >= 0; t--) {
+        const ndc = new Float64Array(H);
+        for (let i = 0; i < H; i++) {
+          const gi = gates[t * H4 + i], gf = gates[t * H4 + H + i], gg = gates[t * H4 + 2 * H + i], go = gates[t * H4 + 3 * H + i];
+          const c = cs[(t + 1) * H + i], tc = Math.tanh(c);
+          const dO = dh[i] * tc;
+          const dC = dc[i] + dh[i] * go * (1 - tc * tc);
+          da[i] = dC * gg * gi * (1 - gi);
+          da[H + i] = dC * cs[t * H + i] * gf * (1 - gf);
+          da[2 * H + i] = dC * gi * (1 - gg * gg);
+          da[3 * H + i] = dO * go * (1 - go);
+          ndc[i] = dC * gf;
+        }
+        const nh = new Float64Array(H);
+        for (let k = 0; k < H4; k++) {
+          G.b[k] += da[k];
+          for (let d = 0; d < D; d++) G.Wx[k * D + d] += da[k] * x[t * D + d];
+          for (let j = 0; j < H; j++) { G.Wh[k * H + j] += da[k] * hs[t * H + j]; nh[j] += P.Wh[k * H + j] * da[k]; }
+        }
+        dh = nh; dc = ndc;
+      }
+    }
+    return { loss, p };
+  }
+
+  const sampleFn = M => (M.kind === 'rnn' ? rnnSample : lstmSample);
+  function zerosLike(P) { const G = {}; for (const k in P) G[k] = new Float64Array(P[k].length); return G; }
+
+  function gradBatch(M, batch, T) {
+    const G = zerosLike(M.P), f = sampleFn(M), n = batch.X.length; let L = 0;
+    for (let s = 0; s < n; s++) L += f(M, batch.X[s], T, batch.Y[s], G).loss;
+    for (const k in G) for (let i = 0; i < G[k].length; i++) G[k][i] /= n;
+    return { loss: L / n, G };
+  }
+  function evaluate(M, batch, T) {
+    const f = sampleFn(M); let L = 0, acc = 0;
+    for (let s = 0; s < batch.X.length; s++) { const o = f(M, batch.X[s], T, batch.Y[s], null); L += o.loss; acc += ((o.p > 0.5 ? 1 : 0) === batch.Y[s]) ? 1 : 0; }
+    return { loss: L / batch.X.length, acc: acc / batch.X.length };
+  }
+
+  class Adam {
+    constructor(P, lr, clip = 1) { this.lr = lr; this.clip = clip; this.t = 0; this.m = zerosLike(P); this.v = zerosLike(P); }
+    step(P, G) {
+      let nrm = 0; for (const k in G) for (const g of G[k]) nrm += g * g; nrm = Math.sqrt(nrm);
+      const sc = nrm > this.clip ? this.clip / nrm : 1; this.t++;
+      const b1 = 0.9, b2 = 0.999, c1 = 1 - Math.pow(b1, this.t), c2 = 1 - Math.pow(b2, this.t);
+      for (const k in P) {
+        const p = P[k], g = G[k], m = this.m[k], v = this.v[k];
+        for (let i = 0; i < p.length; i++) {
+          const gi = g[i] * sc; m[i] = b1 * m[i] + (1 - b1) * gi; v[i] = b2 * v[i] + (1 - b2) * gi * gi;
+          p[i] -= this.lr * (m[i] / c1) / (Math.sqrt(v[i] / c2) + 1e-8);
+        }
+      }
+      return nrm;
+    }
+  }
+  const countParams = M => Object.values(M.P).reduce((a, p) => a + p.length, 0);
+  return { rngFrom, gauss, sig, makeBatch, initRNN, initLSTM, rnnSample, lstmSample, gradBatch, evaluate, Adam, zerosLike, countParams };
+})();
+if (typeof module !== 'undefined') module.exports = Train;
+/* ============================ Bertin engine: colour science, colormaps, synthetic data ============================ */
+const BM = (() => {
+  const rng = s => Train.rngFrom(s), gauss = Train.gauss;
+  /* ---------- sRGB <-> CIELAB (D65) ---------- */
+  const s2l = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const l2s = c => 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+  const Xn = 0.95047, Zn = 1.08883;
+  const f = t => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+  const fi = t => (t * t * t > 216 / 24389 ? t * t * t : (116 * t - 16) * 27 / 24389);
+  function rgb2lab(c) {
+    const R = s2l(c[0]), G = s2l(c[1]), B = s2l(c[2]);
+    const X = 0.4124 * R + 0.3576 * G + 0.1805 * B, Y = 0.2126 * R + 0.7152 * G + 0.0722 * B, Z = 0.0193 * R + 0.1192 * G + 0.9505 * B;
+    const fx = f(X / Xn), fy = f(Y), fz = f(Z / Zn);
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+  }
+  function lab2rgb(lab) {
+    const fy = (lab[0] + 16) / 116, fx = fy + lab[1] / 500, fz = fy - lab[2] / 200;
+    const X = Xn * fi(fx), Y = fi(fy), Z = Zn * fi(fz);
+    const R = 3.2406 * X - 1.5372 * Y - 0.4986 * Z, G = -0.9689 * X + 1.8758 * Y + 0.0415 * Z, B = 0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+    return [R, G, B].map(v => Math.round(Math.max(0, Math.min(255, l2s(Math.max(0, v))))));
+  }
+  const Lstar = c => rgb2lab(c)[0];
+  const greyOfL = L => lab2rgb([L, 0, 0]);
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const ramp = stops => { const S = stops.map(hex); return t => { t = Math.max(0, Math.min(1, t)) * (S.length - 1); const i = Math.min(S.length - 2, Math.floor(t)), u = t - i; return [0, 1, 2].map(k => Math.round(S[i][k] + (S[i + 1][k] - S[i][k]) * u)); }; };
+  /* ---------- colormaps: t in [0,1] -> [r,g,b] ---------- */
+  const cl = v => Math.max(0, Math.min(1, v));
+  const CMAPS = {
+    grey: { name: 'grey (value only)', fn: t => greyOfL(10 + 85 * cl(t)) },
+    jet: { name: 'rainbow “jet” (hue)', fn: t => [cl(1.5 - Math.abs(4 * t - 3)), cl(1.5 - Math.abs(4 * t - 2)), cl(1.5 - Math.abs(4 * t - 1))].map(v => Math.round(255 * v)) },
+    viridis: { name: 'viridis (value + hue)', fn: ramp(['#440154', '#482475', '#414487', '#355f8d', '#2a788e', '#21918c', '#22a884', '#44bf70', '#7ad151', '#bddf26', '#fde725']) },
+    rdbu: { name: 'diverging blue–white–red', fn: ramp(['#053061', '#2166ac', '#4393c3', '#92c5de', '#d1e5f0', '#f7f7f7', '#fddbc7', '#f4a582', '#d6604d', '#b2182b', '#67001f']) },
+    isolum: { name: 'isoluminant hue (L* = 65)', fn: t => lab2rgb([65, 38 * Math.cos(Math.PI * (0.15 + 1.6 * cl(t))), 38 * Math.sin(Math.PI * (0.15 + 1.6 * cl(t)))]) }
+  };
+  const cmap = (k, t, classes) => { if (classes > 1) t = (Math.min(classes - 1, Math.floor(cl(t) * classes)) + 0.5) / classes; return CMAPS[k].fn(t); };
+  /* categorical hues (ColorBrewer-like, distinct) */
+  const CAT = ['#1b9e77', '#d95f02', '#7570b3', '#e7298a', '#66a61e', '#e6ab02'].map(hex);
+  /* ---------- Bertin's properties (levels of organisation) ---------- */
+  const VARS = [
+    { k: 'pos', name: 'Position (x, y)', a: 1, s: 1, o: 1, q: 1 },
+    { k: 'size', name: 'Size', a: 0, s: 1, o: 1, q: 1 },
+    { k: 'value', name: 'Value (lightness)', a: 0, s: 1, o: 1, q: 0 },
+    { k: 'texture', name: 'Texture (grain)', a: 1, s: 1, o: 1, q: 0 },
+    { k: 'hue', name: 'Colour (hue)', a: 1, s: 1, o: 0, q: 0 },
+    { k: 'orient', name: 'Orientation', a: 1, s: 2, o: 0, q: 0 },
+    { k: 'shape', name: 'Shape', a: 1, s: 0, o: 0, q: 0 }
+  ];
+  const VAR = Object.fromEntries(VARS.map(v => [v.k, v]));
+  /* ---------- Figure 4: synthetic star catalogue (HR diagram) ---------- */
+  function stars(seed = 7, n = 170) {
+    const r = rng(seed), out = [];
+    for (let i = 0; i < n; i++) {
+      const u = r(); let cls, T, logL;
+      if (u < 0.68) { cls = 0; const lt = 3.5 + 0.9 * Math.pow(r(), 1.6); T = Math.pow(10, lt); logL = 7.2 * Math.log10(T / 5772) + 0.22 * gauss(r); }
+      else if (u < 0.88) { cls = 1; T = 3600 + 1900 * r(); logL = 1.4 + 1.6 * (1 - (T - 3600) / 1900) * r() + 0.3 * r(); }
+      else if (u < 0.93) { cls = 2; T = 3500 + 16000 * r(); logL = 4.4 + 1.0 * r(); }
+      else { cls = 3; T = 6000 + 19000 * r(); const R = 0.009 + 0.006 * r(); logL = 2 * Math.log10(R) + 4 * Math.log10(T / 5772); }
+      const logR = 0.5 * logL - 2 * Math.log10(T / 5772); // Stefan–Boltzmann in solar units
+      out.push({ i, cls, T, logL, logR });
+    }
+    return out;
+  }
+  const CLASSES = ['main sequence', 'giant', 'supergiant', 'white dwarf'];
+  /* ---------- Figure 5: synthetic scalar field (temperature anomaly, °C) ---------- */
+  function field(kind, W = 150, H = 90) {
+    const v = new Float64Array(W * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const x = i / (W - 1), y = j / (H - 1);
+      let z = 1.6 * (x - 0.5) + 0.5 * Math.sin(3.1 * y + 1.2 * x);
+      z += 2.2 * Math.exp(-((x - 0.3) ** 2 + (y - 0.4) ** 2) / 0.012);
+      z -= 1.6 * Math.exp(-((x - 0.72) ** 2 + (y - 0.62) ** 2) / 0.02);
+      z += 0.35 * Math.exp(-((x - 0.62) ** 2 + (y - 0.25) ** 2) / 0.0025); // small, weak feature
+      if (kind === 'ramp') z = 4 * x - 2;
+      v[j * W + i] = z;
+    }
+    return { W, H, v, lo: -2.5, hi: 2.5 };
+  }
+  /* ---------- Figure 6: wind field around a vortex ---------- */
+  function wind(x, y) { // x in [0,300], y in [0,180] (y up); m/s
+    const cx = 160, cy = 95, dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy) + 1e-9, r0 = 32, G = 22;
+    const vt = r < r0 ? G * r / r0 : G * r0 / r;
+    return [-dy / r * vt + 4, dx / r * vt + 1];
+  }
+  /* ---------- Figure 7: districts (Voronoi) with counts, density, land use ---------- */
+  function clipHalf(poly, a, b, c) { // keep a*x + b*y <= c
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const P = poly[i], Q = poly[(i + 1) % poly.length], fp = a * P[0] + b * P[1] - c, fq = a * Q[0] + b * Q[1] - c;
+      if (fp <= 0) out.push(P);
+      if ((fp < 0 && fq > 0) || (fp > 0 && fq < 0)) { const t = fp / (fp - fq); out.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]); }
+    }
+    return out;
+  }
+  const polyArea = p => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; };
+  const centroid = p => { let A = 0, x = 0, y = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], c = a[0] * b[1] - b[0] * a[1]; A += c; x += (a[0] + b[0]) * c; y += (a[1] + b[1]) * c; } return [x / (3 * A), y / (3 * A)]; };
+  function districts(seed = 11, W = 100, H = 60) {
+    const r = rng(seed), seeds = [];
+    // dense near the "city" at (30, 35), sparse elsewhere: small urban districts, large rural ones
+    while (seeds.length < 34) {
+      const near = seeds.length < 12, x = near ? 30 + 13 * gauss(r) : 3 + (W - 6) * r(), y = near ? 33 + 9 * gauss(r) : 3 + (H - 6) * r();
+      if (x < 2 || x > W - 2 || y < 2 || y > H - 2) continue;
+      if (seeds.some(s => Math.hypot(s[0] - x, s[1] - y) < (near ? 5 : 9))) continue;
+      seeds.push([x, y]);
+    }
+    const D = seeds.map((s, i) => {
+      let poly = [[0, 0], [W, 0], [W, H], [0, H]];
+      seeds.forEach((t, j) => { if (j === i) return; const a = t[0] - s[0], b = t[1] - s[1], c = (t[0] * t[0] + t[1] * t[1] - s[0] * s[0] - s[1] * s[1]) / 2; poly = clipHalf(poly, a, b, c); });
+      return { i, seed: s, poly, area: polyArea(poly) };
+    });
+    D.forEach(d => {
+      const c = centroid(d.poly); d.c = c;
+      const dc = Math.hypot(c[0] - 30, c[1] - 33);
+      d.density = Math.round(Math.exp(Math.log(4000) - dc / 11 + 0.35 * gauss(r))); // people per km² (1 unit² = 1 km²)
+      d.pop = Math.round(d.density * d.area);
+      const u = r();
+      d.use = dc < 12 ? 2 : (c[0] > 62 && c[1] > 28 ? (u < 0.75 ? 0 : 1) : c[1] < 14 && c[0] > 55 ? 3 : (u < 0.25 ? 0 : 1));
+      d.forest = d.use === 0 ? 55 + 30 * r() : d.use === 3 ? 20 + 20 * r() : d.use === 2 ? 2 + 8 * r() : 8 + 22 * r();
+    });
+    return { W, H, D };
+  }
+  const USES = ['forest', 'farmland', 'urban', 'wetland'];
+  function classBreaks(vals, k, method) {
+    const s = vals.slice().sort((a, b) => a - b), lo = s[0], hi = s[s.length - 1], br = [];
+    for (let i = 1; i < k; i++) br.push(method === 'equal' ? lo + (hi - lo) * i / k : method === 'log' ? Math.exp(Math.log(lo) + (Math.log(hi) - Math.log(lo)) * i / k) : s[Math.floor(i * s.length / k)]);
+    return br;
+  }
+  const classOf = (v, br) => { let c = 0; while (c < br.length && v >= br[c]) c++; return c; };
+  /* ---------- Figure 8: ocean temperature at several depths ---------- */
+  const DEPTHS = [0, 25, 50, 100, 200, 400];
+  function ocean(seed = 5, months = 36) {
+    const r = rng(seed);
+    return DEPTHS.map(d => {
+      const A = 6 * Math.exp(-d / 70), lag = d / 45, base = 4 + 14 * Math.exp(-d / 160);
+      const pts = []; for (let m = 0; m <= months; m += 0.5) pts.push([m, base + A * Math.sin(2 * Math.PI * (m - 2.5 - lag) / 12) + 0.18 * gauss(r)]);
+      return { d, pts };
+    });
+  }
+  /* ---------- Figure 3: magnitude judgement trials ---------- */
+  function trial(seed) {
+    const r = rng(seed), vals = [];
+    for (let i = 0; i < 5; i++) vals.push(10 + Math.round(85 * r()));
+    let a = Math.floor(r() * 5), b = (a + 1 + Math.floor(r() * 4)) % 5;
+    if (vals[a] === vals[b]) vals[b] = vals[a] - 7;
+    if (vals[a] < vals[b]) [a, b] = [b, a];
+    return { vals, a, b, truth: 100 * vals[b] / vals[a] };
+  }
+  const cmErr = (judged, truth) => Math.log2(Math.abs(judged - truth) + 1 / 8);
+  return { rgb2lab, lab2rgb, Lstar, greyOfL, hex, CMAPS, cmap, CAT, VARS, VAR, stars, CLASSES, field, wind, districts, USES, classBreaks, classOf, polyArea, DEPTHS, ocean, trial, cmErr };
+})();
+/* ============================ Core utilities ============================ */
+const NS = 'http://www.w3.org/2000/svg';
+const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const fmt = (v, d = 2) => {
+  if (!isFinite(v)) return v > 0 ? '∞' : '−∞';
+  const s = (Math.abs(v) < 0.5 * Math.pow(10, -d) ? 0 : v).toFixed(d);
+  return s.replace('-', '−');
+};
+const sci = v => {
+  if (v === 0) return '0';
+  const e = Math.floor(Math.log10(Math.abs(v))), m = v / Math.pow(10, e);
+  if (e >= -2 && e <= 3) return fmt(v, e >= 2 ? 0 : 3 - Math.max(0, e));
+  return `${m.toFixed(2)}×10<sup>${String(e).replace('-', '−')}</sup>`;
+};
+const sciPlain = v => (v === 0 ? '0' : v.toExponential(2));
+
+function S(parent, tag, attrs = {}, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) if (attrs[k] !== undefined && attrs[k] !== null) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+/* math-ish labels: "W_{hh}", "h_t", "x^2", "h_{t−1}" -> tspans with sub/superscripts */
+function setMath(t, str) {
+  while (t.firstChild) t.removeChild(t.firstChild);
+  const re = /([_^])(\{([^}]*)\}|(.))/g;
+  let last = 0, m;
+  const add = (s, kind) => {
+    if (!s) return;
+    const sp = S(t, 'tspan', {}, s);
+    if (kind === '_') { sp.setAttribute('dy', '0.45em'); sp.setAttribute('font-size', '72%'); }
+    if (kind === '^') { sp.setAttribute('dy', '-0.7em'); sp.setAttribute('font-size', '72%'); }
+    if (kind === 'back_') sp.setAttribute('dy', '-0.324em');
+    if (kind === 'back^') sp.setAttribute('dy', '0.5em');
+  };
+  let pendingBack = null;
+  while ((m = re.exec(str))) {
+    const before = str.slice(last, m.index);
+    if (before) { add(before, pendingBack); pendingBack = null; }
+    else if (pendingBack) { add('​', pendingBack); pendingBack = null; }
+    add(m[3] !== undefined ? m[3] : m[4], m[1]);
+    pendingBack = 'back' + m[1];
+    last = re.lastIndex;
+  }
+  const rest = str.slice(last);
+  if (rest) add(rest, pendingBack); else if (pendingBack) add('​', pendingBack);
+  return t;
+}
+function T(parent, x, y, str, cls = 't', attrs = {}) {
+  const t = S(parent, 'text', Object.assign({ x, y, class: cls }, attrs));
+  if (/[_^]/.test(str)) setMath(t, str); else t.textContent = str;
+  if (attrs.fill) t.style.fill = attrs.fill;
+  return t;
+}
+function arrowDefs(svg, pre) {
+  const defs = S(svg, 'defs');
+  for (const c of ['f', 'm', 'x', 'h', 'y', 'w', 'g', 'c']) {
+    const mk = S(defs, 'marker', { id: `${pre}-ah-${c}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' });
+    S(mk, 'path', { d: 'M0,0.8 L10,5 L0,9.2 z', class: 'f' + c });
+  }
+  return c => `url(#${pre}-ah-${c})`;
+}
+function mulberry(seed) { return Train.rngFrom(seed); }
+function lerpState(a, b, p) {
+  if (typeof b === 'number') return typeof a === 'number' && isFinite(a) && isFinite(b) ? a + (b - a) * p : b;
+  if (Array.isArray(b)) return b.map((v, i) => lerpState(Array.isArray(a) ? a[i] : undefined, v, p));
+  if (b && typeof b === 'object') { const o = {}; for (const k in b) o[k] = lerpState(a ? a[k] : undefined, b[k], p); return o; }
+  return b;
+}
+const toastEl = () => document.getElementById('toast');
+let toastTimer = null;
+function toast(msg) { const t = toastEl(); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1600); }
+function download(name, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* ============================ Step controller ============================ */
+class Stepper {
+  constructor(fig, o) {
+    this.fig = fig; this.o = Object.assign({ dwell: 2200, dur: 750 }, o);
+    this.k = 0; this.playing = false; this.speed = 1; this.raf = null; this.timer = null;
+    this.textEl = fig.querySelector('.steptext');
+    this._buildUI();
+    this.cur = this.o.state(0);
+    this._render();
+  }
+  get n() { return this.o.count(); }
+  _btn(parent, label, aria, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.innerHTML = label; b.setAttribute('aria-label', aria); b.title = aria; b.addEventListener('click', fn); parent.appendChild(b); return b; }
+  _buildUI() {
+    const c = this.fig.querySelector('.ctrl'); c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Animation controls');
+    this.bPrev = this._btn(c, '&#9198;', 'Previous step', () => { this.pause(); this.goTo(this.k - 1); });
+    this.bPlay = this._btn(c, '&#9654;', 'Play', () => this.play());
+    this.bPause = this._btn(c, '&#10073;&#10073;', 'Pause', () => this.pause());
+    this.bNext = this._btn(c, '&#9197;', 'Next step', () => { this.pause(); this.goTo(this.k + 1); });
+    this.bReplay = this._btn(c, '&#8635;', 'Replay from the start', () => this.replay());
+    this.bReset = this._btn(c, 'Reset', 'Reset figure and parameters', () => this.reset());
+    this.ind = document.createElement('span'); this.ind.className = 'ind'; this.ind.setAttribute('aria-live', 'off'); c.appendChild(this.ind);
+    this.slider = document.createElement('input'); this.slider.type = 'range'; this.slider.min = 0; this.slider.step = 1; this.slider.setAttribute('aria-label', 'Step');
+    this.slider.addEventListener('input', () => { const v = +this.slider.value; this.pause(); this.goTo(v, { dur: 260 }); });
+    c.appendChild(this.slider);
+    const lab = document.createElement('label'); lab.textContent = 'Speed ';
+    this.sp = document.createElement('select'); this.sp.setAttribute('aria-label', 'Animation speed');
+    for (const v of [0.5, 1, 1.5, 2, 3]) { const op = document.createElement('option'); op.value = v; op.textContent = v + '×'; if (v === 1) op.selected = true; this.sp.appendChild(op); }
+    this.sp.addEventListener('change', () => { this.speed = +this.sp.value; if (this.playing) this._schedule(); });
+    lab.appendChild(this.sp); c.appendChild(lab);
+    const viz = this.fig.querySelector('.viz');
+    viz.tabIndex = 0;
+    viz.setAttribute('aria-label', (this.fig.querySelector('.fig-head .num') || {}).textContent + ' visualization. Use left and right arrow keys to step, space to play or pause.');
+    this.fig.addEventListener('keydown', e => {
+      const tg = e.target.tagName;
+      if (tg === 'INPUT' || tg === 'SELECT' || tg === 'TEXTAREA') return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); this.pause(); this.goTo(this.k + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); this.pause(); this.goTo(this.k - 1); }
+      else if ((e.key === ' ' || e.key === 'Spacebar') && tg !== 'BUTTON') { e.preventDefault(); this.playing ? this.pause() : this.play(); }
+    });
+  }
+  _ui() {
+    const n = this.n; this.k = clamp(this.k, 0, n - 1);
+    this.slider.max = Math.max(0, n - 1); this.slider.value = this.k;
+    this.ind.textContent = `Step ${this.k + 1} / ${n}`;
+    this.bPrev.disabled = this.k <= 0; this.bNext.disabled = this.k >= n - 1;
+    this.bPlay.setAttribute('aria-pressed', this.playing); this.bPause.setAttribute('aria-pressed', !this.playing);
+    const tx = this.o.text(this.k);
+    if (this.textEl) this.textEl.innerHTML = `<h4><span class="sn">${this.k + 1}/${n}</span>${tx.h}</h4><p>${tx.p}</p>`;
+  }
+  _render() { this.o.draw(this.cur, this.k); this._ui(); }
+  goTo(k, opt = {}) {
+    k = clamp(Math.round(k), 0, this.n - 1);
+    if (this.o.beforeStep) this.o.beforeStep(k);
+    const from = this.cur, to = this.o.state(k);
+    this.k = k; this._ui();
+    if (this.raf) cancelAnimationFrame(this.raf), (this.raf = null);
+    const dur = (opt.dur !== undefined ? opt.dur : this.o.dur) / this.speed;
+    if (REDUCED || opt.animate === false || dur <= 0) { this.cur = to; this.o.draw(to, k); return; }
+    const t0 = performance.now();
+    const tick = now => {
+      const p = clamp((now - t0) / dur, 0, 1);
+      this.cur = p >= 1 ? to : lerpState(from, to, ease(p));
+      this.o.draw(this.cur, k);
+      this.raf = p < 1 ? requestAnimationFrame(tick) : null;
+    };
+    this.raf = requestAnimationFrame(tick);
+  }
+  _schedule() {
+    clearTimeout(this.timer);
+    const wait = (this.o.dur + this.o.dwell) / this.speed;
+    this.timer = setTimeout(() => {
+      if (!this.playing) return;
+      if (this.k >= this.n - 1) { this.pause(); return; }
+      this.goTo(this.k + 1); this._schedule();
+    }, wait);
+  }
+  play() {
+    if (this.playing) return;
+    if (this.k >= this.n - 1) this.goTo(0, { animate: false });
+    this.playing = true; this._ui();
+    if (REDUCED) { this.pause(); this.goTo(this.n - 1, { animate: false }); return; }
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { if (!this.playing) return; if (this.k < this.n - 1) this.goTo(this.k + 1); this._schedule(); }, 250);
+  }
+  pause() { this.playing = false; clearTimeout(this.timer); this.timer = null; this._ui(); }
+  replay() { this.pause(); this.goTo(0, { animate: false }); this.play(); }
+  reset() { this.pause(); if (this.o.onReset) this.o.onReset(); this.cur = this.o.state(0); this.k = 0; this.goTo(0, { animate: false }); }
+  refresh(dur = 220) { this.k = clamp(this.k, 0, this.n - 1); this.goTo(this.k, { dur }); }
+}
+
+/* ============================ Parameters ============================ */
+function bindParams(fig, fmts, onChange) {
+  const P = {}, defaults = {}, inputs = {};
+  const read = inp => inp.type === 'checkbox' ? inp.checked : (inp.type === 'range' || inp.type === 'number') ? parseFloat(inp.value) : inp.value;
+  const show = (key) => {
+    const inp = inputs[key], out = inp.parentElement.querySelector('output');
+    if (out) out.textContent = fmts[key] ? fmts[key](P[key]) : String(P[key]);
+  };
+  fig.querySelectorAll('[data-p]').forEach(inp => {
+    const key = inp.dataset.p; inputs[key] = inp; P[key] = read(inp); defaults[key] = P[key]; show(key);
+    const ev = (inp.type === 'range' || inp.type === 'text') ? 'input' : 'change';
+    inp.addEventListener(ev, () => {
+      let v = read(inp);
+      if (inp.type === 'number') { const mn = +inp.min, mx = +inp.max; if (!isFinite(v)) v = defaults[key]; v = clamp(Math.round(v), mn, mx); inp.value = v; }
+      P[key] = v; show(key); onChange(key);
+    });
+  });
+  return {
+    P,
+    set(key, v) { P[key] = v; const inp = inputs[key]; if (inp.type === 'checkbox') inp.checked = v; else inp.value = v; show(key); },
+    reset() { for (const k in defaults) this.set(k, defaults[k]); }
+  };
+}
+
+/* ============================ Export & toolbar ============================ */
+const STYLE_PROPS = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'dominant-baseline', 'visibility', 'display', 'paint-order', 'stroke-linejoin', 'image-rendering'];
+function serializeSVG(svg) {
+  const clone = svg.cloneNode(true);
+  const src = svg.querySelectorAll('*'), dst = clone.querySelectorAll('*');
+  src.forEach((n, i) => {
+    const cs = getComputedStyle(n); let st = '';
+    for (const p of STYLE_PROPS) { const v = cs.getPropertyValue(p); if (v) st += `${p}:${v};`; }
+    dst[i].setAttribute('style', st); dst[i].removeAttribute('class');
+  });
+  const vb = svg.viewBox.baseVal;
+  clone.setAttribute('xmlns', NS); clone.setAttribute('width', vb.width); clone.setAttribute('height', vb.height);
+  const bg = document.createElementNS(NS, 'rect');
+  bg.setAttribute('x', vb.x - 10); bg.setAttribute('y', vb.y - 10); bg.setAttribute('width', vb.width + 20); bg.setAttribute('height', vb.height + 20);
+  bg.setAttribute('fill', getComputedStyle(document.body).backgroundColor);
+  clone.insertBefore(bg, clone.firstChild);
+  clone.setAttribute('viewBox', `${vb.x - 10} ${vb.y - 10} ${vb.width + 20} ${vb.height + 20}`);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+}
+function exportPNG(svg, name) {
+  const str = serializeSVG(svg), vb = svg.viewBox.baseVal, scale = 2;
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement('canvas'); cv.width = (vb.width + 20) * scale; cv.height = (vb.height + 20) * scale;
+    const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, cv.width, cv.height);
+    cv.toBlob(b => { if (b) download(name, b); else toast('PNG export failed'); }, 'image/png');
+  };
+  img.onerror = () => toast('PNG export failed in this browser');
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(str);
+}
+const CSV = {};
+function initToolbars() {
+  document.querySelectorAll('figure.fig').forEach(fig => {
+    const tools = fig.querySelector('.tools'), id = fig.id, svg = fig.querySelector('.viz svg');
+    const mk = (label, aria, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = label; b.title = aria; b.setAttribute('aria-label', aria); b.addEventListener('click', fn); tools.appendChild(b); };
+    if (document.fullscreenEnabled) mk('⛶ Full screen', 'Toggle full-screen view of this figure', () => { if (document.fullscreenElement) document.exitFullscreen(); else fig.requestFullscreen().catch(() => toast('Full screen not available')); });
+    mk('SVG', 'Download this figure as SVG', () => download(`uncertainty-${id}.svg`, new Blob([serializeSVG(svg)], { type: 'image/svg+xml' })));
+    mk('PNG', 'Download this figure as PNG', () => exportPNG(svg, `uncertainty-${id}.png`));
+    if (CSV[id]) mk('CSV', 'Download the simulation data as CSV', () => download(`uncertainty-${id}-data.csv`, new Blob([CSV[id]()], { type: 'text/csv' })));
+  });
+}
+
+/* ============================ Page chrome ============================ */
+function initChrome() {
+  // theme
+  const btn = document.getElementById('themeBtn'), root = document.documentElement;
+  let saved = null; try { saved = localStorage.getItem('rnn-theme'); } catch (e) {}
+  const apply = th => { root.dataset.theme = th; btn.setAttribute('aria-pressed', th === 'dark'); btn.textContent = th === 'dark' ? '◑ Light' : '◐ Dark'; };
+  apply(saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  btn.addEventListener('click', () => { const th = root.dataset.theme === 'dark' ? 'light' : 'dark'; apply(th); try { localStorage.setItem('rnn-theme', th); } catch (e) {} });
+  document.getElementById('printBtn').addEventListener('click', () => window.print());
+  // toc
+  const heads = [...document.querySelectorAll('main h2[id]')].filter(h => h.id !== 'abs-h');
+  for (const ol of [document.getElementById('tocSide'), document.getElementById('tocInline')]) {
+    const add = (id, label) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = '#' + id; a.textContent = label; a.dataset.t = id; li.appendChild(a); ol.appendChild(li); };
+    add('abstract', 'Abstract');
+    heads.forEach(h => add(h.id, h.textContent.replace(/^(\d+)/, '$1 ')));
+  }
+  const links = [...document.querySelectorAll('nav.toc a')], prog = document.getElementById('progress'), side = document.querySelector('.toc-side'), hero = document.querySelector('header.hero');
+  let ticking = false;
+  const onScroll = () => {
+    ticking = false;
+    const de = document.documentElement, max = de.scrollHeight - de.clientHeight, f = max > 0 ? de.scrollTop / max : 0;
+    prog.style.width = (f * 100).toFixed(2) + '%'; prog.setAttribute('aria-valuenow', Math.round(f * 100));
+    let cur = 'abstract';
+    for (const h of heads) if (h.getBoundingClientRect().top < 120) cur = h.id;
+    links.forEach(a => a.classList.toggle('active', a.dataset.t === cur));
+    side.classList.toggle('show', hero.getBoundingClientRect().bottom < 90);
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
+  // copyable equations
+  document.querySelectorAll('.eq[data-tex]').forEach(eq => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'copy'; b.textContent = 'copy TeX'; b.setAttribute('aria-label', 'Copy equation as LaTeX');
+    b.addEventListener('click', () => {
+      const tex = eq.dataset.tex;
+      const done = () => toast('LaTeX copied to clipboard');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(tex).then(done, () => fallback());
+      else fallback();
+      function fallback() { const ta = document.createElement('textarea'); ta.value = tex; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Copy failed'); } ta.remove(); }
+    });
+    eq.appendChild(b);
+    eq.setAttribute('role', 'math'); eq.setAttribute('aria-label', eq.textContent.replace('copy TeX', '').trim());
+  });
+}
+/* ============================ Plot helpers ============================ */
+let CLIPN = 0;
+function plotAxes(g, o) {
+  const px = v => o.x0 + (v - o.xr[0]) / (o.xr[1] - o.xr[0]) * o.w, py = v => o.y0 + o.h - (v - o.yr[0]) / (o.yr[1] - o.yr[0]) * o.h;
+  (o.xt || []).forEach(v => { S(g, 'line', { x1: px(v), x2: px(v), y1: o.y0, y2: o.y0 + o.h, class: 'grid' }); T(g, px(v), o.y0 + o.h + 17, (o.xf || String)(v), 'tm ts', { 'text-anchor': 'middle' }); });
+  (o.yt || []).forEach(v => { S(g, 'line', { x1: o.x0, x2: o.x0 + o.w, y1: py(v), y2: py(v), class: 'grid' }); T(g, o.x0 - 7, py(v) + 4, (o.yf || String)(v), 'tm ts', { 'text-anchor': 'end' }); });
+  S(g, 'rect', { x: o.x0, y: o.y0, width: o.w, height: o.h, class: 'nofill sm' });
+  if (o.xl) T(g, o.x0 + o.w, o.y0 + o.h + 36, o.xl, 'tm ts', { 'text-anchor': 'end' });
+  if (o.yl) T(g, o.x0, o.y0 - 10, o.yl, 'tm ts');
+  const id = 'clp' + (++CLIPN), defs = S(g, 'defs'), cp = S(defs, 'clipPath', { id }); S(cp, 'rect', { x: o.x0, y: o.y0, width: o.w, height: o.h });
+  return { px, py, clip: `url(#${id})`, inv: (X, Y) => [o.xr[0] + (X - o.x0) / o.w * (o.xr[1] - o.xr[0]), o.yr[0] + (o.y0 + o.h - Y) / o.h * (o.yr[1] - o.yr[0])], o };
+}
+function svgPt(svg, e) { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+function curvePath(f, px, py, x0, x1, n = 160) { let d = ''; for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = f(x); if (!isFinite(y)) continue; d += (d ? 'L' : 'M') + px(x).toFixed(1) + ',' + clamp(py(y), -4000, 4000).toFixed(1); } return d; }
+function clearG(g) { while (g.firstChild) g.removeChild(g.firstChild); }
+function dragify(el, svg, onMove, onEnd) {
+  el.style.cursor = 'grab'; el.style.touchAction = 'none';
+  let on = false;
+  el.addEventListener('pointerdown', e => { on = true; el.setPointerCapture(e.pointerId); e.preventDefault(); });
+  el.addEventListener('pointermove', e => { if (!on) return; const p = svgPt(svg, e); onMove(p.x, p.y); });
+  const end = () => { if (on && onEnd) onEnd(); on = false; };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+/* ---------- pixel images drawn through a canvas into an SVG <image> ---------- */
+const PAL = { orange: [232, 122, 20], blue: [45, 110, 225], green: [30, 160, 95], red: [215, 50, 70], purple: [135, 85, 205], yellow: [240, 190, 40], teal: [20, 160, 170], pink: [220, 90, 170], grey: [140, 140, 140] };
+const PAL_LIST = [PAL.orange, PAL.blue, PAL.green, PAL.red, PAL.purple, PAL.yellow, PAL.teal, PAL.pink, [120, 170, 60], [200, 120, 80], [90, 90, 200], [180, 60, 120]];
+const rgbStr = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+function pixImage(parent, x, y, w, h) {
+  const im = S(parent, 'image', { x, y, width: w, height: h, preserveAspectRatio: 'none', style: 'image-rendering:pixelated' });
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d');
+  return {
+    el: im,
+    set(W, H, fn) {
+      cv.width = W; cv.height = H; const d = cx.createImageData(W, H);
+      for (let i = 0; i < W * H; i++) { const c = fn(i); if (!c) continue; d.data[i * 4] = c[0]; d.data[i * 4 + 1] = c[1]; d.data[i * 4 + 2] = c[2]; d.data[i * 4 + 3] = c.length > 3 ? c[3] : 255; }
+      cx.putImageData(d, 0, 0); im.setAttribute('href', cv.toDataURL());
+    },
+    show(on) { im.setAttribute('display', on ? null : 'none'); }
+  };
+}
+const grayC = v => { const g = Math.max(0, Math.min(255, Math.round(v))); return [g, g, g]; };
+function panelTitle(svg, x, y, t) { return T(svg, x, y, t, 't', { 'font-weight': 700, 'font-size': 14 }); }
+/* ============================ Helpers for Gestalt figures ============================ */
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+const rng = seed => Train.rngFrom(seed);
+const gauss = r => { let u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+const C3 = [PAL.blue, PAL.orange, PAL.green, PAL.purple, PAL.red, PAL.teal];
+const col = c => rgbStr(c);
+function panelLines(g, x, y, rows, lh = 19) { rows.forEach((r, i) => { if (!r) return; const t = T(g, x, y + i * lh, r[0], r[1] || 't ts'); if (r[2]) t.setAttribute('font-weight', r[2]); if (r[3]) { t.setAttribute('fill', r[3]); t.style.fill = r[3]; } }); }
+function wrapText(g, x, y, str, maxChars, cls = 't ts', lh = 17) { const words = str.split(' '); let line = '', k = 0; for (const w of words) { if ((line + ' ' + w).trim().length > maxChars) { T(g, x, y + k * lh, line.trim(), cls); k++; line = w; } else line += ' ' + w; } if (line.trim()) { T(g, x, y + k * lh, line.trim(), cls); k++; } return k; }
+const title = (g, x, y, s, o = {}) => T(g, x, y, s, 't', Object.assign({ 'font-weight': 700 }, o));
+const sub = (g, x, y, s, o = {}) => T(g, x, y, s, 'tm ts', o);
+/* a marker of a given shape */
+function mark(g, kind, x, y, s, fill, o = {}) {
+  const a = Object.assign({ fill }, o);
+  if (kind === 'circle') return S(g, 'circle', Object.assign({ cx: x, cy: y, r: s }, a));
+  if (kind === 'square') return S(g, 'rect', Object.assign({ x: x - s * 0.9, y: y - s * 0.9, width: s * 1.8, height: s * 1.8 }, a));
+  if (kind === 'triangle') return S(g, 'path', Object.assign({ d: `M${x},${y - s * 1.15}L${x + s * 1.05},${y + s * 0.8}L${x - s * 1.05},${y + s * 0.8}Z` }, a));
+  if (kind === 'diamond') return S(g, 'path', Object.assign({ d: `M${x},${y - s * 1.2}L${x + s * 1.2},${y}L${x},${y + s * 1.2}L${x - s * 1.2},${y}Z` }, a));
+  if (kind === 'cross') return S(g, 'path', Object.assign({ d: `M${x - s},${y - s}L${x + s},${y + s}M${x - s},${y + s}L${x + s},${y - s}`, stroke: fill, 'stroke-width': 2.2, fill: 'none' }, o));
+  return null;
+}
+const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'cross'];
+const mean = a => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
+const sum = a => a.reduce((s, v) => s + v, 0);
+/* a light frame for a sub-panel */
+const frame = (g, x, y, w, h) => S(g, 'rect', { x, y, width: w, height: h, class: 'fp', rx: 6 });
+/* ============================ Helpers for the antipattern figures: colour science, statistics ============================ */
+// MATLAB-style "jet" rainbow
+function jet(t) { t = clamp(t, 0, 1); const r = clamp(1.5 - Math.abs(4 * t - 3), 0, 1), g = clamp(1.5 - Math.abs(4 * t - 2), 0, 1), b = clamp(1.5 - Math.abs(4 * t - 1), 0, 1); return [Math.round(255 * r), Math.round(255 * g), Math.round(255 * b)]; }
+const greyMap = t => { const v = Math.round(20 + 225 * clamp(t, 0, 1)); return [v, v, v]; };
+const CMAPS = { jet, viridis: t => BM.cmap('viridis', clamp(t, 0, 1)), grey: greyMap, rdbu: t => BM.cmap('rdbu', clamp(t, 0, 1)) };
+const toLin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+const toSrgb = c => { c = clamp(c, 0, 1); return Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)); };
+// CIE L*a*b* (D65) of an sRGB colour
+function lab(rgb) {
+  const [r, g, b] = rgb.map(toLin), X = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, Y = 0.2126 * r + 0.7152 * g + 0.0722 * b, Z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
+  const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  return [116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z))];
+}
+const dE = (a, b) => { const p = lab(a), q = lab(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+// colour-vision-deficiency simulation, Machado, Oliveira & Fernandes (2009), severity 1.0, applied in linear RGB
+const CVD = { deutan: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]], protan: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]] };
+function simCVD(rgb, type) { if (!type || type === 'none') return rgb; const M = CVD[type], l = rgb.map(toLin); return M.map(row => toSrgb(row[0] * l[0] + row[1] * l[1] + row[2] * l[2])); }
+const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+const OKABE = ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7'].map(hex);
+// statistics
+const sd = a => { const m = mean(a); return Math.sqrt(sum(a.map(v => (v - m) ** 2)) / (a.length - 1)); };
+function linfit(x, y) { const mx = mean(x), my = mean(y); let sxy = 0, sxx = 0; x.forEach((v, i) => { sxy += (v - mx) * (y[i] - my); sxx += (v - mx) ** 2; }); const b = sxy / sxx; return { b, a: my - b * mx }; }
+function corr(x, y) { const mx = mean(x), my = mean(y); let sxy = 0, sxx = 0, syy = 0; x.forEach((v, i) => { sxy += (v - mx) * (y[i] - my); sxx += (v - mx) ** 2; syy += (y[i] - my) ** 2; }); return sxy / Math.sqrt(sxx * syy); }
+const T975 = n => { const df = n - 1, t = [0, 12.71, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086]; return df < t.length ? t[df] : 1.96 + 2.4 / df; };
+const BADGE = (g, x, y, ok, txt) => { S(g, 'rect', { x, y: y - 15, width: txt.length * 7.4 + 22, height: 22, rx: 11, fill: ok ? col(PAL.green) : col(PAL.red), 'fill-opacity': 0.15, stroke: ok ? col(PAL.green) : col(PAL.red) }); T(g, x + 11, y + 1, (ok ? '✓ ' : '✗ ') + txt, 't ts', { fill: ok ? col(PAL.green) : col(PAL.red), 'font-weight': 700 }); };
+/* ============================ Statistics helpers for the uncertainty tutorial ============================ */
+const erf = x => { const s = Math.sign(x), a = Math.abs(x), t = 1 / (1 + 0.3275911 * a); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a); return s * y; };
+const normCdf = z => 0.5 * (1 + erf(z / Math.SQRT2));
+const normPdf = z => Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+function normInv(p) { const a = [-3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2, 1.383577518672690e2, -3.066479806614716e1, 2.506628277459239], b = [-5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2, 6.680131188771972e1, -1.328068155288572e1], c = [-7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783], d = [7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996, 3.754408661907416]; const pl = 0.02425; let q, r; if (p < pl) { q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); } if (p > 1 - pl) { q = Math.sqrt(-2 * Math.log(1 - p)); return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); } q = p - 0.5; r = q * q; return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1); }
+/* Student t quantile (Cornish–Fisher expansion; accurate to < 0.5 % for df ≥ 3) */
+function tInv(p, df) { const z = normInv(p), z2 = z * z; return z + (z2 * z + z) / (4 * df) + (5 * z2 * z2 * z + 16 * z2 * z + 3 * z) / (96 * df * df) + (3 * z2 * z2 * z2 * z + 19 * z2 * z2 * z + 17 * z2 * z - 15 * z) / (384 * df ** 3); }
+const sdv = a => { const m = mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / Math.max(1, a.length - 1)); };
+const quant = (sorted, p) => { const x = p * (sorted.length - 1), i = Math.floor(x), u = x - i; return i + 1 < sorted.length ? sorted[i] * (1 - u) + sorted[i + 1] * u : sorted[i]; };
+const sortN = a => Float64Array.from(a).sort();
+const kde = (xs, bw) => x => { let s = 0; for (const v of xs) { const z = (x - v) / bw; s += Math.exp(-0.5 * z * z); } return s / (xs.length * bw * Math.sqrt(2 * Math.PI)); };
+const silverman = xs => { const s = sortN(xs), iqr = quant(s, 0.75) - quant(s, 0.25); return 0.9 * Math.min(sdv(xs), iqr / 1.34) * xs.length ** -0.2; };
+const countModes = (f, lo, hi, n = 200) => { let m = 0, prev = f(lo), cur = f(lo + (hi - lo) / n); for (let i = 2; i <= n; i++) { const nx = f(lo + (hi - lo) * i / n); if (cur > prev && cur >= nx) m++; prev = cur; cur = nx; } return m; };
+const lerpC = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+/* ============================ Figure 1: what do error bars show? ============================ */
+function initFig1() {
+  const fig = document.getElementById('fig1'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { n: v => v + ' per group' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const NAMES = ['Control', 'Fertiliser A', 'Fertiliser B'], MU = [50, 56, 60], SIG = 10;
+  const POOL = (() => { const r = rng(1127); return MU.map(m => Array.from({ length: 100 }, () => m + SIG * gauss(r))); })();
+  const JIT = (() => { const r = rng(1102); return Array.from({ length: 100 }, () => r() - 0.5); })();
+  const stats = n => POOL.map(p => { const x = p.slice(0, n), m = mean(x), s = sdv(x), se = s / Math.sqrt(n), tq = tInv(0.975, n - 1); return { x, m, s, se, ci: tq * se, tq }; });
+  const diff = (Q, i, j, n) => { const d = Q[j].m - Q[i].m, se = Math.sqrt(Q[i].se ** 2 + Q[j].se ** 2), h = tInv(0.975, 2 * n - 2) * se; return { d, lo: d - h, hi: d + h }; };
+  const N0 = 10, S0 = stats(N0);
+  const state = k => ({ k });
+  const COLS = { sd: PAL.orange, se: PAL.blue, ci: PAL.purple };
+  function axes() { return plotAxes(g, { x0: 90, y0: 50, w: 480, h: 300, xr: [0.4, 3.6], yr: [20, 90], yt: [20, 40, 60, 80], xl: '', yl: 'yield (g per plant)' }); }
+  function bar(A, x, m, h, c, w = 9) { S(g, 'line', { x1: A.px(x), x2: A.px(x), y1: A.py(m - h), y2: A.py(m + h), stroke: col(c), 'stroke-width': 2.5 }); [m - h, m + h].forEach(v => S(g, 'line', { x1: A.px(x) - w, x2: A.px(x) + w, y1: A.py(v), y2: A.py(v), stroke: col(c), 'stroke-width': 2.5 })); S(g, 'circle', { cx: A.px(x), cy: A.py(m), r: 4.5, fill: col(c) }); }
+  function names(A) { NAMES.forEach((nm, i) => T(g, A.px(i + 1), 372, nm, 'tm ts', { 'text-anchor': 'middle', 'font-weight': 700 })); }
+  function pts(A, ST, off = 0) { ST.forEach((s, i) => s.x.forEach((v, j) => S2(A.px(i + 1 + off + 0.22 * JIT[j]), A.py(v)))); }
+  const S2 = (x, y) => S(g, 'circle', { cx: x, cy: y, r: 2.6, fill: 'currentColor', 'fill-opacity': 0.3 });
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const A = axes(); names(A);
+    if (k === 0) {
+      title(g, 40, 22, `Mean yield of three groups, n = ${N0} plants each`);
+      S0.forEach((s, i) => S(g, 'rect', { x: A.px(i + 1) - 40, y: A.py(s.m), width: 80, height: A.py(20) - A.py(s.m), fill: col(C3[i]), 'fill-opacity': 0.75 }));
+      S0.forEach((s, i) => T(g, A.px(i + 1), A.py(s.m) - 8, fmt(s.m, 1), 'tm ts', { 'text-anchor': 'middle', 'font-weight': 700 }));
+      panelLines(panel, 650, 70, [['Means only', 't', 700], ['bars start at 20 g, not at 0', 'tm ts'], null, ['The ranking looks certain.', 'tm ts', 700, col(PAL.red)], ['Nothing shows how much the', 'tm ts'], ['means would change if the', 'tm ts'], ['experiment were repeated.', 'tm ts']]);
+    }
+    const one = (key, lab, f) => { pts(A, S0); S0.forEach((s, i) => bar(A, i + 1, s.m, f(s), COLS[key])); title(g, 40, 22, `Mean ± ${lab} (n = ${N0}); grey dots are the plants`); };
+    if (k === 1) { one('sd', 'standard deviation (SD)', s => s.s); panelLines(panel, 650, 70, [['± 1 SD', 't', 700, col(COLS.sd)], ['describes the spread of the data', 'tm ts'], [`SD of control: ${fmt(S0[0].s, 1)} g`, 'tm ts', 700], null, ['About two thirds of the plants lie', 'tm ts'], ['within ± 1 SD of the mean. SD does', 'tm ts'], ['not shrink as n grows.', 'tm ts']]); }
+    if (k === 2) { one('se', 'standard error (SE)', s => s.se); panelLines(panel, 650, 70, [['± 1 SE', 't', 700, col(COLS.se)], ['describes uncertainty of the mean', 'tm ts'], [`SE = SD ÷ √n = ${fmt(S0[0].s, 1)} ÷ √${N0} = ${fmt(S0[0].se, 1)} g`, 'tm ts', 700], null, ['Same data, bars ' + fmt(S0[0].s / S0[0].se, 1) + '× shorter.', 'tm ts'], ['± 1 SE is only a 68 % interval', 'tm ts'], ['for large n.', 'tm ts']]); }
+    if (k === 3) {
+      one('ci', '95 % confidence interval (CI)', s => s.ci);
+      const D = diff(S0, 0, 2, N0), ov = (S0[0].m + S0[0].ci) - (S0[2].m - S0[2].ci);
+      panelLines(panel, 650, 70, [['± 95 % CI', 't', 700, col(COLS.ci)], [`= t × SE = ${fmt(S0[0].tq, 2)} × ${fmt(S0[0].se, 1)} = ${fmt(S0[0].ci, 1)} g`, 'tm ts', 700], null, ['Control vs B:', 'tm ts', 700], [ov > 0 ? `the CIs overlap by ${fmt(ov, 1)} g,` : `the CIs are ${fmt(-ov, 1)} g apart,`, 'tm ts'], [`but the CI of the difference`, 'tm ts'], [`is ${fmt(D.lo, 1)} to ${fmt(D.hi, 1)} g`, 'tm ts', 700, D.lo > 0 ? col(PAL.green) : col(PAL.red)], [D.lo > 0 ? '(it excludes 0)' : '(it includes 0)', 'tm ts']]);
+    }
+    if (k === 4) {
+      const n = prm.P.n, SS = stats(n);
+      title(g, 40, 22, `n = ${n} per group: SD (orange), SE (blue) and 95 % CI (purple) side by side`);
+      pts(A, SS); SS.forEach((s, i) => { bar(A, i + 0.78, s.m, s.s, COLS.sd, 6); bar(A, i + 1, s.m, s.se, COLS.se, 6); bar(A, i + 1.22, s.m, s.ci, COLS.ci, 6); });
+      const D = diff(SS, 0, 2, n);
+      panelLines(panel, 650, 70, [['Your turn: change n', 't', 700], [`control SD: ${fmt(SS[0].s, 1)} g`, 'tm ts', 700, col(COLS.sd)], [`control SE: ${fmt(SS[0].se, 2)} g`, 'tm ts', 700, col(COLS.se)], [`control 95 % CI: ± ${fmt(SS[0].ci, 2)} g`, 'tm ts', 700, col(COLS.ci)], [`(t = ${fmt(SS[0].tq, 2)})`, 'tm ts'], null, [`B − control: ${fmt(D.d, 1)} g`, 'tm ts'], [`95 % CI ${fmt(D.lo, 1)} to ${fmt(D.hi, 1)} g`, 'tm ts', 700, D.lo > 0 ? col(PAL.green) : col(PAL.red)]]);
+    }
+  }
+  function text(k) {
+    const D = diff(S0, 0, 2, N0), OV = (S0[0].m + S0[0].ci) - (S0[2].m - S0[2].ci), n = prm.P.n, SS = stats(n), DU = diff(SS, 0, 2, n);
+    return ([
+      { h: 'A mean without uncertainty', p: `Three groups of ${N0} plants received different fertilisers. The means (${S0.map(s => fmt(s.m, 1)).join(', ')} g) suggest a clear ranking. But ${N0} plants per group is a small sample: a repeated experiment would give different means.` },
+      { h: 'Error bar type 1: standard deviation', p: `The standard deviation describes how much individual plants vary (${fmt(S0[0].s, 1)} g in the control group). It is a property of the data, not of the mean, and would stay about the same with more plants.` },
+      { h: 'Error bar type 2: standard error', p: `The standard error of the mean, SD ÷ √n, describes how precisely the mean is known. With n = ${N0} it is ${fmt(S0[0].s / S0[0].se, 1)} times shorter than the SD. The same data can therefore be drawn with very different bars: always say which one you show.` },
+      { h: 'Error bar type 3: 95 % confidence interval', p: `A 95 % CI is t × SE wide on each side (t = ${fmt(S0[0].tq, 2)} for n = ${N0}). Overlapping CIs do not mean “no difference”: ${D.lo > 0 && OV > 0 ? `here the control and B intervals overlap by ${fmt(OV, 1)} g, but the CI of their difference, ${fmt(D.lo, 1)} to ${fmt(D.hi, 1)} g, excludes zero` : `the right comparison is the CI of the difference, here ${fmt(D.lo, 1)} to ${fmt(D.hi, 1)} g`}.` },
+      { h: 'Your turn', p: `With n = ${n}: SD ${fmt(SS[0].s, 1)} g, SE ${fmt(SS[0].se, 2)} g, 95 % CI ± ${fmt(SS[0].ci, 2)} g. The difference B − control is ${fmt(DU.d, 1)} g (95 % CI ${fmt(DU.lo, 1)} to ${fmt(DU.hi, 1)} g). SE and CI shrink with √n; SD does not.` }
+    ])[k];
+  }
+  CSV.fig1 = () => 'group,plant,yield_g\n' + POOL.map((p, i) => p.slice(0, prm.P.n).map((v, j) => `${NAMES[i]},${j + 1},${v.toFixed(2)}`).join('\n')).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 2: show the distribution, not only a summary ============================ */
+function initFig2() {
+  const fig = document.getElementById('fig2'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { bw: v => fmt(v, 1) + ' units' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const NAMES = ['Symmetric', 'Skewed', 'Two groups', 'Outliers'], N = 60;
+  const D = (() => { const r = rng(2201); const raw = [Array.from({ length: N }, () => gauss(r)), Array.from({ length: N }, () => Math.exp(0.8 * gauss(r))), Array.from({ length: N }, (_, i) => (i % 2 ? 1 : -1) + 0.32 * gauss(r)), Array.from({ length: N }, (_, i) => i < 4 ? (i % 2 ? 1 : -1) * (3 + r()) : 0.4 * gauss(r))]; return raw.map(a => { const m = mean(a), s = sdv(a); return a.map(v => 20 + 4 * (v - m) / s); }); })();
+  const JIT = (() => { const r = rng(2202); return Array.from({ length: N }, () => r() - 0.5); })();
+  const SIL = D.map(silverman);
+  const box = a => { const s = sortN(a), q1 = quant(s, 0.25), q2 = quant(s, 0.5), q3 = quant(s, 0.75), i = q3 - q1; const lo = s.find(v => v >= q1 - 1.5 * i), hi = [...s].reverse().find(v => v <= q3 + 1.5 * i); return { q1, q2, q3, lo, hi, out: [...s].filter(v => v < lo || v > hi) }; };
+  const BX = D.map(box);
+  const state = k => ({ k });
+  const ALL = D.flat(), YR = [Math.floor(Math.min(...ALL)) - 2, Math.ceil(Math.max(...ALL)) + 2];
+  function axes() { const A = plotAxes(g, { x0: 80, y0: 50, w: 500, h: 300, xr: [0.4, 4.6], yr: YR, yt: [5, 10, 15, 20, 25, 30, 35, 40, 45].filter(v => v > YR[0] && v < YR[1]), yl: 'measured value' }); NAMES.forEach((n, i) => T(g, A.px(i + 1), 372, n, 'tm ts', { 'text-anchor': 'middle', 'font-weight': 700, fill: col(C3[i]) })); return A; }
+  function dots(A, i, w = 0.32, r = 2.6, op = 0.55) { D[i].forEach((v, j) => S(g, 'circle', { cx: A.px(i + 1 + w * JIT[j]), cy: A.py(v), r, fill: col(C3[i]), 'fill-opacity': op })); }
+  function violin(A, i, bw) { const f = kde(D[i], bw), ys = Array.from({ length: 161 }, (_, q) => YR[0] + (YR[1] - YR[0]) * q / 160), fs = ys.map(f), fm = Math.max(...fs), hw = 0.42 * (A.px(2) - A.px(1)); const xc = A.px(i + 1), a = fs.findIndex(v => v > 0.004 * fm), b = fs.length - 1 - [...fs].reverse().findIndex(v => v > 0.004 * fm), idx = ys.map((_, q) => q).filter(q => q >= a && q <= b); const L = idx.map(q => `${(xc - hw * fs[q] / fm).toFixed(1)},${A.py(ys[q]).toFixed(1)}`), R = idx.map(q => `${(xc + hw * fs[q] / fm).toFixed(1)},${A.py(ys[q]).toFixed(1)}`).reverse(); S(g, 'path', { d: 'M' + L.join('L') + 'L' + R.join('L') + 'Z', fill: col(C3[i]), 'fill-opacity': 0.3, stroke: col(C3[i]), 'stroke-width': 1.5, 'clip-path': A.clip }); return countModes(f, YR[0], YR[1]); }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const A = axes();
+    if (k === 0) {
+      title(g, 40, 22, `Four samples (n = ${N} each): mean ± 1 SD`);
+      D.forEach((a, i) => { const m = mean(a), sd = sdv(a); S(g, 'rect', { x: A.px(i + 1) - 35, y: A.py(m), width: 70, height: A.py(YR[0]) - A.py(m), fill: col(C3[i]), 'fill-opacity': 0.7 }); S(g, 'line', { x1: A.px(i + 1), x2: A.px(i + 1), y1: A.py(m - sd), y2: A.py(m + sd), stroke: 'currentColor', 'stroke-width': 2 }); [m - sd, m + sd].forEach(v => S(g, 'line', { x1: A.px(i + 1) - 10, x2: A.px(i + 1) + 10, y1: A.py(v), y2: A.py(v), stroke: 'currentColor', 'stroke-width': 2 })); });
+      panelLines(panel, 650, 70, [['Bar chart with error bars', 't', 700], [`means: ${D.map(a => fmt(mean(a), 1)).join(', ')}`, 'tm ts'], [`SDs: ${D.map(a => fmt(sdv(a), 1)).join(', ')}`, 'tm ts'], null, ['Four identical summaries.', 'tm ts', 700, col(PAL.red)], ['Are the samples alike?', 'tm ts', 700, col(PAL.red)]]);
+    }
+    if (k === 1) {
+      title(g, 40, 22, 'Box plots: median, quartiles, whiskers to 1.5 × IQR, outlying points');
+      BX.forEach((b, i) => { const x = A.px(i + 1), w = 30; S(g, 'rect', { x: x - w, y: A.py(b.q3), width: 2 * w, height: A.py(b.q1) - A.py(b.q3), fill: col(C3[i]), 'fill-opacity': 0.3, stroke: col(C3[i]), 'stroke-width': 1.8 }); S(g, 'line', { x1: x - w, x2: x + w, y1: A.py(b.q2), y2: A.py(b.q2), stroke: col(C3[i]), 'stroke-width': 3 }); [[b.q3, b.hi], [b.q1, b.lo]].forEach(([a, c]) => { S(g, 'line', { x1: x, x2: x, y1: A.py(a), y2: A.py(c), stroke: col(C3[i]), 'stroke-width': 1.8 }); S(g, 'line', { x1: x - 12, x2: x + 12, y1: A.py(c), y2: A.py(c), stroke: col(C3[i]), 'stroke-width': 1.8 }); }); b.out.forEach(v => S(g, 'circle', { cx: x, cy: A.py(v), r: 3.5, fill: 'none', stroke: col(C3[i]), 'stroke-width': 1.5 })); });
+      panelLines(panel, 650, 70, [['Box plots', 't', 700], ['skew and outliers become visible', 'tm ts'], null, [`medians: ${BX.map(b => fmt(b.q2, 1)).join(', ')}`, 'tm ts'], [`outlying points: ${BX.map(b => b.out.length).join(', ')}`, 'tm ts'], null, ['But “Two groups” looks like an', 'tm ts', 700, col(PAL.red)], ['ordinary, wide sample.', 'tm ts', 700, col(PAL.red)]]);
+    }
+    if (k === 2) {
+      title(g, 40, 22, 'Strip plot: every observation, jittered sideways');
+      D.forEach((_, i) => dots(A, i, 0.45, 3.2, 0.6));
+      panelLines(panel, 650, 70, [['Show the data', 't', 700], [`${N} points per group`, 'tm ts'], null, ['The gap in “Two groups” and the', 'tm ts'], ['few extreme points in “Outliers”', 'tm ts'], ['are now obvious.', 'tm ts'], null, ['Works for tens to hundreds of', 'tm ts'], ['points; beyond that, use density.', 'tm ts']]);
+    }
+    if (k === 3 || k === 4) {
+      const bwU = k === 4 ? prm.P.bw : null;
+      title(g, 40, 22, k === 3 ? 'Violin plots: kernel density estimate (Silverman bandwidth) with the data' : `Violin plots with bandwidth ${fmt(bwU, 1)} for all groups`);
+      const modes = D.map((_, i) => violin(A, i, bwU || SIL[i])); D.forEach((_, i) => dots(A, i, 0.12, 1.8, 0.7));
+      panelLines(panel, 650, 70, [[k === 3 ? 'Density estimates' : 'Your turn: smoothing', 't', 700], [k === 3 ? `bandwidths: ${SIL.map(b => fmt(b, 1)).join(', ')}` : `bandwidth: ${fmt(bwU, 1)}`, 'tm ts'], [`peaks found: ${modes.join(', ')}`, 'tm ts', 700], null, [`“Two groups”: ${modes[2]} peak${modes[2] > 1 ? 's' : ''}`, 'tm ts', 700, modes[2] === 2 ? col(PAL.green) : col(PAL.red)], null, ['A density is an estimate too:', 'tm ts'], ['its shape depends on the', 'tm ts'], ['bandwidth chosen.', 'tm ts']]);
+    }
+  }
+  function text(k) {
+    const m2 = countModes(kde(D[2], SIL[2]), YR[0], YR[1]), bw = prm.P.bw, mu = D.map(a => countModes(kde(a, bw), YR[0], YR[1]));
+    return ([
+      { h: 'Identical means and standard deviations', p: `Four samples of ${N} values were rescaled to exactly the same mean (20) and standard deviation (4). A bar chart with error bars therefore draws four identical bars, although the samples are very different.` },
+      { h: 'Box plots show more', p: 'Box plots summarise each sample by five numbers and flag outlying points. Skew and outliers become visible, but a sample made of two separate groups still looks like one wide, ordinary sample.' },
+      { h: 'Show the observations', p: 'Plotting every value (jittered sideways so points do not overlap) reveals the gap in the two-group sample and the four extreme values in the last one. With moderate n, showing the data is the most honest display.' },
+      { h: 'Densities: smooth, but chosen', p: `A violin plot mirrors a kernel density estimate. With the common Silverman bandwidth the two-group sample shows ${m2} peak${m2 > 1 ? 's' : ''}. The density is itself an estimate whose appearance depends on a smoothing choice, so overlay the data when possible.` },
+      { h: 'Your turn', p: `Bandwidth ${fmt(bw, 1)}: peaks per group ${mu.join(', ')}. Too little smoothing invents peaks from noise; too much merges real groups.` }
+    ])[k];
+  }
+  CSV.fig2 = () => 'group,value\n' + D.map((a, i) => a.map(v => `${NAMES[i]},${v.toFixed(3)}`).join('\n')).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 3: forecasts — fan charts and sampled futures ============================ */
+function initFig3() {
+  const fig = document.getElementById('fig3'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { lev: v => v + ' % band' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const NH = 96, H = 24, Y0 = 2017, NP = 1000;
+  const HIST = (() => { const r = rng(3301), y = [Math.log(100)]; for (let t = 1; t < NH; t++) y.push(y[t - 1] + 0.004 + 0.025 * gauss(r)); return y; })();
+  const dif = HIST.slice(1).map((v, i) => v - HIST[i]), MU = mean(dif), SG = sdv(dif), YT = HIST[NH - 1];
+  const PATHS = (() => { const r = rng(3302); return Array.from({ length: NP }, () => { const p = [YT]; for (let h = 1; h <= H; h++) p.push(p[h - 1] + MU + SG * gauss(r)); return p; }); })();
+  const qband = (lev, h) => { const z = normInv(0.5 + lev / 200); return [YT + MU * h - z * SG * Math.sqrt(h), YT + MU * h + z * SG * Math.sqrt(h)]; };
+  const inside = lev => { let all = 0, end = 0; PATHS.forEach(p => { let ok = true; for (let h = 1; h <= H; h++) { const [a, b] = qband(lev, h); if (p[h] < a || p[h] > b) ok = false; } const [a, b] = qband(lev, H); if (p[H] >= a && p[H] <= b) end++; if (ok) all++; }); return { all: all / NP, end: end / NP }; };
+  const I95 = inside(95);
+  const XS = 48, VIS = HIST.slice(XS);
+  const YLO = Math.floor(Math.min(...VIS.map(Math.exp), Math.exp(qband(99, H)[0])) / 20) * 20, YHI = Math.ceil(Math.max(...VIS.map(Math.exp), Math.exp(qband(99, H)[1])) / 20) * 20, YST = YHI - YLO > 160 ? 40 : 20;
+  const state = k => ({ k });
+  const ex = Math.exp;
+  function axes() { return plotAxes(g, { x0: 80, y0: 50, w: 520, h: 300, xr: [XS, NH + H], yr: [YLO, YHI], xt: [48, 60, 72, 84, 96, 108, 120], xf: v => String(Y0 + v / 12), yt: Array.from({ length: Math.floor((YHI - YLO) / YST) + 1 }, (_, i) => YLO + i * YST), yl: 'price index', xl: 'year' }); }
+  function hist(A) { S(g, 'path', { d: VIS.map((v, t) => (t ? 'L' : 'M') + A.px(t + XS).toFixed(1) + ',' + A.py(ex(v)).toFixed(1)).join(''), fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8 }); S(g, 'line', { x1: A.px(NH - 1), x2: A.px(NH - 1), y1: A.py(YLO), y2: A.py(YHI), stroke: 'currentColor', 'stroke-dasharray': '3 3', 'stroke-opacity': 0.5 }); T(g, A.px(NH - 1) + 5, A.py(YHI) + 16, 'forecast →', 'tm ts'); }
+  const val = v => ex(v);
+  function band(A, lev, op, c = PAL.blue) { const up = [], lo = []; for (let h = 0; h <= H; h++) { const [a, b] = h ? qband(lev, h) : [YT, YT]; up.push(`${A.px(NH - 1 + h).toFixed(1)},${A.py(val(b)).toFixed(1)}`); lo.push(`${A.px(NH - 1 + h).toFixed(1)},${A.py(val(a)).toFixed(1)}`); } S(g, 'path', { d: 'M' + up.join('L') + 'L' + lo.reverse().join('L') + 'Z', fill: col(c), 'fill-opacity': op, 'clip-path': A.clip }); }
+  function median(A) { S(g, 'path', { d: Array.from({ length: H + 1 }, (_, h) => (h ? 'L' : 'M') + A.px(NH - 1 + h).toFixed(1) + ',' + A.py(val(YT + MU * h)).toFixed(1)).join(''), fill: 'none', stroke: col(PAL.blue), 'stroke-width': 2.5, 'stroke-dasharray': '6 3' }); }
+  function path(A, p, c, op, w = 1) { S(g, 'path', { d: p.map((v, h) => (h ? 'L' : 'M') + A.px(NH - 1 + h).toFixed(1) + ',' + A.py(val(v)).toFixed(1)).join(''), fill: 'none', stroke: c, 'stroke-width': w, 'stroke-opacity': op, 'clip-path': A.clip }); }
+  const outOf = (p, lev) => { for (let h = 1; h <= H; h++) { const [a, b] = qband(lev, h); if (p[h] < a || p[h] > b) return true; } return false; };
+  const endQ = lev => qband(lev, H).map(val);
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const A = axes(); hist(A);
+    const f24 = val(YT + MU * H);
+    if (k === 0) {
+      title(g, 40, 22, 'A price index and a two-year point forecast');
+      median(A);
+      panelLines(panel, 650, 70, [['Point forecast only', 't', 700], [`last value: ${fmt(val(YT), 1)}`, 'tm ts'], [`forecast for ${Y0 + 10}: ${fmt(f24, 1)}`, 'tm ts', 700], null, ['A single line suggests the future', 'tm ts', 700, col(PAL.red)], ['is known to one decimal place.', 'tm ts', 700, col(PAL.red)]]);
+    }
+    if (k === 1) {
+      title(g, 40, 22, 'Fan chart: central 50 %, 80 % and 95 % prediction intervals');
+      band(A, 95, 0.15); band(A, 80, 0.2); band(A, 50, 0.3); median(A);
+      const [a, b] = endQ(95), [c, d] = endQ(50);
+      panelLines(panel, 650, 70, [['Fan chart', 't', 700], ['darker = more likely', 'tm ts'], null, [`in two years, 50 %: ${fmt(c, 0)}–${fmt(d, 0)}`, 'tm ts', 700], [`95 %: ${fmt(a, 0)}–${fmt(b, 0)}`, 'tm ts', 700], null, ['The fan widens with √(horizon):', 'tm ts'], ['monthly changes add up.', 'tm ts'], [`(σ = ${fmt(100 * SG, 1)} % per month, from history)`, 'tm ts']]);
+    }
+    if (k === 2) {
+      title(g, 40, 22, 'Twenty sampled futures from the same model');
+      band(A, 95, 0.1); PATHS.slice(0, 20).forEach((p, i) => path(A, p, col(C3[i % 6]), 0.85, 1.3));
+      panelLines(panel, 650, 70, [['Sampled paths (spaghetti)', 't', 700], ['each line is one possible future', 'tm ts'], null, ['Paths wiggle and cross: real', 'tm ts'], ['futures are not smooth like the', 'tm ts'], ['median line or the band edges.', 'tm ts'], null, ['Paths show joint behaviour,', 'tm ts'], ['e.g. “a fall, then a recovery”.', 'tm ts']]);
+    }
+    if (k === 3 || k === 4) {
+      const lev = k === 3 ? 95 : prm.P.lev, I = k === 3 ? I95 : inside(lev);
+      title(g, 40, 22, k === 3 ? '200 sampled paths: red ones leave the 95 % band at least once' : `${lev} % band and 200 sampled paths`);
+      band(A, lev, 0.2); PATHS.slice(0, 200).forEach(p => { const o = outOf(p, lev); path(A, p, o ? col(PAL.red) : col(PAL.grey), o ? 0.55 : 0.3, 0.8); });
+      panelLines(panel, 650, 70, [[k === 3 ? 'Pointwise ≠ whole path' : 'Your turn: band level', 't', 700], [`of ${NP} paths, in month 24:`, 'tm ts'], [`${fmt(100 * I.end, 0)} % inside the band`, 'tm ts', 700], ['for all 24 months:', 'tm ts'], [`${fmt(100 * I.all, 0)} % inside the band`, 'tm ts', 700, col(PAL.red)], null, ['A fan chart gives ranges for each', 'tm ts'], ['month separately, not a corridor', 'tm ts'], ['that contains the whole future.', 'tm ts']]);
+    }
+  }
+  function text(k) {
+    const [a, b] = endQ(95), lev = prm.P.lev, I = inside(lev);
+    return ([
+      { h: 'A forecast without uncertainty', p: `A monthly price index is extrapolated two years ahead with a random-walk-with-drift model fitted to its history. As a single line, the forecast (${fmt(val(YT + MU * H), 1)} in ${Y0 + 10}) looks far more certain than the model claims.` },
+      { h: 'The fan chart', p: `Shading nested prediction intervals, darker towards the centre, shows how the uncertainty grows with the horizon. In two years the 95 % interval spans ${fmt(a, 0)} to ${fmt(b, 0)}. Fan charts were popularised by the Bank of England’s inflation forecasts.` },
+      { h: 'Spaghetti: possible futures', p: 'Drawing paths sampled from the model shows what individual futures look like: they wiggle, cross and may fall before rising. A band hides this joint behaviour because it summarises every month separately.' },
+      { h: 'A 95 % band is not a 95 % corridor', p: `In month 24, ${fmt(100 * I95.end, 0)} % of ${NP} simulated paths lie inside the 95 % band, as designed. But only ${fmt(100 * I95.all, 0)} % stay inside it for all 24 months. A band that should contain whole paths must be wider (a simultaneous band).` },
+      { h: 'Your turn', p: `${lev} % band: ${fmt(100 * I.end, 0)} % of paths inside at month 24, ${fmt(100 * I.all, 0)} % inside for all months. (Uncertainty about the drift and volatility themselves is ignored here; including it would widen the fan.)` }
+    ])[k];
+  }
+  CSV.fig3 = () => 'month,' + 'history_or_path1,' + Array.from({ length: 9 }, (_, i) => 'path' + (i + 2)).join(',') + '\n' + HIST.map((v, t) => `${t},${val(v).toFixed(3)}`).join('\n') + '\n' + Array.from({ length: H }, (_, h) => `${NH + h},` + PATHS.slice(0, 10).map(p => val(p[h + 1]).toFixed(3)).join(',')).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 4: hypothetical outcome plots ============================ */
+function initFig4() {
+  const fig = document.getElementById('fig4'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { gap: v => '+' + v + ' units', sd: v => v + ' units' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const MA = 100, GAP0 = 8, SD0 = 15, ND = 1000, NDAYS = 50;
+  const Z = (() => { const r = rng(4401); return Array.from({ length: ND }, () => [gauss(r), gauss(r)]); })();
+  const draws = (gap, sd) => Z.map(([a, b]) => [MA + sd * a, MA + gap + sd * b]);
+  const pSim = (gap, sd) => draws(gap, sd).filter(([a, b]) => b > a).length / ND;
+  const pEx = (gap, sd) => normCdf(gap / (sd * Math.SQRT2));
+  const DAYS = draws(GAP0, SD0).slice(0, NDAYS), mA = mean(DAYS.map(d => d[0])), mB = mean(DAYS.map(d => d[1])), sA = sdv(DAYS.map(d => d[0])), sB = sdv(DAYS.map(d => d[1])), tq = tInv(0.975, NDAYS - 1);
+  const state = k => ({ k });
+  const CA = PAL.orange, CB = PAL.blue;
+  function ebar(A, x, m, h, c) { S(g, 'rect', { x: A.px(x) - 32, y: A.py(m), width: 64, height: A.py(A.o.yr[0]) - A.py(m), fill: col(c), 'fill-opacity': 0.55 }); S(g, 'line', { x1: A.px(x), x2: A.px(x), y1: A.py(m - h), y2: A.py(m + h), stroke: 'currentColor', 'stroke-width': 2.2 }); [m - h, m + h].forEach(v => S(g, 'line', { x1: A.px(x) - 10, x2: A.px(x) + 10, y1: A.py(v), y2: A.py(v), stroke: 'currentColor', 'stroke-width': 2.2 })); }
+  function frames(x0, y0, D, nc, fw, fh) { D.forEach(([a, b], i) => { const x = x0 + (i % nc) * (fw + 8), y = y0 + Math.floor(i / nc) * (fh + 26), sc = v => y + fh - clamp((v - 40) / 140, 0, 1) * fh, win = b > a; S(g, 'rect', { x, y, width: fw, height: fh, fill: win ? col(PAL.green) : col(PAL.grey), 'fill-opacity': win ? 0.1 : 0.06, stroke: win ? col(PAL.green) : 'currentColor', 'stroke-opacity': win ? 0.8 : 0.25 }); S(g, 'rect', { x: x + fw * 0.15, y: sc(a), width: fw * 0.3, height: y + fh - sc(a), fill: col(CA) }); S(g, 'rect', { x: x + fw * 0.55, y: sc(b), width: fw * 0.3, height: y + fh - sc(b), fill: col(CB) }); T(g, x + fw / 2, y + fh + 15, `day ${i + 1}`, 'tm ts', { 'text-anchor': 'middle', 'font-size': 11 }); }); }
+  function names(A) { T(g, A.px(1), A.py(A.o.yr[0]) + 20, 'Line A', 'tm ts', { 'text-anchor': 'middle', 'font-weight': 700, fill: col(CA) }); T(g, A.px(2), A.py(A.o.yr[0]) + 20, 'Line B', 'tm ts', { 'text-anchor': 'middle', 'font-weight': 700, fill: col(CB) }); }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, `Daily output of two production lines over ${NDAYS} days: mean ± 1 SD`);
+      const A = plotAxes(g, { x0: 120, y0: 50, w: 300, h: 290, xr: [0.4, 2.6], yr: [40, 160], yt: [40, 70, 100, 130, 160], yl: 'units per day' }); names(A);
+      ebar(A, 1, mA, sA, CA); ebar(A, 2, mB, sB, CB);
+      panelLines(panel, 650, 70, [['Error bars', 't', 700], [`A: ${fmt(mA, 1)} ± ${fmt(sA, 1)}`, 'tm ts', 700, col(CA)], [`B: ${fmt(mB, 1)} ± ${fmt(sB, 1)}`, 'tm ts', 700, col(CB)], null, ['Question: on a random day, how', 'tm ts', 700], ['likely is B to produce more?', 'tm ts', 700], null, ['Error bars make the reader', 'tm ts'], ['imagine the answer.', 'tm ts']]);
+    }
+    if (k === 1) {
+      title(g, 40, 22, 'Hypothetical outcomes: 12 random days, one frame each (an animation shows them in turn)');
+      frames(40, 60, DAYS.slice(0, 12), 6, 88, 120);
+      const w = DAYS.slice(0, 12).filter(([a, b]) => b > a).length;
+      panelLines(panel, 650, 70, [['Hypothetical outcome plot', 't', 700], ['each frame: one possible day', 'tm ts'], ['green frame: B produced more', 'tm ts', 700, col(PAL.green)], null, [`B wins in ${w} of 12 frames`, 'tm ts', 700], null, ['Counting frames turns a', 'tm ts'], ['probability into frequencies,', 'tm ts'], ['which people judge more easily.', 'tm ts']]);
+    }
+    if (k === 2) {
+      title(g, 40, 22, `Difference B − A in ${ND} simulated days`);
+      const D = draws(GAP0, SD0).map(([a, b]) => b - a), bins = Array.from({ length: 30 }, () => 0); D.forEach(d => { const i = Math.floor((d + 75) / 5); if (i >= 0 && i < 30) bins[i]++; }); const m = Math.max(...bins);
+      const A = plotAxes(g, { x0: 80, y0: 50, w: 500, h: 290, xr: [-75, 75], yr: [0, m * 1.1], xt: [-75, -50, -25, 0, 25, 50, 75], yt: [0, Math.round(m / 2), m], xl: 'B − A (units)', yl: 'days' });
+      bins.forEach((b, i) => { const x = -75 + 5 * i; S(g, 'rect', { x: A.px(x) + 0.5, y: A.py(b), width: A.px(5) - A.px(0) - 1, height: A.py(0) - A.py(b), fill: x >= 0 ? col(PAL.green) : col(PAL.grey), 'fill-opacity': 0.75 }); });
+      panelLines(panel, 650, 70, [['Count the outcomes', 't', 700], [`B > A on ${fmt(100 * pSim(GAP0, SD0), 0)} % of simulated days`, 'tm ts', 700, col(PAL.green)], [`exact: Φ(gap ÷ (σ√2)) = ${fmt(100 * pEx(GAP0, SD0), 0)} %`, 'tm ts'], null, ['B is better on average, but', 'tm ts'], [`loses on ${fmt(100 * (1 - pSim(GAP0, SD0)), 0)} % of days.`, 'tm ts', 700]]);
+    }
+    if (k === 3) {
+      title(g, 40, 22, 'Same data: ± 1 SD (outcomes) vs 95 % CI of the mean (estimate)');
+      const A = plotAxes(g, { x0: 80, y0: 72, w: 240, h: 270, xr: [0.4, 2.6], yr: [40, 160], yt: [40, 70, 100, 130, 160], yl: 'units per day' }); names(A); ebar(A, 1, mA, sA, CA); ebar(A, 2, mB, sB, CB); T(g, 200, 52, '± 1 SD', 'tm ts', { 'text-anchor': 'middle', 'font-weight': 700 });
+      const B = plotAxes(g, { x0: 380, y0: 72, w: 240, h: 270, xr: [0.4, 2.6], yr: [40, 160], yt: [40, 70, 100, 130, 160] }); names(B); ebar(B, 1, mA, tq * sA / Math.sqrt(NDAYS), CA); ebar(B, 2, mB, tq * sB / Math.sqrt(NDAYS), CB); T(g, 500, 52, '± 95 % CI of the mean', 'tm ts', { 'text-anchor': 'middle', 'font-weight': 700 });
+      panelLines(panel, 650, 70, [['Two kinds of uncertainty', 't', 700], [`CI half-widths: ${fmt(tq * sA / Math.sqrt(NDAYS), 1)} and ${fmt(tq * sB / Math.sqrt(NDAYS), 1)}`, 'tm ts'], null, ['Narrow CIs: we are fairly sure', 'tm ts'], ['that B’s average is higher.', 'tm ts'], ['Wide SDs: on a single day B', 'tm ts'], [`still loses ${fmt(100 * (1 - pEx(GAP0, SD0)), 0)} % of the time.`, 'tm ts', 700, col(PAL.red)]]);
+    }
+    if (k === 4) {
+      const gap = prm.P.gap, sd = prm.P.sd, D = draws(gap, sd);
+      title(g, 40, 22, `Gap ${gap}, SD ${sd}: error bars and 12 hypothetical days`);
+      const A = plotAxes(g, { x0: 80, y0: 50, w: 170, h: 290, xr: [0.4, 2.6], yr: [40, 160], yt: [40, 70, 100, 130, 160], yl: 'units per day' }); names(A); ebar(A, 1, MA, sd, CA); ebar(A, 2, MA + gap, sd, CB);
+      frames(280, 60, D.slice(0, 12), 4, 70, 85);
+      panelLines(panel, 650, 70, [['Your turn', 't', 700], [`B wins ${D.slice(0, 12).filter(([a, b]) => b > a).length} of 12 frames`, 'tm ts', 700], [`simulated P(B > A): ${fmt(100 * pSim(gap, sd), 0)} %`, 'tm ts', 700, col(PAL.green)], [`exact P(B > A): ${fmt(100 * pEx(gap, sd), 0)} %`, 'tm ts']]);
+    }
+  }
+  function text(k) {
+    const gap = prm.P.gap, sd = prm.P.sd;
+    return ([
+      { h: 'How likely is B to beat A?', p: `Two production lines are compared over ${NDAYS} days. Line B has a higher mean (${fmt(mB, 1)} vs ${fmt(mA, 1)}), but the daily spread (SD ≈ ${fmt((sA + sB) / 2, 0)}) is larger than the gap. From error bars alone, readers have to imagine how often B actually wins.` },
+      { h: 'Hypothetical outcome plots', p: 'A hypothetical outcome plot (HOP) shows one random draw per frame, usually as an animation. Readers see outcomes instead of a summary, and can estimate a probability by counting how often B is higher.' },
+      { h: 'Frequencies answer the question', p: `Over ${ND} simulated days B produces more on ${fmt(100 * pSim(GAP0, SD0), 0)} % of them, close to the exact ${fmt(100 * pEx(GAP0, SD0), 0)} % for two normal distributions. That is far from the certainty that two bars of different height can suggest.` },
+      { h: 'Uncertainty of the mean vs of outcomes', p: `Confidence intervals of the means are ${fmt(Math.sqrt(NDAYS) / tq, 1)} times narrower than the SDs. They answer “is B better on average?” (probably yes), not “will B do better tomorrow?” (only ${fmt(100 * pEx(GAP0, SD0), 0)} % of the time). Label which uncertainty a chart shows.` },
+      { h: 'Your turn', p: `Gap ${gap}, SD ${sd}: B beats A with probability ${fmt(100 * pEx(gap, sd), 0)} % (simulated ${fmt(100 * pSim(gap, sd), 0)} %).` }
+    ])[k];
+  }
+  CSV.fig4 = () => 'day,line_A,line_B\n' + draws(prm.P.gap, prm.P.sd).map(([a, b], i) => `${i + 1},${a.toFixed(2)},${b.toFixed(2)}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 5: uncertainty on maps ============================ */
+function initFig5() {
+  const fig = document.getElementById('fig5'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { n: v => v + ' wells' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const NX = 60, NY = 40, WX = 1.5, WY = 1, ELL = 0.15;
+  const truth = (x, y) => 5 + 2 * Math.sin(3 * x + 1) * Math.cos(2.5 * y) + 3.5 * Math.exp(-((x - 1.15) ** 2 + (y - 0.35) ** 2) / 0.02);
+  const PTS = (() => { const r = rng(5501), P = []; while (P.length < 60) { const x = P.length % 10 < 8 ? 0.05 + 0.65 * r() : 0.05 + 1.4 * r(), y = 0.05 + 0.9 * r(); if (Math.hypot(x - 1.15, y - 0.35) < 0.3) continue; P.push({ x, y, v: truth(x, y) + 0.15 * gauss(r) }); } return P; })();
+  const TRUE = Float32Array.from({ length: NX * NY }, (_, p) => truth((p % NX + 0.5) / NX * WX, (Math.floor(p / NX) + 0.5) / NY * WY));
+  function inv(M) { const n = M.length, A = M.map((r, i) => [...r, ...Array.from({ length: n }, (_, j) => +(i === j))]); for (let c = 0; c < n; c++) { let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; [A[c], A[p]] = [A[p], A[c]]; const d = A[c][c]; for (let j = 0; j < 2 * n; j++) A[c][j] /= d; for (let r = 0; r < n; r++) if (r !== c) { const f = A[r][c]; if (f) for (let j = 0; j < 2 * n; j++) A[r][j] -= f * A[c][j]; } } return A.map(r => r.slice(n)); }
+  const CACHE = {};
+  function krig(n) {
+    if (CACHE[n]) return CACHE[n];
+    const P = PTS.slice(0, n), m = mean(P.map(p => p.v)), s2 = Math.max(1, sdv(P.map(p => p.v)) ** 2), kf = d2 => s2 * Math.exp(-d2 / (2 * ELL * ELL));
+    const K = P.map((a, i) => P.map((b, j) => kf((a.x - b.x) ** 2 + (a.y - b.y) ** 2) + (i === j ? 0.02 * s2 : 0))), Ki = inv(K), al = Ki.map(r => r.reduce((s, v, j) => s + v * (P[j].v - m), 0));
+    const mu = new Float32Array(NX * NY), sd = new Float32Array(NX * NY);
+    for (let p = 0; p < NX * NY; p++) { const x = (p % NX + 0.5) / NX * WX, y = (Math.floor(p / NX) + 0.5) / NY * WY, kv = P.map(q => kf((x - q.x) ** 2 + (y - q.y) ** 2)); let mm = m, vv = s2; for (let i = 0; i < n; i++) { mm += kv[i] * al[i]; let t = 0; for (let j = 0; j < n; j++) t += Ki[i][j] * kv[j]; vv -= kv[i] * t; } mu[p] = mm; sd[p] = Math.sqrt(Math.max(vv, 0)); }
+    let e = 0, cov = 0; for (let p = 0; p < NX * NY; p++) { e += (mu[p] - TRUE[p]) ** 2; if (Math.abs(mu[p] - TRUE[p]) <= 2 * sd[p]) cov++; }
+    return CACHE[n] = { P, mu, sd, s: Math.sqrt(s2), rms: Math.sqrt(e / (NX * NY)), cov: cov / (NX * NY), msd: mean(Array.from(sd)) };
+  }
+  const R0 = krig(25);
+  const VL = 1, VH = 10, vt = v => clamp((v - VL) / (VH - VL), 0, 1), WH = [235, 235, 235];
+  const SDMAX = 2.5, ut = s => clamp(s / SDMAX, 0, 1);
+  const cWhite = (v, s) => lerpC(BM.cmap('viridis', vt(v)), WH, 0.85 * ut(s));
+  const cVsup = (v, s) => { const ul = Math.min(3, Math.floor(ut(s) * 4)), nc = [8, 4, 2, 1][ul], t = nc === 1 ? 0.5 : (Math.min(nc - 1, Math.floor(vt(v) * nc)) + 0.5) / nc; return lerpC(BM.cmap('viridis', t), WH, 0.22 * ul); };
+  const hot = [1.15, 0.35];
+  const state = k => ({ k });
+  function map(x0, y0, w, h, f, R, lab, opt = {}) { pixImage(g, x0, y0, w, h).set(NX, NY, p => f(p)); S(g, 'rect', { x: x0, y: y0, width: w, height: h, class: 'nofill sm' }); if (lab) T(g, x0, y0 - 6, lab, 'tm ts', { 'font-weight': 700 }); if (R && !opt.noPts) R.P.forEach(q => S(g, 'circle', { cx: x0 + q.x / WX * w, cy: y0 + q.y / WY * h, r: opt.r || 3, fill: 'white', stroke: 'black', 'stroke-width': 1.2 })); }
+  function vbar(x0, y0, w, lab) { for (let i = 0; i < 60; i++) S(g, 'rect', { x: x0 + i * w / 60, y: y0, width: w / 60 + 0.3, height: 9, fill: rgbStr(BM.cmap('viridis', i / 59)) }); T(g, x0, y0 + 22, String(VL), 'tm ts'); T(g, x0 + w, y0 + 22, VH + ' ' + lab, 'tm ts', { 'text-anchor': 'end' }); }
+  function legend2(x0, y0, fn, lab) { const cw = 18, ch = 14; T(g, x0, y0 - 22, lab, 'tm ts', { 'font-weight': 700 }); T(g, x0, y0 - 6, 'certain', 'tm ts', { 'font-size': 11 }); for (let u = 0; u < 4; u++) for (let i = 0; i < 8; i++) S(g, 'rect', { x: x0 + i * cw, y: y0 + u * ch, width: cw, height: ch, fill: rgbStr(fn(VL + (i + 0.5) / 8 * (VH - VL), (u + 0.5) / 4 * SDMAX)) }); T(g, x0, y0 + 4 * ch + 14, 'uncertain', 'tm ts', { 'font-size': 11 }); T(g, x0, y0 + 4 * ch + 30, 'low value → high', 'tm ts', { 'font-size': 11 }); }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, `Nitrate concentration interpolated from ${R0.P.length} wells (kriging)`);
+      map(40, 50, 420, 280, p => BM.cmap('viridis', vt(R0.mu[p])), R0, null); vbar(40, 350, 260, 'mg/L');
+      panelLines(panel, 650, 70, [['Interpolated value only', 't', 700], ['white dots: wells', 'tm ts'], null, ['Every pixel looks equally', 'tm ts', 700, col(PAL.red)], ['trustworthy, including the', 'tm ts', 700, col(PAL.red)], ['empty right half.', 'tm ts', 700, col(PAL.red)]]);
+    }
+    if (k === 1) {
+      title(g, 40, 22, 'Value and uncertainty as two maps');
+      map(40, 60, 285, 190, p => BM.cmap('viridis', vt(R0.mu[p])), R0, 'estimate', { r: 2.5 }); map(345, 60, 285, 190, p => BM.cmap('grey', 1 - ut(R0.sd[p])), R0, 'standard deviation (dark = uncertain)', { r: 2.5 });
+      vbar(40, 270, 200, 'mg/L'); for (let i = 0; i < 60; i++) S(g, 'rect', { x: 345 + i * 200 / 60, y: 270, width: 200 / 60 + 0.3, height: 9, fill: rgbStr(BM.cmap('grey', 1 - i / 59)) }); T(g, 345, 292, '0', 'tm ts'); T(g, 545, 292, `≥ ${SDMAX} mg/L`, 'tm ts', { 'text-anchor': 'end' });
+      panelLines(panel, 650, 70, [['Side by side', 't', 700], ['uncertainty grows with distance', 'tm ts'], ['from the nearest well', 'tm ts'], null, [`mean SD: ${fmt(R0.msd, 2)} mg/L`, 'tm ts', 700], null, ['Correct, but the reader must', 'tm ts'], ['look back and forth to combine', 'tm ts'], ['the two maps.', 'tm ts']]);
+    }
+    if (k === 2) {
+      title(g, 40, 22, 'One map: colour fades towards white where the estimate is uncertain');
+      map(40, 50, 420, 280, p => cWhite(R0.mu[p], R0.sd[p]), R0, null); legend2(478, 250, cWhite, 'colour key');
+      panelLines(panel, 650, 70, [['Value + whiteness', 't', 700], ['hue/lightness: estimate', 'tm ts'], ['fading to white: uncertainty', 'tm ts'], null, ['Unreliable areas recede', 'tm ts'], ['instead of shouting.', 'tm ts'], null, ['Fading also lowers contrast, so', 'tm ts'], ['values there are hard to read.', 'tm ts']]);
+    }
+    if (k === 3) {
+      title(g, 40, 22, 'Value-suppressing palette: fewer colour classes where uncertainty is high');
+      map(40, 50, 420, 280, p => cVsup(R0.mu[p], R0.sd[p]), R0, null); legend2(478, 250, cVsup, 'colour key');
+      map(478, 70, 144, 96, p => BM.cmap('viridis', vt(TRUE[p])), null, 'true field', { noPts: true });
+      S(g, 'circle', { cx: 478 + hot[0] / WX * 144, cy: 70 + hot[1] / WY * 96, r: 10, fill: 'none', stroke: col(PAL.red), 'stroke-width': 2 });
+      panelLines(panel, 650, 70, [['Suppress what is not known', 't', 700], ['8, 4, 2 or 1 value classes', 'tm ts'], ['by uncertainty level', 'tm ts'], null, [`|error| ≤ 2 SD in ${fmt(100 * R0.cov, 0)} % of cells`, 'tm ts', 700], [`RMS error: ${fmt(R0.rms, 2)} mg/L`, 'tm ts'], null, ['The hotspot in the true field', 'tm ts', 700, col(PAL.red)], ['(red circle) lies where the map', 'tm ts', 700, col(PAL.red)], ['admits it does not know.', 'tm ts', 700, col(PAL.red)]]);
+    }
+    if (k === 4) {
+      const R = krig(prm.P.n);
+      title(g, 40, 22, `${R.P.length} wells: estimate faded by uncertainty`);
+      map(40, 50, 420, 280, p => cWhite(R.mu[p], R.sd[p]), R, null); legend2(478, 250, cWhite, 'colour key');
+      panelLines(panel, 650, 70, [['Your turn: number of wells', 't', 700], [`mean SD: ${fmt(R.msd, 2)} mg/L`, 'tm ts', 700], [`RMS error vs truth: ${fmt(R.rms, 2)} mg/L`, 'tm ts'], [`|error| ≤ 2 SD in ${fmt(100 * R.cov, 0)} % of cells`, 'tm ts']]);
+    }
+  }
+  function text(k) {
+    const R = krig(prm.P.n);
+    return ([
+      { h: 'An interpolated map hides its own reliability', p: `Nitrate was measured in ${R0.P.length} wells, most of them in the western part of the area. Kriging fills in every pixel, and the colour map looks equally detailed everywhere, although the eastern part rests on only a few wells.` },
+      { h: 'Map the uncertainty', p: `Kriging also gives a standard deviation for every pixel: small near wells, growing with distance from them. Shown as a separate map it is correct but hard to combine with the estimate by eye.` },
+      { h: 'Combine: fade the uncertain areas', p: 'Mixing each colour with white in proportion to its uncertainty makes reliable areas vivid and unreliable areas pale. The key becomes two-dimensional: value along one axis, uncertainty along the other.' },
+      { h: 'Value-suppressing uncertainty palette', p: `A value-suppressing palette goes further and merges colour classes as uncertainty grows, so a reader cannot read precise values that are not supported. The true field has a hotspot in the east that the wells missed; it lies in the area the palette marks as uncertain. Overall the true value is within ±2 SD of the estimate in ${fmt(100 * R0.cov, 0)} % of cells.` },
+      { h: 'Your turn', p: `With ${R.P.length} wells: mean SD ${fmt(R.msd, 2)} mg/L, RMS error ${fmt(R.rms, 2)} mg/L; the true value lies within ±2 SD in ${fmt(100 * R.cov, 0)} % of cells.` }
+    ])[k];
+  }
+  CSV.fig5 = () => 'well,x_km,y_km,nitrate_mg_per_L\n' + PTS.slice(0, prm.P.n).map((q, i) => `${i + 1},${(10 * q.x).toFixed(3)},${(10 * q.y).toFixed(3)},${q.v.toFixed(3)}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 6: decisions — quantile dotplots ============================ */
+function initFig6() {
+  const fig = document.getElementById('fig6'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { t: v => fmt(v, 1) + ' min from now', nd: v => v + ' dots' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const SH = 3, MED = 7, SL = 0.45, XM = 30;
+  const F = t => t <= SH ? 0 : normCdf((Math.log(t - SH) - Math.log(MED)) / SL);
+  const f = t => t <= SH ? 0 : normPdf((Math.log(t - SH) - Math.log(MED)) / SL) / ((t - SH) * SL);
+  const Qf = p => SH + MED * Math.exp(SL * normInv(p));
+  const TM = Qf(0.5), T10 = Qf(0.1);
+  const state = k => ({ k });
+  function axes(y0, h, yr, yl, yt) { return plotAxes(g, { x0: 80, y0, w: 520, h, xr: [0, XM], yr, xt: [0, 5, 10, 15, 20, 25, 30], yt, xl: 'minutes until the bus arrives', yl }); }
+  function vline(A, t, c, lab, y) { S(g, 'line', { x1: A.px(t), x2: A.px(t), y1: A.o.y0, y2: A.o.y0 + A.o.h, stroke: col(c), 'stroke-width': 2, 'stroke-dasharray': '5 3' }); if (lab) T(g, A.px(t) + 5, y || A.o.y0 + 14, lab, 'tm ts', { fill: col(c), 'font-weight': 700 }); }
+  function dotplot(A, n, t) { const q = Array.from({ length: n }, (_, i) => Qf((i + 0.5) / n)), bw = n <= 20 ? 1 : n <= 50 ? 0.6 : 0.45, r = (A.px(bw) - A.px(0)) / 2 - 0.4; let left = 0; const stacks = []; q.forEach(v => { const last = stacks[stacks.length - 1]; if (last && v < last.x0 + bw) last.v.push(v); else stacks.push({ x0: v, v: [v] }); }); stacks.forEach(s => { const xc = mean(s.v); s.v.forEach((v, j) => { const miss = v < t; if (miss) left++; S(g, 'circle', { cx: A.px(xc), cy: A.o.y0 + A.o.h - r - 1 - j * 2 * (r + 0.4), r, fill: miss ? col(PAL.red) : col(PAL.blue), 'fill-opacity': 0.85 }); }); }); return left; }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, 'What a transit app usually shows');
+      S(g, 'rect', { x: 170, y: 90, width: 300, height: 150, rx: 16, fill: col(PAL.blue), 'fill-opacity': 0.1, stroke: col(PAL.blue) });
+      T(g, 320, 140, 'Bus 12 → Centre', 't', { 'text-anchor': 'middle', 'font-weight': 700 }); T(g, 320, 200, `${fmt(TM, 0)} min`, 't', { 'text-anchor': 'middle', 'font-weight': 700, 'font-size': 44, fill: col(PAL.blue) });
+      panelLines(panel, 650, 70, [['A point prediction', 't', 700], [`median arrival: ${fmt(TM, 1)} min`, 'tm ts'], null, [`If you reach the stop in ${fmt(TM - 1, 0)} min,`, 'tm ts', 700], [`you miss the bus with`, 'tm ts', 700], [`probability ${fmt(100 * F(TM - 1), 0)} %.`, 'tm ts', 700, col(PAL.red)], null, ['The display gives no hint of this.', 'tm ts']]);
+    }
+    if (k === 1) {
+      title(g, 40, 22, 'Probability density of the arrival time');
+      const A = axes(60, 280, [0, 0.16], 'probability per minute', [0, 0.05, 0.1, 0.15]);
+      const pts = Array.from({ length: 301 }, (_, i) => i * XM / 300); S(g, 'path', { d: 'M' + A.px(0) + ',' + A.py(0) + pts.filter(t => t <= T10).map(t => 'L' + A.px(t).toFixed(1) + ',' + A.py(f(t)).toFixed(1)).join('') + `L${A.px(T10)},${A.py(0)}Z`, fill: col(PAL.red), 'fill-opacity': 0.35 });
+      S(g, 'path', { d: pts.map((t, i) => (i ? 'L' : 'M') + A.px(t).toFixed(1) + ',' + A.py(f(t)).toFixed(1)).join(''), fill: 'none', stroke: col(PAL.blue), 'stroke-width': 2.5 });
+      vline(A, T10, PAL.red, `${fmt(T10, 1)} min`, A.o.y0 + 30);
+      panelLines(panel, 650, 70, [['Density curve', 't', 700], ['area under the curve = probability', 'tm ts'], null, ['red area = 10 %:', 'tm ts', 700, col(PAL.red)], [`bus has come by ${fmt(T10, 1)} min`, 'tm ts', 700, col(PAL.red)], null, ['Judging areas under a curve', 'tm ts'], ['is hard for most readers.', 'tm ts']]);
+    }
+    if (k === 2) {
+      title(g, 40, 22, 'Cumulative distribution: chance that the bus has already come');
+      const A = axes(60, 280, [0, 1], 'probability', [0, 0.1, 0.25, 0.5, 0.75, 1]);
+      S(g, 'path', { d: Array.from({ length: 301 }, (_, i) => i * XM / 300).map((t, i) => (i ? 'L' : 'M') + A.px(t).toFixed(1) + ',' + A.py(F(t)).toFixed(1)).join(''), fill: 'none', stroke: col(PAL.blue), 'stroke-width': 2.5 });
+      S(g, 'path', { d: `M${A.px(0)},${A.py(0.1)}L${A.px(T10)},${A.py(0.1)}L${A.px(T10)},${A.py(0)}`, fill: 'none', stroke: col(PAL.red), 'stroke-width': 2, 'stroke-dasharray': '5 3' });
+      T(g, A.px(T10) + 6, A.py(0.04), `${fmt(T10, 1)} min`, 'tm ts', { fill: col(PAL.red), 'font-weight': 700 });
+      panelLines(panel, 650, 70, [['Cumulative curve', 't', 700], ['read risk directly on the y-axis', 'tm ts'], null, ['10 % risk of missing it →', 'tm ts', 700], [`be at the stop by ${fmt(T10, 1)} min`, 'tm ts', 700, col(PAL.red)], null, ['Accurate, but abstract: many', 'tm ts'], ['people misread cumulative', 'tm ts'], ['curves as densities.', 'tm ts']]);
+    }
+    if (k === 3 || k === 4) {
+      const n = k === 3 ? 20 : +prm.P.nd, t = k === 3 ? Qf(0.1) + 0.01 : prm.P.t;
+      title(g, 40, 22, k === 3 ? 'Quantile dotplot: 20 dots, each one a 5 % chance' : `Quantile dotplot with ${n} dots`);
+      const A = axes(140, 200, [0, 1], '', []);
+      const left = dotplot(A, n, t); vline(A, t, PAL.red, `you arrive: ${fmt(t, 1)} min`);
+      panelLines(panel, 650, 70, [[k === 3 ? 'Count the dots' : 'Your turn', 't', 700], [`each dot = ${fmt(100 / n, n > 20 ? 1 : 0)} % chance`, 'tm ts'], null, [`${left} of ${n} dots before you arrive`, 'tm ts', 700, col(PAL.red)], [`→ about ${fmt(100 * left / n, 0)} % chance to miss`, 'tm ts', 700], [`exact: ${fmt(100 * F(t), 1)} %`, 'tm ts'], null, ['Discrete outcomes are easy to', 'tm ts'], ['count, and the shape is still', 'tm ts'], ['visible.', 'tm ts']]);
+    }
+  }
+  function text(k) {
+    const t = prm.P.t, n = +prm.P.nd, nl = Array.from({ length: n }, (_, i) => Qf((i + 0.5) / n)).filter(v => v < t).length;
+    return ([
+      { h: 'A single number for an uncertain arrival', p: `A transit app shows “${fmt(TM, 0)} min”, the median prediction. Arrival times vary, and they are skewed: the bus is rarely much early but can be very late. Arriving at the stop one minute before the median still misses the bus with probability ${fmt(100 * F(TM - 1), 0)} %.` },
+      { h: 'Density: correct but hard to use', p: `A probability density shows the whole distribution. To decide when to be at the stop with at most a 10 % risk of missing the bus, the reader must find where the area to the left reaches 10 %: at ${fmt(T10, 1)} minutes.` },
+      { h: 'Cumulative curve: read the risk', p: 'The cumulative distribution gives the probability that the bus has already arrived by any time. The answer can be read directly, but cumulative curves are unfamiliar to many readers.' },
+      { h: 'Quantile dotplots', p: 'A quantile dotplot draws a fixed number of equally likely outcomes, here 20 quantiles of the distribution, as stacked dots. Each dot is a 5 % chance, so a 10 % risk means “two dots before I arrive”. In experiments, quantile dotplots made people’s probability estimates more consistent (Kay et al., 2016) and led to better decisions about when to arrive at the stop (Fernandes et al., 2018).' },
+      { h: 'Your turn', p: `Arriving at ${fmt(t, 1)} min: ${nl} of ${n} dots lie earlier, so about ${fmt(100 * nl / n, 0)} % risk of missing the bus (exact ${fmt(100 * F(t), 1)} %).` }
+    ])[k];
+  }
+  CSV.fig6 = () => 'quantile_level,arrival_min\n' + Array.from({ length: +prm.P.nd }, (_, i) => { const p = (i + 0.5) / +prm.P.nd; return `${p.toFixed(4)},${Qf(p).toFixed(3)}`; }).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 7: propagating uncertainty by Monte Carlo ============================ */
+function initFig7() {
+  const fig = document.getElementById('fig7'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { sT: v => '± ' + fmt(v, 3) + ' s', sL: v => '± ' + fmt(v, 3) + ' m' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const L0 = 1.0, T0 = 2.006, SL0 = 0.006, ST0 = 0.008, NMC = 10000, K = 4 * Math.PI * Math.PI;
+  const Z = (() => { const r = rng(7701); return Array.from({ length: NMC }, () => [gauss(r), gauss(r)]); })();
+  function mc(sL, sT) { const G = Z.map(([a, b]) => K * (L0 + sL * a) / (T0 + sT * b) ** 2), s = sortN(G), m = mean(G), sd = sdv(G), sk = mean(G.map(v => ((v - m) / sd) ** 3)); const g0 = K * L0 / T0 ** 2, rL = sL / L0, rT = 2 * sT / T0, lin = g0 * Math.sqrt(rL * rL + rT * rT); return { G, s, m, sd, sk, g0, lin, lo: quant(s, 0.025), hi: quant(s, 0.975), shL: rL * rL / (rL * rL + rT * rT), shT: rT * rT / (rL * rL + rT * rT) }; }
+  const M0 = mc(SL0, ST0);
+  const state = k => ({ k });
+  function histo(R, x0, y0, w, h, normal) {
+    const lo = quant(R.s, 0.001), hi = quant(R.s, 0.999), pad = 0.05 * (hi - lo), xr = [lo - pad, hi + pad], nb = 50, bw = (xr[1] - xr[0]) / nb, bins = Array(nb).fill(0); R.G.forEach(v => { const i = Math.floor((v - xr[0]) / bw); if (i >= 0 && i < nb) bins[i]++; });
+    const dens = bins.map(b => b / (NMC * bw)), ym = Math.max(...dens, normPdf(0) / R.lin) * 1.1, tk = [xr[0], (xr[0] + xr[1]) / 2, xr[1]].map(v => +v.toFixed(2));
+    const A = plotAxes(g, { x0, y0, w, h, xr, yr: [0, ym], xt: tk, xf: v => fmt(v, 2), yt: [], xl: 'g (m/s²)', yl: 'density' });
+    dens.forEach((d, i) => S(g, 'rect', { x: A.px(xr[0] + i * bw) + 0.3, y: A.py(d), width: A.px(bw) - A.px(0) - 0.6, height: A.py(0) - A.py(d), fill: col(PAL.blue), 'fill-opacity': 0.55 }));
+    [R.lo, R.hi].forEach(v => S(g, 'line', { x1: A.px(v), x2: A.px(v), y1: A.o.y0, y2: A.o.y0 + h, stroke: col(PAL.blue), 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }));
+    if (normal) S(g, 'path', { d: Array.from({ length: 201 }, (_, i) => xr[0] + (xr[1] - xr[0]) * i / 200).map((v, i) => (i ? 'L' : 'M') + A.px(v).toFixed(1) + ',' + A.py(normPdf((v - R.g0) / R.lin) / R.lin).toFixed(1)).join(''), fill: 'none', stroke: col(PAL.red), 'stroke-width': 2.2, 'clip-path': A.clip });
+    return A;
+  }
+  function inp(x0, y0, w, h, mu, sd, lab, unit, c) { const xr = [mu - 4 * sd, mu + 4 * sd], A = plotAxes(g, { x0, y0, w, h, xr, yr: [0, 1.1], xt: [mu - 2 * sd, mu, mu + 2 * sd], xf: v => fmt(v, 3), yt: [], xl: unit }); S(g, 'path', { d: Array.from({ length: 101 }, (_, i) => xr[0] + 8 * sd * i / 100).map((v, i) => (i ? 'L' : 'M') + A.px(v).toFixed(1) + ',' + A.py(Math.exp(-0.5 * ((v - mu) / sd) ** 2)).toFixed(1)).join(''), fill: col(c), 'fill-opacity': 0.25, stroke: col(c), 'stroke-width': 2 }); T(g, x0, y0 - 10, lab, 'tm ts', { 'font-weight': 700 }); }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, 'Measuring g with a pendulum: g = 4π² L ÷ T²');
+      inp(60, 80, 250, 200, L0, SL0, `length L = ${fmt(L0, 3)} ± ${fmt(SL0, 3)} m`, 'm', PAL.orange); inp(360, 80, 250, 200, T0, ST0, `period T = ${fmt(T0, 3)} ± ${fmt(ST0, 3)} s`, 's', PAL.purple);
+      panelLines(panel, 650, 70, [['Input uncertainties', 't', 700], [`L: ± ${fmt(100 * SL0 / L0, 2)} % (tape measure)`, 'tm ts'], [`T: ± ${fmt(100 * ST0 / T0, 2)} % (stopwatch)`, 'tm ts'], null, ['How uncertain is g?', 'tm ts', 700]]);
+    }
+    if (k === 1 || k === 2) {
+      title(g, 40, 22, k === 1 ? `Monte Carlo: g computed for ${NMC.toLocaleString('en')} random draws of L and T` : 'Monte Carlo histogram vs linear propagation (red normal curve)');
+      histo(M0, 80, 50, 520, 290, k === 2);
+      panelLines(panel, 650, 70, k === 1 ? [['Monte Carlo', 't', 700], [`mean: ${fmt(M0.m, 3)} m/s²`, 'tm ts', 700], [`SD: ${fmt(M0.sd, 3)} m/s²`, 'tm ts', 700], [`95 %: ${fmt(M0.lo, 3)} – ${fmt(M0.hi, 3)}`, 'tm ts'], ['(dashed lines)', 'tm ts'], null, ['Draw inputs, run the formula,', 'tm ts'], ['look at the outputs: works for', 'tm ts'], ['any formula or simulation.', 'tm ts']] : [['Linear propagation', 't', 700], ['(σg/g)² = (σL/L)² + (2σT/T)²', 'tm ts'], [`linear SD: ${fmt(M0.lin, 3)} m/s²`, 'tm ts', 700, col(PAL.red)], [`Monte Carlo SD: ${fmt(M0.sd, 3)} m/s²`, 'tm ts', 700, col(PAL.blue)], null, ['For small, independent errors', 'tm ts'], ['both methods agree.', 'tm ts']]);
+    }
+    if (k === 3) {
+      title(g, 40, 22, 'Which input contributes most to the uncertainty of g?');
+      const A = plotAxes(g, { x0: 160, y0: 80, w: 420, h: 160, xr: [0, 100], yr: [0, 2], xt: [0, 25, 50, 75, 100], xf: v => v + ' %', yt: [], xl: 'share of the variance of g' });
+      [['period T', M0.shT, PAL.purple], ['length L', M0.shL, PAL.orange]].forEach(([n, v, c], i) => { const y = A.py(1.5 - i); S(g, 'rect', { x: A.px(0), y: y - 22, width: A.px(100 * v) - A.px(0), height: 44, fill: col(c), 'fill-opacity': 0.75 }); T(g, A.px(0) - 8, y + 5, n, 'tm ts', { 'text-anchor': 'end', 'font-weight': 700 }); T(g, A.px(100 * v) + 6, y + 5, fmt(100 * v, 0) + ' %', 'tm ts', { 'font-weight': 700 }); });
+      panelLines(panel, 650, 70, [['Uncertainty budget', 't', 700], [`relative error of L: ${fmt(100 * SL0 / L0, 2)} %`, 'tm ts'], [`relative error of T: ${fmt(100 * ST0 / T0, 2)} %,`, 'tm ts'], ['doubled because T is squared', 'tm ts'], null, ['Improve the timing first, e.g.', 'tm ts', 700], ['by timing 20 swings, not one.', 'tm ts', 700]]);
+    }
+    if (k === 4) {
+      const R = mc(prm.P.sL, prm.P.sT);
+      title(g, 40, 22, `L ± ${fmt(prm.P.sL, 3)} m, T ± ${fmt(prm.P.sT, 3)} s`);
+      histo(R, 80, 50, 520, 290, true);
+      const symLo = R.g0 - 1.96 * R.lin, symHi = R.g0 + 1.96 * R.lin;
+      panelLines(panel, 650, 70, [['Your turn', 't', 700], [`MC SD: ${fmt(R.sd, 3)}   linear: ${fmt(R.lin, 3)}`, 'tm ts', 700], [`MC 95 %: ${fmt(R.lo, 2)} – ${fmt(R.hi, 2)}`, 'tm ts', 700, col(PAL.blue)], [`linear 95 %: ${fmt(symLo, 2)} – ${fmt(symHi, 2)}`, 'tm ts', 700, col(PAL.red)], [`skewness: ${fmt(R.sk, 2)}`, 'tm ts'], [`share of variance from T: ${fmt(100 * R.shT, 0)} %`, 'tm ts']]);
+    }
+  }
+  function text(k) {
+    const R = mc(prm.P.sL, prm.P.sT);
+    return ([
+      { h: 'Inputs with uncertainty', p: `A student measures the length of a pendulum (${fmt(L0, 3)} ± ${fmt(SL0, 3)} m) and its period (${fmt(T0, 3)} ± ${fmt(ST0, 3)} s) and computes g = 4π²L/T². Both inputs are uncertain, so g is too; the question is how much.` },
+      { h: 'Monte Carlo propagation', p: `Drawing ${NMC.toLocaleString('en')} random pairs (L, T) and computing g for each gives a distribution of possible results: mean ${fmt(M0.m, 3)} m/s², standard deviation ${fmt(M0.sd, 3)} m/s², 95 % interval ${fmt(M0.lo, 3)} to ${fmt(M0.hi, 3)} m/s².` },
+      { h: 'Linear propagation agrees here', p: `The first-order formula for products and powers gives an SD of ${fmt(M0.lin, 3)} m/s², matching the simulation (${fmt(M0.sd, 3)}). The linear rule works when relative errors are small and inputs are independent.` },
+      { h: 'An uncertainty budget', p: `Splitting the variance by input shows that the period contributes ${fmt(100 * M0.shT, 0)} %: its relative error is smaller than that of the length, but squaring T doubles it. A budget tells you which measurement to improve.` },
+      { h: 'Your turn', p: `σL = ${fmt(prm.P.sL, 3)} m, σT = ${fmt(prm.P.sT, 3)} s: Monte Carlo SD ${fmt(R.sd, 3)} vs linear ${fmt(R.lin, 3)} m/s², skewness ${fmt(R.sk, 2)}. Monte Carlo 95 % interval ${fmt(R.lo, 2)} to ${fmt(R.hi, 2)}; symmetric linear interval ${fmt(R.g0 - 1.96 * R.lin, 2)} to ${fmt(R.g0 + 1.96 * R.lin, 2)} m/s². As σT grows, the distribution becomes right-skewed, its mean moves above 4π²L/T² and the linear interval drifts away from the simulated one.` }
+    ])[k];
+  }
+  CSV.fig7 = () => { const sL = prm.P.sL, sT = prm.P.sT; return 'L_m,T_s,g_m_s2\n' + Z.slice(0, 2000).map(([a, b]) => { const L = L0 + sL * a, T = T0 + sT * b; return `${L.toFixed(5)},${T.toFixed(5)},${(K * L / T / T).toFixed(5)}`; }).join('\n') + '\n'; };
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 8: ensembles — cone, spaghetti and probability ============================ */
+function initFig8() {
+  const fig = document.getElementById('fig8'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { r: v => v + ' km' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const WX = 1200, WY = 800, NM = 50, DT = 6, NS = 21;
+  const coast = y => 330 + 60 * Math.sin(y / 150);
+  const TOWNS = [['Ashport', 200], ['Bellmouth', 350], ['Carrow', 500], ['Dunhaven', 650]].map(([n, y]) => ({ n, y, x: coast(y) - 15 }));
+  const MEM = (() => { const r = rng(8801); return Array.from({ length: NM }, () => { const v = 8 * (1 + 0.15 * gauss(r)), ts = 55 + 12 * gauss(r), om = (1.6 + 0.4 * gauss(r)) * Math.PI / 180; let x = 1100, y = 80, th = 170 * Math.PI / 180, nz = 0; const P = [[x, y]]; for (let s = 1; s < NS; s++) { for (let h = 0; h < DT; h++) { const t = (s - 1) * DT + h; nz = 0.9 * nz + 0.01 * gauss(r); if (t > ts && th > 55 * Math.PI / 180) th -= om; x += v * Math.cos(th + nz); y += v * Math.sin(th + nz); } P.push([x, y]); } return P; }); })();
+  const MEAN = Array.from({ length: NS }, (_, s) => [mean(MEM.map(m => m[s][0])), mean(MEM.map(m => m[s][1]))]);
+  const RAD = MEAN.map((c, s) => { const d = sortN(MEM.map(m => Math.hypot(m[s][0] - c[0], m[s][1] - c[1]))); return quant(d, 2 / 3); });
+  const MOFF = Math.min(...MEAN.map(([x, y]) => x - coast(y)));
+  const landfall = MEM.filter(m => m.some(([x, y]) => x < coast(y))).length;
+  const segD = (px, py, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy, t = L ? clamp(((px - a[0]) * dx + (py - a[1]) * dy) / L, 0, 1) : 0; return Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy); };
+  const minD = (m, x, y) => { let d = Infinity; for (let s = 1; s < NS; s++) d = Math.min(d, segD(x, y, m[s - 1], m[s])); return d; };
+  const GX = 60, GY = 40, DCACHE = (() => { const D = []; for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) { const x = (i + 0.5) * WX / GX, y = WY - (j + 0.5) * WY / GY; D.push(MEM.map(m => minD(m, x, y))); } return D; })();
+  const TD = TOWNS.map(t => MEM.map(m => minD(m, t.x, t.y)));
+  const prob = R => DCACHE.map(ds => ds.filter(d => d <= R).length / NM);
+  const tprob = R => TD.map(ds => ds.filter(d => d <= R).length / NM);
+  const state = k => ({ k });
+  const X0 = 40, Y0 = 50, W = 480, H = 320, mx = x => X0 + x / WX * W, my = y => Y0 + H - y / WY * H;
+  function base() {
+    S(g, 'rect', { x: X0, y: Y0, width: W, height: H, fill: col(PAL.blue), 'fill-opacity': 0.08 }); const cid = 'stormclip' + (++CLIPN), cp = S(S(g, 'defs'), 'clipPath', { id: cid }); S(cp, 'rect', { x: X0, y: Y0, width: W, height: H }); CLIP = `url(#${cid})`;
+    const pts = []; for (let y = 0; y <= WY; y += 10) pts.push(`${mx(coast(y)).toFixed(1)},${my(y).toFixed(1)}`);
+    S(g, 'path', { d: `M${X0},${Y0 + H}L` + pts.join('L') + `L${X0},${Y0}Z`, fill: col(PAL.green), 'fill-opacity': 0.18, stroke: col(PAL.green), 'stroke-width': 1.2 });
+    S(g, 'rect', { x: X0, y: Y0, width: W, height: H, class: 'nofill sm' });
+  }
+  function towns(P) { TOWNS.forEach((t, i) => { S(g, 'rect', { x: mx(t.x) - 4, y: my(t.y) - 4, width: 8, height: 8, fill: 'currentColor' }); T(g, mx(t.x) - 9, my(t.y) + 4, P ? `${t.n} ${fmt(100 * P[i], 0)} %` : t.n, 'tm ts', { 'text-anchor': 'end', 'font-weight': 700, stroke: 'var(--bg)', 'stroke-width': 3, 'paint-order': 'stroke' }); }); }
+  let CLIP = null;
+  function track(P, c, w, op) { S(g, 'path', { 'clip-path': CLIP, d: P.map((p, s) => (s ? 'L' : 'M') + mx(p[0]).toFixed(1) + ',' + my(p[1]).toFixed(1)).join(''), fill: 'none', stroke: c, 'stroke-width': w, 'stroke-opacity': op, 'stroke-linejoin': 'round' }); }
+  function cone() { const cg = S(g, 'g', { opacity: 0.35, 'clip-path': CLIP }), kx = W / WX, ky = H / WY; for (let s = 0; s < NS; s++) { const [x, y] = MEAN[s]; S(cg, 'ellipse', { cx: mx(x), cy: my(y), rx: RAD[s] * kx, ry: RAD[s] * ky, fill: col(PAL.red) }); if (s) { const [a, b] = MEAN[s - 1], dx = x - a, dy = y - b, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L, r1 = RAD[s - 1], r2 = RAD[s]; S(cg, 'path', { d: `M${mx(a + nx * r1)},${my(b + ny * r1)}L${mx(x + nx * r2)},${my(y + ny * r2)}L${mx(x - nx * r2)},${my(y - ny * r2)}L${mx(a - nx * r1)},${my(b - ny * r1)}Z`, fill: col(PAL.red) }); } } }
+  function dots() { [0, 4, 8, 12, 16, 20].forEach(s => { S(g, 'circle', { cx: mx(MEAN[s][0]), cy: my(MEAN[s][1]), r: 4, fill: 'white', stroke: 'black', 'stroke-width': 1.5 }); T(g, mx(MEAN[s][0]) + 7, my(MEAN[s][1]) - 6, s ? `+${s * DT} h` : 'now', 'tm ts', { 'font-weight': 700, stroke: 'var(--bg)', 'stroke-width': 3, 'paint-order': 'stroke' }); }); }
+  function pbar(x0, y0) { for (let i = 0; i < 60; i++) S(g, 'rect', { x: x0 + i * 2.5, y: y0, width: 2.8, height: 9, fill: rgbStr(BM.cmap('viridis', i / 59)) }); T(g, x0, y0 + 22, '0', 'tm ts'); T(g, x0 + 150, y0 + 22, '100 %', 'tm ts', { 'text-anchor': 'end' }); }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) { title(g, 40, 22, 'Forecast track of a tropical storm: ensemble mean, next 5 days'); base(); track(MEAN, 'currentColor', 3, 0.9); dots(); towns();
+      panelLines(panel, 650, 70, [['One line', 't', 700], ['mean of 50 ensemble forecasts', 'tm ts'], null, [MOFF > 0 ? 'The storm seems to stay offshore' : 'The storm seems to hit the coast', 'tm ts'], [MOFF > 0 ? `(closest: ${fmt(MOFF, 0)} km from the coast).` : 'at one place.', 'tm ts'], null, ['How far could it deviate?', 'tm ts', 700, col(PAL.red)]]); }
+    if (k === 1) { title(g, 40, 22, 'Cone of uncertainty: circles containing 2/3 of the members at each time'); base(); cone(); track(MEAN, 'currentColor', 2, 0.9); dots(); towns();
+      panelLines(panel, 650, 70, [['Cone', 't', 700], [`radius: ${fmt(RAD[4], 0)} km at +24 h, ${fmt(RAD[20], 0)} km at +120 h`, 'tm ts'], ['1/3 of members lie outside', 'tm ts', 700, col(PAL.red)], ['at every time, by construction', 'tm ts', 700, col(PAL.red)], null, ['Often misread: the cone is not', 'tm ts'], ['the size of the storm, and the', 'tm ts'], ['area outside it is not safe.', 'tm ts']]); }
+    if (k === 2) { title(g, 40, 22, `Spaghetti plot: all ${NM} ensemble members`); base(); MEM.forEach((m, i) => track(m, col(C3[i % 6]), 1.2, 0.7)); track(MEAN, 'currentColor', 3, 0.9); towns();
+      panelLines(panel, 650, 70, [['Ensemble members', 't', 700], ['each line: one forecast run', 'tm ts'], null, [`${landfall} of ${NM} members (${fmt(100 * landfall / NM, 0)} %)`, 'tm ts', 700, col(PAL.red)], ['cross the coast', 'tm ts', 700, col(PAL.red)], null, ['Shows real alternatives, but', 'tm ts'], ['lines overlap, and one outlying', 'tm ts'], ['member looks as important as', 'tm ts'], ['a dense bundle.', 'tm ts']]); }
+    if (k === 3 || k === 4) {
+      const R = k === 3 ? 75 : prm.P.r, P = prob(R), TP = tprob(R);
+      title(g, 40, 22, `Strike probability: share of members passing within ${R} km`);
+      pixImage(g, X0, Y0, W, H).set(GX, GY, p => P[p] > 0 ? BM.cmap('viridis', P[p]).concat([215]) : null); base(); track(MEAN, 'white', 2, 0.8); towns(TP); pbar(X0, Y0 + H + 18);
+      panelLines(panel, 650, 70, [[k === 3 ? 'Probability map' : 'Your turn: strike radius', 't', 700], [`within ${R} km of the centre:`, 'tm ts'], ...TOWNS.map((t, i) => [`${t.n}: ${fmt(100 * TP[i], 0)} %`, 'tm ts', 700]), null, ['A direct answer to “what is the', 'tm ts'], ['chance it comes close to me?”', 'tm ts']]);
+    }
+  }
+  function text(k) {
+    const R = prm.P.r, TP = tprob(R), T75 = tprob(75);
+    return ([
+      { h: 'A single forecast track', p: `The mean of ${NM} ensemble forecasts takes the storm west, then turns it north ${MOFF > 0 ? `without crossing the coast (closest approach ${fmt(MOFF, 0)} km)` : 'across the coast'}. On its own, the line suggests ${MOFF > 0 ? 'the coast will be spared' : 'exactly where landfall will happen'}.` },
+      { h: 'The cone of uncertainty', p: `A common display draws circles around the forecast positions, sized so that two thirds of the members fall inside (here ${fmt(RAD[4], 0)} km after one day, ${fmt(RAD[20], 0)} km after five). Studies of non-expert readers show the cone is often misread as the storm growing in size. Its edge is not a safe boundary either: by construction, a third of the members lie outside it.` },
+      { h: 'Spaghetti plots', p: `Drawing every ensemble member shows the actual alternatives: ${landfall} of the ${NM} tracks (${fmt(100 * landfall / NM, 0)} %) cross the coast. But dense bundles and single outliers get similar visual weight, and the overlap makes counting hard.` },
+      { h: 'Probability maps answer the user’s question', p: `Counting, for every location, the share of members that pass within 75 km gives a strike-probability map: ${TOWNS.map((t, i) => `${t.n} ${fmt(100 * T75[i], 0)} %`).join(', ')}. The answer depends on the chosen distance, which must be stated.` },
+      { h: 'Your turn', p: `Within ${R} km: ${TOWNS.map((t, i) => `${t.n} ${fmt(100 * TP[i], 0)} %`).join(', ')}.` }
+    ])[k];
+  }
+  CSV.fig8 = () => 'member,hour,x_km,y_km\n' + MEM.map((m, i) => m.map((p, s) => `${i + 1},${s * DT},${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('\n')).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Quiz ============================ */
+function initQuiz() {
+  const Q = [
+  { q: 'A figure shows means with error bars but does not say what the bars are. Why is this a problem?', o: ['Error bars are always 95 % CIs', 'SD, SE and CI bars for the same data can differ several-fold in length', 'Error bars cannot be drawn on bar charts', 'It is not a problem'], a: 1, e: 'With n = 10, the SE is about a third of the SD and the 95 % CI about 2.3 SE. Readers cannot judge the result without knowing the type.' },
+  { q: 'You quadruple the sample size. What happens to the standard deviation and the standard error?', o: ['Both halve', 'SD stays about the same; SE roughly halves', 'SD halves; SE stays the same', 'Both stay the same'], a: 1, e: 'SD describes the spread of the data, which does not depend on n; SE = SD ÷ √n halves when n is four times larger.' },
+  { q: 'The 95 % CIs of two group means overlap slightly. What can you conclude?', o: ['The difference is not significant', 'The groups are identical', 'Nothing definite; the CI of the difference may still exclude zero', 'The study is wrong'], a: 2, e: 'CIs can overlap by up to about half an arm length while the difference is still significant at about the 5 % level. Look at the CI of the difference.' },
+  { q: 'Four samples have the same mean and SD. Which display reveals that one of them consists of two separate groups?', o: ['Bar chart with SD error bars', 'Strip plot of all observations', 'A table of means', 'A single box plot'], a: 1, e: 'Plotting each observation shows the gap. Box plots and mean ± SD summaries can hide a two-peaked distribution.' },
+  { q: 'Changing the bandwidth of a violin plot from small to large…', o: ['changes the data', 'goes from noisy, many-peaked shapes to smooth shapes that can merge real peaks', 'changes the mean', 'has no visible effect'], a: 1, e: 'A density estimate is itself an estimate; its shape depends on the smoothing choice.' },
+  { q: 'A forecast fan chart shows a 95 % band for each month. What share of possible paths stays inside the band for all months?', o: ['Exactly 95 %', 'More than 95 %', 'Usually considerably less than 95 %', '50 %'], a: 2, e: 'Each month is covered with 95 % probability separately; a path has many chances to leave the band, so whole-path coverage is lower.' },
+  { q: 'Line B produces 8 units more on average than line A, and the daily SD is 15 for both. The 95 % CIs of the two means (50 days each) do not overlap. On a random day, B produces more than A with probability about…', o: ['100 %', '95 %', '65 %', '50 %'], a: 2, e: 'Φ(8 ÷ (15 × √2)) ≈ 0.65. Narrow CIs of the means say B is better on average, not that it wins every day.' },
+  { q: 'In a quantile dotplot with 20 dots, how much probability does each dot represent?', o: ['1 %', '5 %', '20 %', 'It depends on the dot size'], a: 1, e: 'Each of the 20 dots is an equally likely outcome, so 1/20 = 5 %. Two dots before your arrival time mean about a 10 % risk.' },
+  { q: 'g = 4π²L/T². L and T have the same relative uncertainty. Which contributes more to the uncertainty of g?', o: ['L', 'T, because it is squared', 'Both equally', 'Neither'], a: 1, e: 'The relative error of T enters twice (2σT/T), so its variance contribution is four times that of L.' },
+  { q: 'What does the hurricane “cone of uncertainty” show?', o: ['The size of the storm', 'The area that will be damaged', 'The likely positions of the storm centre at each time', 'Where it will rain'], a: 2, e: 'The cone encloses the likely track of the centre (here 2/3 of ensemble members at each time). It is often misread as the storm growing larger.' }
+];
+
+  const root = document.getElementById('quiz'); let answered = {}, score = 0;
+  const scoreEl = document.createElement('div'); scoreEl.className = 'quiz-score';
+  const upd = () => { scoreEl.innerHTML = `<span>Score: ${score} / ${Q.length} (answered ${Object.keys(answered).length})</span>`; scoreEl.appendChild(resetBtn); };
+  const resetBtn = document.createElement('button'); resetBtn.type = 'button'; resetBtn.className = 'btn'; resetBtn.textContent = 'Reset quiz';
+  resetBtn.addEventListener('click', () => { answered = {}; score = 0; root.querySelectorAll('input').forEach(i => { i.checked = false; i.disabled = false; }); root.querySelectorAll('label').forEach(l => l.classList.remove('right', 'wrong')); root.querySelectorAll('.fb').forEach(f => (f.innerHTML = '')); upd(); });
+  Q.forEach((it, qi) => {
+    const fs = document.createElement('fieldset'), lg = document.createElement('legend'); lg.textContent = `${qi + 1}. ${it.q}`; fs.appendChild(lg);
+    const fb = document.createElement('div'); fb.className = 'fb'; fb.setAttribute('aria-live', 'polite');
+    it.o.forEach((op, oi) => {
+      const lab = document.createElement('label'), inp = document.createElement('input');
+      inp.type = 'radio'; inp.name = 'q' + qi; inp.value = oi;
+      inp.addEventListener('change', () => {
+        if (answered[qi] !== undefined) return;
+        answered[qi] = oi; const ok = oi === it.a; if (ok) score++;
+        fs.querySelectorAll('input').forEach(x => (x.disabled = true));
+        fs.querySelectorAll('label')[it.a].classList.add('right'); if (!ok) lab.classList.add('wrong');
+        fb.innerHTML = `<b>${ok ? 'Correct!' : 'Not quite.'}</b> ${it.e}`; upd();
+      });
+      lab.appendChild(inp); lab.appendChild(document.createTextNode(op)); fs.appendChild(lab);
+    });
+    fs.appendChild(fb); root.appendChild(fs);
+  });
+  root.appendChild(scoreEl); upd();
+}
+/* ============================ Boot ============================ */
+(function boot() {
+  initChrome();
+  const steppers = {};
+  [['fig1', initFig1], ['fig2', initFig2], ['fig3', initFig3], ['fig4', initFig4], ['fig5', initFig5], ['fig6', initFig6], ['fig7', initFig7], ['fig8', initFig8]].forEach(([id, f]) => {
+    try { steppers[id] = f(); } catch (e) { console.error('Figure init failed:', id, e); }
+  });
+  try { initQuiz(); } catch (e) { console.error('Quiz init failed', e); }
+  initToolbars();
+  document.getElementById('themeBtn').addEventListener('click', () => setTimeout(() => Object.values(steppers).forEach(st => st.refresh(0)), 30));
+  window.__RNN = steppers;
+})();
+</script>
+</body>
+</html>

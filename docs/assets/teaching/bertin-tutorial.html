@@ -1,0 +1,1828 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bertin’s Visual Variables — A Hands-on Tutorial</title>
+<meta name="description" content="A lightweight, hands-on tutorial on Jacques Bertin’s visual variables (position, size, value, texture, colour, orientation, shape), their levels of organisation, graphical perception experiments and examples from scientific visualization: scatterplots, colour maps, vector fields, thematic maps and line charts.">
+<style>
+:root{
+  --bg:#ffffff; --fg:#1b1d22; --muted:#626873; --faint:#a9aeb7; --rule:#e3e5e9; --panel:#f7f8fa; --panel2:#eef0f4;
+  --accent:#1f5fbf;
+  --c-x:#2c6fd6;   /* inputs */
+  --c-h:#e07b16;   /* hidden state */
+  --c-y:#1f9a63;   /* outputs */
+  --c-w:#7b52c7;   /* weights / parameters */
+  --c-g:#cf3349;   /* gradients */
+  --c-c:#0e8f9c;   /* LSTM cell state */
+  --hl:#fff3d6;
+  --serif: "Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Times New Roman",serif;
+  --sans: system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono: ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --col: 700px; --wide: 1060px;
+}
+html[data-theme="dark"]{
+  --bg:#121418; --fg:#e7e9ee; --muted:#a3a9b4; --faint:#5d636e; --rule:#2b2f37; --panel:#1a1d23; --panel2:#23272f;
+  --accent:#7fb0ff; --c-x:#6ea4ff; --c-h:#ffa34d; --c-y:#4fd193; --c-w:#b493ff; --c-g:#ff6b80; --c-c:#3fd0dc; --hl:#3a321c;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{transition:none!important;animation:none!important} }
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--serif);font-size:19px;line-height:1.62;-webkit-font-smoothing:antialiased;transition:background .25s,color .25s}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+a:hover{border-bottom-color:var(--accent)}
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:var(--c-h);z-index:50}
+.topbar{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--rule);font-family:var(--sans);font-size:14px}
+.topbar .in{max-width:var(--wide);margin:0 auto;padding:8px 20px;display:flex;align-items:center;gap:14px}
+.topbar .brand{font-weight:650;letter-spacing:.01em;color:var(--fg)}
+.topbar .sp{flex:1}
+.btn{font:500 13px/1 var(--sans);color:var(--fg);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:7px 10px;cursor:pointer;min-height:32px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--panel2)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn[aria-pressed="true"]{background:var(--panel2);border-color:var(--faint)}
+header.hero{max-width:var(--wide);margin:0 auto;padding:64px 20px 24px}
+header.hero .kicker{font:600 13px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--c-h)}
+header.hero h1{font:700 clamp(36px,6vw,62px)/1.05 var(--sans);letter-spacing:-.02em;margin:10px 0 14px;max-width:900px}
+header.hero .sub{font:400 clamp(19px,2.4vw,24px)/1.4 var(--serif);color:var(--muted);max-width:820px;margin:0}
+header.hero .meta{font:13px var(--sans);color:var(--muted);margin-top:22px;display:flex;gap:18px;flex-wrap:wrap}
+.layout{position:relative}
+main{max-width:var(--col);margin:0 auto;padding:0 20px 80px}
+main > p, main > ul, main > ol{margin:0 0 1.05em}
+h2{font:700 30px/1.2 var(--sans);letter-spacing:-.01em;margin:2.4em 0 .6em;scroll-margin-top:70px}
+h2 .n{color:var(--faint);font-weight:600;margin-right:.45em}
+h3{font:650 21px/1.3 var(--sans);margin:1.8em 0 .5em;scroll-margin-top:70px}
+.abstract{border-left:3px solid var(--c-h);padding:4px 0 4px 20px;margin:18px 0 30px;color:var(--fg)}
+.abstract h2{margin:0 0 6px;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.callout{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:14px 18px;margin:1.4em 0;font-size:17px}
+.callout b.lead{font-family:var(--sans);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px}
+.steps-row{display:flex;gap:10px;flex-wrap:wrap;margin:-.2em 0 1.2em;font:600 13px var(--sans);color:var(--muted)}
+.steps-row span{border:1px solid var(--rule);border-radius:999px;padding:3px 11px}
+.steps-row span i{font-style:normal;color:var(--c-h);margin-right:5px}
+/* math */
+.m{font-family:var(--serif);font-style:italic;white-space:nowrap}
+.m .u, .eq .u{font-style:normal}
+.vb{font-weight:700;font-style:italic}
+.mb{font-weight:700;font-style:normal}
+sub,sup{font-size:.72em;line-height:0}
+.eq{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;margin:1.1em 0;padding:12px 70px 12px 16px;background:transparent;border-radius:6px;font-family:var(--serif);font-style:italic;font-size:20px;overflow-x:auto}
+.eq:hover{background:var(--panel)}
+.eq .eq-num{position:absolute;right:12px;font-style:normal;color:var(--muted);font-size:16px}
+.eq .copy{position:absolute;right:48px;opacity:0;font:500 11px var(--sans);font-style:normal;padding:3px 7px;border:1px solid var(--rule);background:var(--bg);color:var(--muted);border-radius:4px;cursor:pointer}
+.eq:hover .copy,.eq .copy:focus-visible{opacity:1}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .15em}
+.frac > span:first-child{border-bottom:1px solid currentColor;padding:0 .2em}
+.frac > span{line-height:1.25}
+.big{font-size:1.5em;font-style:normal;vertical-align:-.12em}
+.sm-stack{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 .1em}
+.sm-stack small{font-size:.55em;font-style:italic}
+/* legend chips */
+.chip{display:inline-block;width:.8em;height:.8em;border-radius:2px;vertical-align:-.05em;margin-right:.25em}
+.k-x{color:var(--c-x)} .k-h{color:var(--c-h)} .k-y{color:var(--c-y)} .k-w{color:var(--c-w)} .k-g{color:var(--c-g)} .k-c{color:var(--c-c)}
+/* figures */
+figure.fig{margin:2.2em calc(50% - min(50vw, var(--wide)/2) + 0px);padding:0 20px;max-width:none;scroll-margin-top:60px}
+figure.fig > .fi{max-width:var(--wide);margin:0 auto;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:14px 0 10px;background:var(--bg)}
+.fig-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-family:var(--sans)}
+.fig-head .num{font-weight:700;font-size:14px;color:var(--fg)}
+.fig-head .ttl{font-weight:600;font-size:15px;color:var(--muted)}
+.fig-head .tools{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.fig-head .tools .btn{font-size:12px;padding:5px 8px;min-height:28px}
+.params{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;font:13px var(--sans);color:var(--muted);margin:10px 0 4px;padding:8px 12px;background:var(--panel);border-radius:8px}
+.params label{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.params output{font-family:var(--mono);font-size:12.5px;color:var(--fg);min-width:3.6em;display:inline-block}
+.params input[type=range]{width:120px;accent-color:var(--c-h)}
+.params input[type=number]{width:72px;font:13px var(--mono);padding:4px 6px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg)}
+.params select{font:13px var(--sans);padding:4px 6px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);min-height:30px}
+.params .status{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.viz{width:100%;margin:6px 0 0;touch-action:manipulation}
+.viz svg{width:100%;height:auto;display:block;overflow:visible}
+.below{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.steptext{font:15px/1.5 var(--sans);min-height:4.6em;padding:8px 2px 2px;color:var(--fg)}
+.steptext h4{margin:0 0 3px;font-size:15px;font-weight:650}
+.steptext h4 .sn{color:var(--c-h);font-variant-numeric:tabular-nums;margin-right:6px}
+.steptext p{margin:0;color:var(--muted)}
+.steptext p b{color:var(--fg);font-weight:600}
+.steptext .mono{font-family:var(--mono);font-size:13px;color:var(--fg)}
+.ctrl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:13px var(--sans);color:var(--muted);padding:6px 0 2px}
+.ctrl .btn{min-width:34px;justify-content:center}
+.ctrl .ind{font-variant-numeric:tabular-nums;min-width:6.5em;text-align:center;color:var(--fg)}
+.ctrl input[type=range]{flex:1;min-width:120px;accent-color:var(--c-h)}
+.ctrl select{font:13px var(--sans);padding:4px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);min-height:32px}
+figcaption{font:italic 15.5px/1.5 var(--serif);color:var(--muted);margin-top:8px;max-width:900px}
+figcaption b{font-style:normal;font-family:var(--sans);font-size:14px;color:var(--fg)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font:12.5px var(--sans);color:var(--muted);margin:4px 0 0}
+.fig:fullscreen{background:var(--bg);overflow:auto;margin:0;padding:20px}
+.fig:fullscreen > .fi{max-width:1400px}
+/* SVG semantic styles */
+svg text{font-family:var(--sans)}
+.t{fill:var(--fg);font-size:15px}
+.tm{fill:var(--muted);font-size:13px}
+.ts{font-size:12px}
+.tl{font-size:17px;font-weight:600}
+.tser{font-family:var(--serif)!important;font-style:italic}
+.mono{font-family:var(--mono)!important}
+.ln{stroke:var(--fg);stroke-width:1.5;fill:none}
+.lnm{stroke:var(--faint);stroke-width:1.2;fill:none}
+.grid{stroke:var(--rule);stroke-width:1;fill:none}
+.box{fill:var(--bg);stroke:var(--fg);stroke-width:1.5}
+.boxp{fill:var(--panel);stroke:var(--faint);stroke-width:1}
+.fx{fill:var(--c-x)} .fh{fill:var(--c-h)} .fy{fill:var(--c-y)} .fw{fill:var(--c-w)} .fg{fill:var(--c-g)} .fc{fill:var(--c-c)} .ff{fill:var(--fg)} .fm{fill:var(--muted)} .fb{fill:var(--bg)} .fp{fill:var(--panel)} .fhl{fill:var(--hl)}
+.sx{stroke:var(--c-x)} .sh{stroke:var(--c-h)} .sy{stroke:var(--c-y)} .sw{stroke:var(--c-w)} .sg{stroke:var(--c-g)} .sc{stroke:var(--c-c)} .sf{stroke:var(--fg)} .sm{stroke:var(--faint)}
+.nofill{fill:none}
+.halo{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.flow{stroke-dasharray:8 5;animation:dashflow .8s linear infinite}
+@keyframes dashflow{to{stroke-dashoffset:-13}}
+.hit{cursor:crosshair}
+/* layout: toc */
+nav.toc{font:14px/1.45 var(--sans)}
+nav.toc ol{list-style:none;margin:0;padding:0}
+nav.toc li{margin:0}
+nav.toc a{display:block;padding:3px 0 3px 10px;border:0;border-left:2px solid transparent;color:var(--muted)}
+nav.toc a.active{color:var(--fg);border-left-color:var(--c-h)}
+nav.toc .tt{font-weight:650;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.toc-side{position:fixed;top:90px;left:max(16px, calc(50% - var(--col)/2 - 280px));width:220px;max-height:calc(100vh - 120px);overflow:auto;display:none}
+@media (min-width:1360px){ .toc-side{display:block} .toc-inline{display:none} }
+.toc-side{opacity:0;pointer-events:none;transition:opacity .25s}
+.toc-side.show{opacity:1;pointer-events:auto}
+@media (max-width:780px){ .viz{overflow-x:auto;-webkit-overflow-scrolling:touch} .viz svg{min-width:740px} .topbar .brand{font-size:13px} }
+.toc-inline{margin:0 0 26px;border:1px solid var(--rule);border-radius:8px;padding:8px 14px}
+.toc-inline summary{cursor:pointer;font:600 14px var(--sans)}
+.refs{font-size:15.5px;line-height:1.5;padding-left:1.6em}
+.refs li{margin-bottom:.55em}
+.refs .doi{font-family:var(--mono);font-size:12.5px}
+table.cmp{border-collapse:collapse;width:100%;font:14.5px/1.4 var(--sans);margin:1.2em 0}
+table.cmp th,table.cmp td{border-bottom:1px solid var(--rule);padding:7px 8px;text-align:left;vertical-align:top}
+table.cmp th{font-weight:650;color:var(--muted);font-size:12.5px;letter-spacing:.05em;text-transform:uppercase}
+@media (max-width:560px){table.cmp{font-size:13px}table.cmp th,table.cmp td{padding:6px 4px}table.cmp th{font-size:11px;letter-spacing:0}}
+footer{border-top:1px solid var(--rule);font:13px var(--sans);color:var(--muted);text-align:center;padding:28px 20px 40px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);font:13px var(--sans);padding:8px 14px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
+.toast.on{opacity:1}
+@media (max-width:640px){
+  body{font-size:17.5px}
+  .eq{font-size:17px;padding-right:44px;justify-content:flex-start}
+  .eq .copy{display:none}
+  .params input[type=range]{width:100px}
+  .params label{white-space:normal;flex-wrap:wrap}
+  .params select{max-width:calc(100vw - 150px)}
+  .ctrl .btn{min-width:40px;min-height:38px}
+  h2{font-size:25px}
+}
+@media print{
+  .topbar,#progress,.toc-side,.toc-inline,.ctrl,.params,.fig-head .tools,.eq .copy,.toast{display:none!important}
+  body{font-size:11.5pt;background:#fff;color:#000}
+  figure.fig{margin:1.2em 0;padding:0;break-inside:avoid}
+  figure.fig > .fi{border:0}
+  a{border:0;color:#000}
+  h2{break-after:avoid}
+  .steptext{min-height:0}
+}
+
+.goals{margin:.3em 0 .6em;padding-left:1.2em}
+.goals li{margin:.15em 0}
+.hint{font:15px/1.5 var(--sans);color:var(--muted);margin:.4em 0 0}
+.code{font:13.5px/1.55 var(--mono);background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 16px;margin:1em 0;overflow-x:auto;white-space:pre}
+.eq-words{font:600 17px/1.5 var(--sans);text-align:center;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;margin:1em 0}
+.params input[type=text]{font:13px var(--mono);padding:5px 7px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);max-width:100%}
+.params label.wide{flex-basis:100%}
+.params [hidden]{display:none!important}
+.params label.wide input{flex:1}
+.gen{font:14px var(--sans);margin:6px 0 0;padding:10px 12px;border:1px solid var(--rule);border-radius:8px}
+.gen-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap;color:var(--muted)}
+.gen-row input[type=range]{width:120px;accent-color:var(--c-h)}
+.gen-row output{font:12.5px var(--mono);color:var(--fg)}
+.gen-out{font:15px/1.6 var(--mono);margin-top:8px;word-break:break-word;color:var(--fg);min-height:1.6em}
+.gen-out .gen-prefix{background:var(--hl);border-radius:3px;padding:0 2px}
+.quiz{display:grid;gap:14px;margin:1em 0}
+.quiz fieldset{border:1px solid var(--rule);border-radius:10px;padding:12px 16px 10px;margin:0;font:15.5px/1.45 var(--sans)}
+.quiz legend{font-weight:650;padding:0 6px}
+.quiz label{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border-radius:6px;cursor:pointer}
+.quiz label:hover{background:var(--panel)}
+.quiz input{margin-top:3px;accent-color:var(--c-h)}
+.quiz label.right{background:color-mix(in srgb,var(--c-y) 16%,transparent)}
+.quiz label.wrong{background:color-mix(in srgb,var(--c-g) 14%,transparent)}
+.quiz .fb{font-size:14.5px;color:var(--muted);margin:6px 8px 2px;min-height:0}
+.quiz .fb b{color:var(--fg)}
+.quiz-score{font:600 15px var(--sans);display:flex;gap:14px;align-items:center}
+dl.gloss{font-size:17px;margin:.6em 0}
+dl.gloss dt{font:650 15.5px var(--sans);margin-top:.7em}
+dl.gloss dd{margin:.1em 0 0 0;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="progress" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+<div class="topbar"><div class="in">
+  <span class="brand">Bertin’s Visual Variables</span><span class="sp"></span>
+  <button class="btn" id="themeBtn" aria-pressed="false" aria-label="Toggle dark mode">◐ Dark</button>
+  <button class="btn" id="printBtn" aria-label="Print or save as PDF">⎙ PDF</button>
+</div></div>
+
+<header class="hero">
+  <div class="kicker">Student tutorial · Scientific visualization</div>
+  <h1>Bertin’s Visual Variables</h1>
+  <p class="sub">A hands-on introduction to the grammar behind every chart and map: marks, implantations and the visual variables of position, size, value, texture, colour, orientation and shape, with experiments on your own perception and worked examples from astronomy, climate, meteorology, geography and oceanography.</p>
+  <div class="meta"><span>No prerequisites</span><span>8 interactive demos + quiz</span><span>≈ 40 min</span></div>
+</header>
+
+<div class="layout">
+<nav class="toc toc-side" aria-label="Table of contents"><div class="tt">Contents</div><ol id="tocSide"></ol></nav>
+<main id="main">
+<details class="toc-inline"><summary>Contents</summary><nav class="toc" aria-label="Table of contents (inline)"><ol id="tocInline"></ol></nav></details>
+
+<section class="abstract" id="abstract" aria-labelledby="abs-h">
+<h2 id="abs-h">What you will learn</h2>
+<ul class="goals">
+<li>How Jacques Bertin described graphics as <b>marks</b> (points, lines, areas) that vary in <b>visual variables</b>.</li>
+<li>The four <b>levels of organisation</b>: associative, selective, ordered and quantitative, and which variables reach each level.</li>
+<li>What perception experiments say about <b>pop-out</b> and about how accurately we judge position, length, angle, area and lightness.</li>
+<li>How to <b>match data to variables</b>: quantities, orders and categories in scatterplots, colour-mapped fields, vector fields, thematic maps and line charts.</li>
+<li>Why rainbow colour maps and shaded counts can mislead, and what to use instead.</li>
+</ul>
+<p class="hint">Two figures (2 and 3) are small experiments on your own eyes: your answers are timed or scored in your browser and nothing is pre-filled. The other figures use synthetic data sets that are generated in the page; they illustrate typical scientific data but are not real measurements.</p>
+</section>
+
+<h2 id="s1"><span class="n">1</span>A grammar of graphics from 1967</h2>
+<p>In <i>Sémiologie graphique</i> (1967; English translation <i>Semiology of Graphics</i>, 1983), the French cartographer Jacques Bertin set out to describe graphics as a <b>sign system</b> with its own rules, like a language. His key observation was that a graphic has only a few ways of carrying information:</p>
+<ul>
+<li>A <b>mark</b> is placed on the plane. It is <b>implanted</b> as a <b>point</b> (a location), a <b>line</b> (a route, a boundary, a series) or an <b>area</b> (a region).</li>
+<li>The mark carries data by its <b>position</b> in the two planar dimensions, and by six <b>retinal variables</b> that the eye perceives on top of the plane: <b>size</b>, <b>value</b> (lightness), <b>texture</b> (grain), <b>colour</b> (hue), <b>orientation</b> and <b>shape</b>.</li>
+</ul>
+<p>That is all. Every chart, map and diagram, from a scatterplot to a weather map, combines these few ingredients. Designing a graphic means deciding which data dimension goes to which variable.</p>
+
+<figure class="fig" id="fig1"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 1.</span><span class="ttl">The visual variables in three implantations</span><span class="tools"></span></div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig1-desc"><desc id="fig1-desc">A table with one row for each visual variable (position, size, value, texture, colour hue, orientation and shape) and one column for each implantation (point, line, area), each cell showing three marks that differ only in that variable. Later steps add Bertin's properties for each variable, and a final step shows later additions: saturation, arrangement, crispness, resolution and transparency.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 1.</b> Properties after Bertin (1967/1983) as summarised by later authors (e.g. Roth, 2017). A tick means the variable has the property. Bertin also considered how many steps of each variable the eye can tell apart, which limits how many categories or classes a variable can carry.</figcaption>
+</div></figure>
+
+<p>Two data properties decide the choice. The first is the <b>level of measurement</b> of the data (Stevens, 1946): <b>nominal</b> categories (land use, species), <b>ordinal</b> ranks (small, medium, large) and <b>quantitative</b> values (temperature, counts). The second is the <b>implantation</b>: a weather station is a point, a river a line, a country an area. A good encoding gives each data dimension a variable whose properties match the data.</p>
+
+<h2 id="s2"><span class="n">2</span>Four levels of organisation</h2>
+<p>Bertin classified the variables by what the eye can do with them:</p>
+<ul>
+<li><b>Associative</b>: marks that differ in this variable can still be seen as one group. Shape is associative: circles and squares of the same size and lightness still form one population. Size and value are <b>dissociative</b>: large or dark marks stand apart and dominate.</li>
+<li><b>Selective</b>: all marks with one value of the variable can be isolated at a glance. Hue is selective: you see “all the red ones” immediately. Shape is not.</li>
+<li><b>Ordered</b>: the steps are perceived in a natural order without a legend: small to large, light to dark. Hue, orientation and shape are not ordered.</li>
+<li><b>Quantitative</b>: ratios can be read: this mark is about twice that one. Only position and size are quantitative.</li>
+</ul>
+<p>Selectivity was later studied by perception scientists as <b>pre-attentive</b> processing or <b>pop-out</b>. In <b>feature integration theory</b> (Treisman &amp; Gelade, 1980), simple features such as colour and orientation are registered early and in parallel across the whole visual field, while combining features into objects needs focused attention, item by item. Wolfe and Horowitz (2004) reviewed which attributes can guide attention in this way. The next figure lets you test this on yourself.</p>
+
+<figure class="fig" id="fig2"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 2.</span><span class="ttl">Find the odd one out: pop-out and search</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Items <select data-p="n"><option value="8">8</option><option value="16">16</option><option value="32" selected>32</option><option value="48">48</option></select></label>
+    <label><input type="checkbox" data-p="rand" checked> random number of items</label>
+    <button type="button" class="btn" data-act="reveal">Reveal target</button>
+    <button type="button" class="btn" data-act="clear">Clear my results</button>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig2-desc"><desc id="fig2-desc">A search display on the left with one target among distractors that differ from it in hue, size, orientation, value, shape or a conjunction of hue and shape. On the right, a chart of your own search times against the number of items, one colour per kind of search. The last step shows the chart enlarged with the slope of each line.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 2.</b> Your time is measured from the moment the display appears until you click the target; trials over 15 s or after “Reveal” are not recorded. Lines are least-squares fits once a search has been done with at least two display sizes. Timing in a browser is approximate, and a few trials are noisy: this is a demonstration, not a controlled experiment.</figcaption>
+</div></figure>
+
+<p>Two lessons for visualization follow. If readers must find one category among many marks, use a <b>selective</b> variable such as hue, value or size, not shape. And do not expect readers to find a <b>combination</b> of two variables (red <i>and</i> circular) at a glance: give the important category its own unique feature.</p>
+
+<h2 id="s3"><span class="n">3</span>How precisely do we read quantities?</h2>
+<p>Bertin’s ordered and quantitative levels were derived from his experience as a cartographer. Cleveland and McGill (1984) measured them. Participants judged what percentage a smaller marked value was of a larger one, shown with different encodings. Accuracy fell in the order: position along a common scale, position on non-aligned scales, then length, direction and angle, then area, volume and curvature, and finally shading and colour saturation. Mackinlay (1986) extended such rankings to ordinal and nominal data and used them to choose encodings automatically; Munzner (2014) separates <b>magnitude channels</b> for ordered data from <b>identity channels</b> (such as hue and shape) for categories.</p>
+<p>Part of the reason lies in psychophysics. <b>Stevens’ power law</b> (Stevens, 1957) says that perceived magnitude grows as a power of physical magnitude, ψ = k·I<sup>β</sup>. Among the exponents Stevens reported, apparent length has about 1.0, so lengths are judged fairly, and apparent area about 0.7, so area ratios are underestimated.</p>
+<div class="eq" data-tex="\psi(I) = k\, I^{\beta}"><span>ψ(I) = k · I<sup>β</sup> &nbsp;&nbsp; β ≈ 1.0 (length), β ≈ 0.7 (area)</span><span class="eq-num">(1)</span></div>
+
+<figure class="fig" id="fig3"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 3.</span><span class="ttl">Judge the ratio yourself</span><span class="tools"></span></div>
+  <div class="params">
+    <label>B is <input type="range" data-p="guess" min="1" max="99" step="1" value="50"><output></output> of A</label>
+    <button type="button" class="btn" data-act="check">Check</button>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig3-desc"><desc id="fig3-desc">Five values shown with one encoding at a time: points on a common scale, points on two shifted scales, floating bars, a pie chart, circles and grey squares. Two marks are labelled A and B. The panel lists your judgements of what percentage B is of A, with the true value and the error. For area, a small chart shows Stevens' power law with exponent 0.7. The last step compares your mean error across encodings with the Cleveland and McGill ranking.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 3.</b> Error measure as in Cleveland and McGill (1984): log₂(|judged − true| + 1/8), with both values in percent; it is about −3 for a perfect answer and grows by 1 each time the absolute error doubles. Each press of Check records one judgement and draws new values. Lightness in the value condition is linear in CIE L*.</figcaption>
+</div></figure>
+
+<h2 id="s4"><span class="n">4</span>Points: a scatterplot from astronomy</h2>
+<p>A scatterplot gives its two most important quantitative dimensions to the two strongest variables, the planar <b>x</b> and <b>y</b>. Any further dimension must go to a retinal variable. The Hertzsprung–Russell diagram, which plots stars by temperature and luminosity, is a classic example: stars of different kinds fall in different regions, and a third dimension, the radius, follows from the Stefan–Boltzmann law L ∝ R²T⁴.</p>
+
+<figure class="fig" id="fig4"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 4.</span><span class="ttl">Adding dimensions to a Hertzsprung–Russell diagram</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Radius → <select data-p="rad"><option value="none">not shown</option><option value="size" selected>size</option><option value="value">value</option><option value="hue">rainbow hue</option></select></label>
+    <label>Class → <select data-p="cls"><option value="none">not shown</option><option value="hue" selected>hue</option><option value="shape">shape</option><option value="orient">orientation</option></select></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig4-desc"><desc id="fig4-desc">A scatterplot of 170 synthetic stars with temperature on the x axis, increasing to the left, and luminosity on a logarithmic y axis. Later steps encode each star's radius and its luminosity class with the retinal variables chosen above. A legend on the right explains the encodings, and a task asks you to find the six supergiants.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 4.</b> Synthetic catalogue of 170 stars (main sequence, giants, supergiants, white dwarfs) generated with simple rules; radius R (in solar radii) computed from L = R²(T/5772 K)⁴ in solar units. Mark area follows the logarithm of the radius, because the radii span more than four orders of magnitude.</figcaption>
+</div></figure>
+
+<p>The figure shows two common compromises. A quantity spanning several orders of magnitude cannot be mapped linearly to size, so it is mapped through a logarithm and the legend becomes essential. And each data dimension needs its <b>own</b> variable: if both radius and class are put on hue, neither can be read.</p>
+
+<h2 id="s5"><span class="n">5</span>Areas: colour maps for scalar fields</h2>
+<p>Fields such as temperature, elevation or density are measured everywhere in a region, so they are an <b>area</b> implantation: every pixel shows a value through its colour. Bertin’s table says what to expect. <b>Value</b> (lightness) is ordered, so a lightness ramp shows the order of the data. <b>Hue</b> is not ordered, so a ramp through the rainbow relies on a learned convention.</p>
+<p>The rainbow colour map (often called “jet”) has been criticised for decades. Its lightness rises and falls along the scale, which creates bands and hides or invents features, and it is hard to read for people with colour-vision deficiencies (Borland &amp; Taylor, 2007; Crameri et al., 2020). Perceptually uniform maps such as <b>viridis</b> combine a monotonic lightness ramp with a range of hues; Matplotlib made viridis its default in version 2.0. The debate is not completely one-sided: Ware, Stone and Szafir (2023) argue that domain experts use rainbow maps to pick out specific values and global patterns, and that rainbow maps can be designed without the uneven hues and erratic lightness of the classic versions.</p>
+<div class="eq-words">Lightness is computed in CIE L*a*b*: L* = 116·f(Y/Y<sub>n</sub>) − 16, from 0 (black) to 100 (white).</div>
+
+<figure class="fig" id="fig5"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 5.</span><span class="ttl">The same field through six colour maps</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Classes <select data-p="classes"><option value="0" selected>continuous</option><option value="5">5</option><option value="9">9</option></select></label>
+    <label><input type="checkbox" data-p="grey"> show lightness only</label>
+    <label>Colour map (last step) <select data-p="cm"><option value="grey">grey</option><option value="jet">rainbow</option><option value="viridis" selected>viridis</option><option value="isolum">isoluminant hue</option><option value="rdbu">diverging</option></select></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig5-desc"><desc id="fig5-desc">A synthetic temperature-anomaly field with a warm bump, a cool hollow and a small weak feature, shown through grey, rainbow, rainbow converted to lightness, viridis, isoluminant and diverging colour maps, with a colour bar. On the right, the lightness L* of the colour map across the data range, and a transect comparing the data with the lightness of the displayed colours.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 5.</b> Synthetic field on a 150 × 90 grid. Colours are converted to CIE L* (D65 white) to plot their lightness. The viridis and diverging maps are interpolated from 11 published colour stops (Matplotlib viridis; ColorBrewer RdBu); the isoluminant map is constructed at L* = 65 in CIELAB.</figcaption>
+</div></figure>
+
+<p>A practical rule: for <b>sequential</b> data use a map whose lightness changes monotonically; for data with a meaningful centre, such as anomalies or differences, use a <b>diverging</b> map (Harrower &amp; Brewer, 2003; Moreland, 2009); keep strongly varying hues for <b>categories</b>. Check your figures in greyscale: if the order disappears, the colour map is carrying it by hue alone.</p>
+
+<h2 id="s6"><span class="n">6</span>Orientation: vector fields</h2>
+<p>Wind, ocean currents and magnetic fields have a <b>direction</b> and a <b>magnitude</b> at every point. Orientation, which Bertin found useful only for a few categories, becomes a natural match here, because the data are themselves angles. The magnitude needs another variable.</p>
+
+<figure class="fig" id="fig6"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 6.</span><span class="ttl">Encoding a wind field</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Glyph spacing <select data-p="sp"><option value="12">12 km</option><option value="18" selected>18 km</option><option value="24">24 km</option></select></label>
+    <label><input type="checkbox" data-p="jit"> jittered grid</label>
+    <label><input type="checkbox" data-p="mark"> mark the fastest winds</label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig6-desc"><desc id="fig6-desc">A synthetic wind field around a vortex shown with arrows on a grid: first all the same length, then with speed shown by arrow length, by lightness, by line width and by rainbow hue; then speed as a coloured background with white direction arrows; and finally as streamlines. A legend on the right explains the encoding.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 6.</b> Synthetic wind: a Rankine vortex (solid-body rotation inside a core radius of 32 km, decaying as 1/r outside, peak 22 m/s) plus a uniform wind of about 4 m/s. Streamlines are traced with a midpoint (second-order Runge–Kutta) method from regularly spaced seeds.</figcaption>
+</div></figure>
+
+<p>Regular grids of arrows can create visual patterns of their own; jittering the grid or using streamlines reduces them. In a user study of six 2D vector-field methods, Laidlaw et al. (2005) found that people did better with methods that showed the sense of the vectors (which way they point), drew integral curves such as streamlines, and made the critical points of the flow visible.</p>
+
+<h2 id="s7"><span class="n">7</span>Thematic maps: what may an area show?</h2>
+<p>On a map, the regions’ sizes and shapes are fixed by geography, so the area implantation is already used by the base map. Bertin’s rules lead to the standard advice of cartography: show <b>counts</b> (people, cases, tonnes) with <b>sized point symbols</b>, and show <b>rates and densities</b> (per person, per km²) with the <b>value</b> of the areas, a <b>choropleth</b> map. Categories go to hue or texture.</p>
+
+<figure class="fig" id="fig7"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 7.</span><span class="ttl">Counts, densities and categories on a map</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Classes <select data-p="classes"><option value="3">3</option><option value="5" selected>5</option><option value="7">7</option></select></label>
+    <label>Class breaks <select data-p="method"><option value="quantile" selected>quantiles</option><option value="equal">equal intervals</option><option value="log">logarithmic</option></select></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig7-desc"><desc id="fig7-desc">A synthetic region of 34 districts around a city. Steps show the population count as shaded areas, the count as proportional circles, the population density as shaded classes, the density as rainbow hues, the dominant land use as hue, as value and as hatching of different angles, and finally forest cover as shaded areas with population circles on top. Pointing at a district shows its data.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 7.</b> Synthetic districts (Voronoi cells of random seed points, denser around a city), with population, density, land use and forest cover generated from simple rules; one map unit is 1 km. Circle area is proportional to population. Classes are computed from the 34 district values.</figcaption>
+</div></figure>
+
+<h2 id="s8"><span class="n">8</span>Lines: several series in one chart</h2>
+<p>A time series is a <b>line</b> implantation: position carries time and the measured value, and the retinal variables distinguish the series. When the series themselves are ordered, as depths, years or concentrations are, an ordered variable keeps that order visible.</p>
+
+<figure class="fig" id="fig8"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 8.</span><span class="ttl">Ocean temperature at six depths</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Highlight (last step) <select data-p="pick"><option value="0">0 m</option><option value="25">25 m</option><option value="50">50 m</option><option value="100" selected>100 m</option><option value="200">200 m</option><option value="400">400 m</option></select></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig8-desc"><desc id="fig8-desc">Six synthetic temperature time series over three years, one per depth from 0 to 400 m, distinguished first by hue, then by value, line width and dash pattern, then by value with labels at the line ends, and finally with one series highlighted in orange against grey.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 8.</b> Synthetic data: mean temperature falling with depth, a seasonal cycle whose amplitude decays and whose phase lags with depth, plus noise of 0.18 °C. The depths and the decay are illustrative, not taken from a real mooring.</figcaption>
+</div></figure>
+
+<h2 id="s9"><span class="n">9</span>Beyond Bertin</h2>
+<p>Bertin’s system was designed for static paper graphics, and it has been extended in several directions:</p>
+<ul>
+<li><b>More variables.</b> Morrison (1974) added colour saturation and arrangement; MacEachren (1995) added crispness, resolution and transparency, which are widely used to show <b>uncertainty</b>. Animated and interactive displays add motion, flicker and the order of frames.</li>
+<li><b>Measured effectiveness.</b> Graphical perception experiments (Cleveland &amp; McGill, 1984; Heer &amp; Bostock, 2010) turned Bertin’s qualitative levels into rankings, which Mackinlay (1986) and later visualization systems use to choose encodings automatically.</li>
+<li><b>Expressiveness and effectiveness.</b> Munzner (2014) states two principles: an encoding should express all of the data’s structure and only that structure (do not imply an order that does not exist), and the most important attributes should get the most effective channels.</li>
+<li><b>Interactions between variables.</b> Variables are not perfectly independent: size affects how well hue is seen, and value and hue both change with the colour of neighbouring marks. Bertin’s properties are a strong first guide, not a law.</li>
+</ul>
+
+<div style="overflow-x:auto"><table class="cmp" aria-label="Summary of the visual variables">
+<thead><tr><th>Variable</th><th>Levels (Bertin)</th><th>Best for</th><th>Scientific example</th><th>Watch out for</th></tr></thead>
+<tbody>
+<tr><td><b>Position</b></td><td>associative, selective, ordered, quantitative</td><td>the two most important quantities</td><td>axes of an HR diagram; latitude and longitude</td><td>only two dimensions available</td></tr>
+<tr><td><b>Size</b></td><td>selective, ordered, quantitative</td><td>counts and magnitudes</td><td>proportional symbols; arrow length</td><td>area ratios are underestimated; overlap</td></tr>
+<tr><td><b>Value</b></td><td>selective, ordered</td><td>ordered classes, sequential fields</td><td>choropleth density map; grey or viridis field</td><td>ratios not readable; depends on background</td></tr>
+<tr><td><b>Texture</b></td><td>associative, selective, ordered</td><td>categories and classes in print</td><td>hatched geological units; dashed lines</td><td>busy patterns; moiré</td></tr>
+<tr><td><b>Colour (hue)</b></td><td>associative, selective</td><td>categories</td><td>land-use classes; species; series labels</td><td>no order; colour-vision deficiency; rainbow ramps</td></tr>
+<tr><td><b>Orientation</b></td><td>associative, selective (not for areas)</td><td>a few categories; directional data</td><td>wind arrows; strike and dip symbols</td><td>few distinguishable steps</td></tr>
+<tr><td><b>Shape</b></td><td>associative</td><td>many categories, identified one at a time</td><td>station types on a map</td><td>not selective: no pop-out</td></tr>
+</tbody></table></div>
+
+<h2 id="s10"><span class="n">10</span>Check your understanding</h2>
+<p>Choose an answer to see immediate feedback.</p>
+<div id="quiz" class="quiz"></div>
+
+<h2 id="s11"><span class="n">11</span>Summary</h2>
+<ol>
+<li>A graphic consists of marks implanted as points, lines or areas, varying in position and six retinal variables: size, value, texture, colour, orientation and shape.</li>
+<li>Bertin’s four levels (associative, selective, ordered, quantitative) say what each variable can carry. Only position and size are quantitative; hue, orientation and shape are not ordered.</li>
+<li>Selective variables pop out; conjunctions of variables and fine shape differences require item-by-item search.</li>
+<li>People judge position most accurately, then length and angle, then area, with lightness and saturation least accurate.</li>
+<li>Match data to variables: quantities to position or size, orders to value or size, categories to hue, texture or shape.</li>
+<li>For fields, use colour maps with monotonic lightness, diverging maps for signed data, and avoid rainbows for quantities.</li>
+<li>On maps, show counts with sized symbols and rates or densities with the value of areas.</li>
+</ol>
+
+<h3 id="glossary">Glossary</h3>
+<dl class="gloss">
+<dt>Mark</dt><dd>A graphic element placed on the plane: a point, a line or an area.</dd>
+<dt>Implantation</dt><dd>Whether a mark represents a point, a line or an area of the plane.</dd>
+<dt>Visual variable</dt><dd>A property of a mark that can vary to carry data: position, size, value, texture, colour, orientation, shape.</dd>
+<dt>Retinal variable</dt><dd>Bertin’s name for the six variables perceived on top of the two planar dimensions.</dd>
+<dt>Value</dt><dd>The lightness of a colour, from white to black, independent of hue.</dd>
+<dt>Texture (grain)</dt><dd>The fineness or coarseness of a pattern at constant overall lightness.</dd>
+<dt>Associative</dt><dd>Marks differing in this variable can still be seen as one group.</dd>
+<dt>Selective</dt><dd>All marks with one value of the variable can be isolated at a glance.</dd>
+<dt>Ordered</dt><dd>The steps of the variable are seen in a natural order.</dd>
+<dt>Quantitative</dt><dd>Ratios between steps can be estimated.</dd>
+<dt>Pre-attentive (pop-out)</dt><dd>Processing of simple features in parallel across the visual field, before focused attention.</dd>
+<dt>Choropleth map</dt><dd>A map whose areas are shaded according to a value per area, such as a density.</dd>
+<dt>Proportional symbol</dt><dd>A point symbol whose size is proportional to a quantity.</dd>
+<dt>Perceptually uniform colour map</dt><dd>A colour map in which equal steps in data produce roughly equal perceived differences, usually with monotonic lightness.</dd>
+<dt>Diverging colour map</dt><dd>Two hues meeting at a light neutral colour at a meaningful midpoint, such as zero.</dd>
+</dl>
+
+<h2 id="refs">Further reading</h2>
+<ol class="refs">
+<li>Bertin, J. (1967). <i>Sémiologie graphique: Les diagrammes, les réseaux, les cartes</i>. Paris: Gauthier-Villars. English translation by W. J. Berg (1983): <i>Semiology of Graphics: Diagrams, Networks, Maps</i>. Madison: University of Wisconsin Press; reissued by Esri Press, 2011.</li>
+<li>Stevens, S. S. (1946). On the theory of scales of measurement. <i>Science</i>, 103(2684), 677–680.</li>
+<li>Stevens, S. S. (1957). On the psychophysical law. <i>Psychological Review</i>, 64(3), 153–181.</li>
+<li>Morrison, J. L. (1974). A theoretical framework for cartographic generalization with emphasis on the process of symbolization. <i>International Yearbook of Cartography</i>, 14, 115–127.</li>
+<li>Treisman, A. M., &amp; Gelade, G. (1980). A feature-integration theory of attention. <i>Cognitive Psychology</i>, 12(1), 97–136.</li>
+<li>Cleveland, W. S., &amp; McGill, R. (1984). Graphical perception: Theory, experimentation, and application to the development of graphical methods. <i>Journal of the American Statistical Association</i>, 79(387), 531–554.</li>
+<li>Mackinlay, J. (1986). Automating the design of graphical presentations of relational information. <i>ACM Transactions on Graphics</i>, 5(2), 110–141.</li>
+<li>MacEachren, A. M. (1995). <i>How Maps Work: Representation, Visualization, and Design</i>. New York: Guilford Press.</li>
+<li>Harrower, M., &amp; Brewer, C. A. (2003). ColorBrewer.org: An online tool for selecting colour schemes for maps. <i>The Cartographic Journal</i>, 40(1), 27–37.</li>
+<li>Wolfe, J. M., &amp; Horowitz, T. S. (2004). What attributes guide the deployment of visual attention and how do they do it? <i>Nature Reviews Neuroscience</i>, 5(6), 495–501.</li>
+<li>Laidlaw, D. H., Kirby, R. M., Jackson, C. D., Davidson, J. S., Miller, T. S., da Silva, M., Warren, W. H., &amp; Tarr, M. J. (2005). Comparing 2D vector field visualization methods: A user study. <i>IEEE Transactions on Visualization and Computer Graphics</i>, 11(1), 59–70.</li>
+<li>Borland, D., &amp; Taylor, R. M. (2007). Rainbow color map (still) considered harmful. <i>IEEE Computer Graphics and Applications</i>, 27(2), 14–17.</li>
+<li>Moreland, K. (2009). Diverging color maps for scientific visualization. In <i>Advances in Visual Computing (ISVC 2009)</i>, LNCS 5876, 92–103. Springer.</li>
+<li>Heer, J., &amp; Bostock, M. (2010). Crowdsourcing graphical perception: Using Mechanical Turk to assess visualization design. <i>Proceedings of the ACM CHI Conference on Human Factors in Computing Systems</i>, 203–212.</li>
+<li>Munzner, T. (2014). <i>Visualization Analysis and Design</i>. Boca Raton: A K Peters/CRC Press.</li>
+<li>Roth, R. E. (2017). Visual variables. In <i>The International Encyclopedia of Geography</i>. Wiley.</li>
+<li>Crameri, F., Shephard, G. E., &amp; Heron, P. J. (2020). The misuse of colour in science communication. <i>Nature Communications</i>, 11, 5444.</li>
+<li>Ware, C., Stone, M., &amp; Szafir, D. A. (2023). Rainbow colormaps are not all bad. <i>IEEE Computer Graphics and Applications</i>, 43(3), 88–93.</li>
+</ol>
+<p style="font-size:15px;color:var(--muted)">All data sets in Figures 4–8 are synthetic and generated in your browser. Figures 2 and 3 record only your own answers; they are stored in the page and disappear when you reload it.</p>
+</main>
+</div>
+<footer>Bertin’s Visual Variables — a hands-on tutorial · One self-contained file, works offline · Tip: click a figure, then use ← / → to step and Space to play or pause.</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* ===================== Training core: vanilla RNN & LSTM with exact BPTT ===================== */
+const Train = (() => {
+  function rngFrom(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function gauss(r) { let u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  const sig = z => 1 / (1 + Math.exp(-z));
+
+  // Delayed-recall task: x_0 = [b, 1], x_t = [eps_t, 0] (eps ~ U(-1,1)), target = (b+1)/2 at final step.
+  function makeBatch(r, n, T) {
+    const X = [], Y = [];
+    for (let s = 0; s < n; s++) {
+      const b = r() < 0.5 ? -1 : 1, seq = new Float64Array(2 * T);
+      seq[0] = b; seq[1] = 1;
+      for (let t = 1; t < T; t++) seq[2 * t] = 2 * r() - 1;
+      X.push(seq); Y.push(b > 0 ? 1 : 0);
+    }
+    return { X, Y };
+  }
+
+  // ---------- Vanilla RNN ----------
+  function initRNN(r, H) {
+    const D = 2, P = { Wx: new Float64Array(H * D), Wh: new Float64Array(H * H), bh: new Float64Array(H), wy: new Float64Array(H), by: new Float64Array(1) };
+    for (let i = 0; i < H * D; i++) P.Wx[i] = gauss(r) * Math.sqrt(1 / D);
+    for (let i = 0; i < H * H; i++) P.Wh[i] = gauss(r) * Math.sqrt(1 / H);
+    for (let i = 0; i < H; i++) P.wy[i] = gauss(r) * Math.sqrt(1 / H);
+    return { kind: 'rnn', H, D, P };
+  }
+  function rnnSample(M, x, T, y, G) {
+    const { H, D, P } = M, hs = new Float64Array((T + 1) * H);
+    for (let t = 0; t < T; t++) {
+      for (let i = 0; i < H; i++) {
+        let z = P.bh[i];
+        for (let d = 0; d < D; d++) z += P.Wx[i * D + d] * x[t * D + d];
+        for (let j = 0; j < H; j++) z += P.Wh[i * H + j] * hs[t * H + j];
+        hs[(t + 1) * H + i] = Math.tanh(z);
+      }
+    }
+    let s = P.by[0]; for (let i = 0; i < H; i++) s += P.wy[i] * hs[T * H + i];
+    const p = sig(s), loss = -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
+    if (G) {
+      const ds = p - y; G.by[0] += ds;
+      let dh = new Float64Array(H), dz = new Float64Array(H);
+      for (let i = 0; i < H; i++) { G.wy[i] += ds * hs[T * H + i]; dh[i] = ds * P.wy[i]; }
+      for (let t = T - 1; t >= 0; t--) {
+        for (let i = 0; i < H; i++) { const h = hs[(t + 1) * H + i]; dz[i] = dh[i] * (1 - h * h); }
+        const nh = new Float64Array(H);
+        for (let i = 0; i < H; i++) {
+          G.bh[i] += dz[i];
+          for (let d = 0; d < D; d++) G.Wx[i * D + d] += dz[i] * x[t * D + d];
+          for (let j = 0; j < H; j++) { G.Wh[i * H + j] += dz[i] * hs[t * H + j]; nh[j] += P.Wh[i * H + j] * dz[i]; }
+        }
+        dh = nh;
+      }
+    }
+    return { loss, p };
+  }
+
+  // ---------- LSTM (gate order i, f, g, o) ----------
+  function initLSTM(r, H, forgetBias = 1) {
+    const D = 2, P = { Wx: new Float64Array(4 * H * D), Wh: new Float64Array(4 * H * H), b: new Float64Array(4 * H), wy: new Float64Array(H), by: new Float64Array(1) };
+    for (let i = 0; i < 4 * H * D; i++) P.Wx[i] = gauss(r) * Math.sqrt(1 / D);
+    for (let i = 0; i < 4 * H * H; i++) P.Wh[i] = gauss(r) * Math.sqrt(1 / H);
+    for (let i = 0; i < H; i++) { P.b[H + i] = forgetBias; P.wy[i] = gauss(r) * Math.sqrt(1 / H); }
+    return { kind: 'lstm', H, D, P };
+  }
+  function lstmSample(M, x, T, y, G) {
+    const { H, D, P } = M, H4 = 4 * H;
+    const hs = new Float64Array((T + 1) * H), cs = new Float64Array((T + 1) * H), gates = new Float64Array(T * H4);
+    for (let t = 0; t < T; t++) {
+      for (let k = 0; k < H4; k++) {
+        let a = P.b[k];
+        for (let d = 0; d < D; d++) a += P.Wx[k * D + d] * x[t * D + d];
+        for (let j = 0; j < H; j++) a += P.Wh[k * H + j] * hs[t * H + j];
+        gates[t * H4 + k] = (k >= 2 * H && k < 3 * H) ? Math.tanh(a) : sig(a);
+      }
+      for (let i = 0; i < H; i++) {
+        const gi = gates[t * H4 + i], gf = gates[t * H4 + H + i], gg = gates[t * H4 + 2 * H + i], go = gates[t * H4 + 3 * H + i];
+        const c = gf * cs[t * H + i] + gi * gg;
+        cs[(t + 1) * H + i] = c; hs[(t + 1) * H + i] = go * Math.tanh(c);
+      }
+    }
+    let s = P.by[0]; for (let i = 0; i < H; i++) s += P.wy[i] * hs[T * H + i];
+    const p = sig(s), loss = -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
+    if (G) {
+      const ds = p - y; G.by[0] += ds;
+      let dh = new Float64Array(H), dc = new Float64Array(H);
+      const da = new Float64Array(H4);
+      for (let i = 0; i < H; i++) { G.wy[i] += ds * hs[T * H + i]; dh[i] = ds * P.wy[i]; }
+      for (let t = T - 1; t >= 0; t--) {
+        const ndc = new Float64Array(H);
+        for (let i = 0; i < H; i++) {
+          const gi = gates[t * H4 + i], gf = gates[t * H4 + H + i], gg = gates[t * H4 + 2 * H + i], go = gates[t * H4 + 3 * H + i];
+          const c = cs[(t + 1) * H + i], tc = Math.tanh(c);
+          const dO = dh[i] * tc;
+          const dC = dc[i] + dh[i] * go * (1 - tc * tc);
+          da[i] = dC * gg * gi * (1 - gi);
+          da[H + i] = dC * cs[t * H + i] * gf * (1 - gf);
+          da[2 * H + i] = dC * gi * (1 - gg * gg);
+          da[3 * H + i] = dO * go * (1 - go);
+          ndc[i] = dC * gf;
+        }
+        const nh = new Float64Array(H);
+        for (let k = 0; k < H4; k++) {
+          G.b[k] += da[k];
+          for (let d = 0; d < D; d++) G.Wx[k * D + d] += da[k] * x[t * D + d];
+          for (let j = 0; j < H; j++) { G.Wh[k * H + j] += da[k] * hs[t * H + j]; nh[j] += P.Wh[k * H + j] * da[k]; }
+        }
+        dh = nh; dc = ndc;
+      }
+    }
+    return { loss, p };
+  }
+
+  const sampleFn = M => (M.kind === 'rnn' ? rnnSample : lstmSample);
+  function zerosLike(P) { const G = {}; for (const k in P) G[k] = new Float64Array(P[k].length); return G; }
+
+  function gradBatch(M, batch, T) {
+    const G = zerosLike(M.P), f = sampleFn(M), n = batch.X.length; let L = 0;
+    for (let s = 0; s < n; s++) L += f(M, batch.X[s], T, batch.Y[s], G).loss;
+    for (const k in G) for (let i = 0; i < G[k].length; i++) G[k][i] /= n;
+    return { loss: L / n, G };
+  }
+  function evaluate(M, batch, T) {
+    const f = sampleFn(M); let L = 0, acc = 0;
+    for (let s = 0; s < batch.X.length; s++) { const o = f(M, batch.X[s], T, batch.Y[s], null); L += o.loss; acc += ((o.p > 0.5 ? 1 : 0) === batch.Y[s]) ? 1 : 0; }
+    return { loss: L / batch.X.length, acc: acc / batch.X.length };
+  }
+
+  class Adam {
+    constructor(P, lr, clip = 1) { this.lr = lr; this.clip = clip; this.t = 0; this.m = zerosLike(P); this.v = zerosLike(P); }
+    step(P, G) {
+      let nrm = 0; for (const k in G) for (const g of G[k]) nrm += g * g; nrm = Math.sqrt(nrm);
+      const sc = nrm > this.clip ? this.clip / nrm : 1; this.t++;
+      const b1 = 0.9, b2 = 0.999, c1 = 1 - Math.pow(b1, this.t), c2 = 1 - Math.pow(b2, this.t);
+      for (const k in P) {
+        const p = P[k], g = G[k], m = this.m[k], v = this.v[k];
+        for (let i = 0; i < p.length; i++) {
+          const gi = g[i] * sc; m[i] = b1 * m[i] + (1 - b1) * gi; v[i] = b2 * v[i] + (1 - b2) * gi * gi;
+          p[i] -= this.lr * (m[i] / c1) / (Math.sqrt(v[i] / c2) + 1e-8);
+        }
+      }
+      return nrm;
+    }
+  }
+  const countParams = M => Object.values(M.P).reduce((a, p) => a + p.length, 0);
+  return { rngFrom, gauss, sig, makeBatch, initRNN, initLSTM, rnnSample, lstmSample, gradBatch, evaluate, Adam, zerosLike, countParams };
+})();
+if (typeof module !== 'undefined') module.exports = Train;
+/* ============================ Bertin engine: colour science, colormaps, synthetic data ============================ */
+const BM = (() => {
+  const rng = s => Train.rngFrom(s), gauss = Train.gauss;
+  /* ---------- sRGB <-> CIELAB (D65) ---------- */
+  const s2l = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const l2s = c => 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+  const Xn = 0.95047, Zn = 1.08883;
+  const f = t => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+  const fi = t => (t * t * t > 216 / 24389 ? t * t * t : (116 * t - 16) * 27 / 24389);
+  function rgb2lab(c) {
+    const R = s2l(c[0]), G = s2l(c[1]), B = s2l(c[2]);
+    const X = 0.4124 * R + 0.3576 * G + 0.1805 * B, Y = 0.2126 * R + 0.7152 * G + 0.0722 * B, Z = 0.0193 * R + 0.1192 * G + 0.9505 * B;
+    const fx = f(X / Xn), fy = f(Y), fz = f(Z / Zn);
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+  }
+  function lab2rgb(lab) {
+    const fy = (lab[0] + 16) / 116, fx = fy + lab[1] / 500, fz = fy - lab[2] / 200;
+    const X = Xn * fi(fx), Y = fi(fy), Z = Zn * fi(fz);
+    const R = 3.2406 * X - 1.5372 * Y - 0.4986 * Z, G = -0.9689 * X + 1.8758 * Y + 0.0415 * Z, B = 0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+    return [R, G, B].map(v => Math.round(Math.max(0, Math.min(255, l2s(Math.max(0, v))))));
+  }
+  const Lstar = c => rgb2lab(c)[0];
+  const greyOfL = L => lab2rgb([L, 0, 0]);
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const ramp = stops => { const S = stops.map(hex); return t => { t = Math.max(0, Math.min(1, t)) * (S.length - 1); const i = Math.min(S.length - 2, Math.floor(t)), u = t - i; return [0, 1, 2].map(k => Math.round(S[i][k] + (S[i + 1][k] - S[i][k]) * u)); }; };
+  /* ---------- colormaps: t in [0,1] -> [r,g,b] ---------- */
+  const cl = v => Math.max(0, Math.min(1, v));
+  const CMAPS = {
+    grey: { name: 'grey (value only)', fn: t => greyOfL(10 + 85 * cl(t)) },
+    jet: { name: 'rainbow “jet” (hue)', fn: t => [cl(1.5 - Math.abs(4 * t - 3)), cl(1.5 - Math.abs(4 * t - 2)), cl(1.5 - Math.abs(4 * t - 1))].map(v => Math.round(255 * v)) },
+    viridis: { name: 'viridis (value + hue)', fn: ramp(['#440154', '#482475', '#414487', '#355f8d', '#2a788e', '#21918c', '#22a884', '#44bf70', '#7ad151', '#bddf26', '#fde725']) },
+    rdbu: { name: 'diverging blue–white–red', fn: ramp(['#053061', '#2166ac', '#4393c3', '#92c5de', '#d1e5f0', '#f7f7f7', '#fddbc7', '#f4a582', '#d6604d', '#b2182b', '#67001f']) },
+    isolum: { name: 'isoluminant hue (L* = 65)', fn: t => lab2rgb([65, 38 * Math.cos(Math.PI * (0.15 + 1.6 * cl(t))), 38 * Math.sin(Math.PI * (0.15 + 1.6 * cl(t)))]) }
+  };
+  const cmap = (k, t, classes) => { if (classes > 1) t = (Math.min(classes - 1, Math.floor(cl(t) * classes)) + 0.5) / classes; return CMAPS[k].fn(t); };
+  /* categorical hues (ColorBrewer-like, distinct) */
+  const CAT = ['#1b9e77', '#d95f02', '#7570b3', '#e7298a', '#66a61e', '#e6ab02'].map(hex);
+  /* ---------- Bertin's properties (levels of organisation) ---------- */
+  const VARS = [
+    { k: 'pos', name: 'Position (x, y)', a: 1, s: 1, o: 1, q: 1 },
+    { k: 'size', name: 'Size', a: 0, s: 1, o: 1, q: 1 },
+    { k: 'value', name: 'Value (lightness)', a: 0, s: 1, o: 1, q: 0 },
+    { k: 'texture', name: 'Texture (grain)', a: 1, s: 1, o: 1, q: 0 },
+    { k: 'hue', name: 'Colour (hue)', a: 1, s: 1, o: 0, q: 0 },
+    { k: 'orient', name: 'Orientation', a: 1, s: 2, o: 0, q: 0 },
+    { k: 'shape', name: 'Shape', a: 1, s: 0, o: 0, q: 0 }
+  ];
+  const VAR = Object.fromEntries(VARS.map(v => [v.k, v]));
+  /* ---------- Figure 4: synthetic star catalogue (HR diagram) ---------- */
+  function stars(seed = 7, n = 170) {
+    const r = rng(seed), out = [];
+    for (let i = 0; i < n; i++) {
+      const u = r(); let cls, T, logL;
+      if (u < 0.68) { cls = 0; const lt = 3.5 + 0.9 * Math.pow(r(), 1.6); T = Math.pow(10, lt); logL = 7.2 * Math.log10(T / 5772) + 0.22 * gauss(r); }
+      else if (u < 0.88) { cls = 1; T = 3600 + 1900 * r(); logL = 1.4 + 1.6 * (1 - (T - 3600) / 1900) * r() + 0.3 * r(); }
+      else if (u < 0.93) { cls = 2; T = 3500 + 16000 * r(); logL = 4.4 + 1.0 * r(); }
+      else { cls = 3; T = 6000 + 19000 * r(); const R = 0.009 + 0.006 * r(); logL = 2 * Math.log10(R) + 4 * Math.log10(T / 5772); }
+      const logR = 0.5 * logL - 2 * Math.log10(T / 5772); // Stefan–Boltzmann in solar units
+      out.push({ i, cls, T, logL, logR });
+    }
+    return out;
+  }
+  const CLASSES = ['main sequence', 'giant', 'supergiant', 'white dwarf'];
+  /* ---------- Figure 5: synthetic scalar field (temperature anomaly, °C) ---------- */
+  function field(kind, W = 150, H = 90) {
+    const v = new Float64Array(W * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const x = i / (W - 1), y = j / (H - 1);
+      let z = 1.6 * (x - 0.5) + 0.5 * Math.sin(3.1 * y + 1.2 * x);
+      z += 2.2 * Math.exp(-((x - 0.3) ** 2 + (y - 0.4) ** 2) / 0.012);
+      z -= 1.6 * Math.exp(-((x - 0.72) ** 2 + (y - 0.62) ** 2) / 0.02);
+      z += 0.35 * Math.exp(-((x - 0.62) ** 2 + (y - 0.25) ** 2) / 0.0025); // small, weak feature
+      if (kind === 'ramp') z = 4 * x - 2;
+      v[j * W + i] = z;
+    }
+    return { W, H, v, lo: -2.5, hi: 2.5 };
+  }
+  /* ---------- Figure 6: wind field around a vortex ---------- */
+  function wind(x, y) { // x in [0,300], y in [0,180] (y up); m/s
+    const cx = 160, cy = 95, dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy) + 1e-9, r0 = 32, G = 22;
+    const vt = r < r0 ? G * r / r0 : G * r0 / r;
+    return [-dy / r * vt + 4, dx / r * vt + 1];
+  }
+  /* ---------- Figure 7: districts (Voronoi) with counts, density, land use ---------- */
+  function clipHalf(poly, a, b, c) { // keep a*x + b*y <= c
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const P = poly[i], Q = poly[(i + 1) % poly.length], fp = a * P[0] + b * P[1] - c, fq = a * Q[0] + b * Q[1] - c;
+      if (fp <= 0) out.push(P);
+      if ((fp < 0 && fq > 0) || (fp > 0 && fq < 0)) { const t = fp / (fp - fq); out.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]); }
+    }
+    return out;
+  }
+  const polyArea = p => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; };
+  const centroid = p => { let A = 0, x = 0, y = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], c = a[0] * b[1] - b[0] * a[1]; A += c; x += (a[0] + b[0]) * c; y += (a[1] + b[1]) * c; } return [x / (3 * A), y / (3 * A)]; };
+  function districts(seed = 11, W = 100, H = 60) {
+    const r = rng(seed), seeds = [];
+    // dense near the "city" at (30, 35), sparse elsewhere: small urban districts, large rural ones
+    while (seeds.length < 34) {
+      const near = seeds.length < 12, x = near ? 30 + 13 * gauss(r) : 3 + (W - 6) * r(), y = near ? 33 + 9 * gauss(r) : 3 + (H - 6) * r();
+      if (x < 2 || x > W - 2 || y < 2 || y > H - 2) continue;
+      if (seeds.some(s => Math.hypot(s[0] - x, s[1] - y) < (near ? 5 : 9))) continue;
+      seeds.push([x, y]);
+    }
+    const D = seeds.map((s, i) => {
+      let poly = [[0, 0], [W, 0], [W, H], [0, H]];
+      seeds.forEach((t, j) => { if (j === i) return; const a = t[0] - s[0], b = t[1] - s[1], c = (t[0] * t[0] + t[1] * t[1] - s[0] * s[0] - s[1] * s[1]) / 2; poly = clipHalf(poly, a, b, c); });
+      return { i, seed: s, poly, area: polyArea(poly) };
+    });
+    D.forEach(d => {
+      const c = centroid(d.poly); d.c = c;
+      const dc = Math.hypot(c[0] - 30, c[1] - 33);
+      d.density = Math.round(Math.exp(Math.log(4000) - dc / 11 + 0.35 * gauss(r))); // people per km² (1 unit² = 1 km²)
+      d.pop = Math.round(d.density * d.area);
+      const u = r();
+      d.use = dc < 12 ? 2 : (c[0] > 62 && c[1] > 28 ? (u < 0.75 ? 0 : 1) : c[1] < 14 && c[0] > 55 ? 3 : (u < 0.25 ? 0 : 1));
+      d.forest = d.use === 0 ? 55 + 30 * r() : d.use === 3 ? 20 + 20 * r() : d.use === 2 ? 2 + 8 * r() : 8 + 22 * r();
+    });
+    return { W, H, D };
+  }
+  const USES = ['forest', 'farmland', 'urban', 'wetland'];
+  function classBreaks(vals, k, method) {
+    const s = vals.slice().sort((a, b) => a - b), lo = s[0], hi = s[s.length - 1], br = [];
+    for (let i = 1; i < k; i++) br.push(method === 'equal' ? lo + (hi - lo) * i / k : method === 'log' ? Math.exp(Math.log(lo) + (Math.log(hi) - Math.log(lo)) * i / k) : s[Math.floor(i * s.length / k)]);
+    return br;
+  }
+  const classOf = (v, br) => { let c = 0; while (c < br.length && v >= br[c]) c++; return c; };
+  /* ---------- Figure 8: ocean temperature at several depths ---------- */
+  const DEPTHS = [0, 25, 50, 100, 200, 400];
+  function ocean(seed = 5, months = 36) {
+    const r = rng(seed);
+    return DEPTHS.map(d => {
+      const A = 6 * Math.exp(-d / 70), lag = d / 45, base = 4 + 14 * Math.exp(-d / 160);
+      const pts = []; for (let m = 0; m <= months; m += 0.5) pts.push([m, base + A * Math.sin(2 * Math.PI * (m - 2.5 - lag) / 12) + 0.18 * gauss(r)]);
+      return { d, pts };
+    });
+  }
+  /* ---------- Figure 3: magnitude judgement trials ---------- */
+  function trial(seed) {
+    const r = rng(seed), vals = [];
+    for (let i = 0; i < 5; i++) vals.push(10 + Math.round(85 * r()));
+    let a = Math.floor(r() * 5), b = (a + 1 + Math.floor(r() * 4)) % 5;
+    if (vals[a] === vals[b]) vals[b] = vals[a] - 7;
+    if (vals[a] < vals[b]) [a, b] = [b, a];
+    return { vals, a, b, truth: 100 * vals[b] / vals[a] };
+  }
+  const cmErr = (judged, truth) => Math.log2(Math.abs(judged - truth) + 1 / 8);
+  return { rgb2lab, lab2rgb, Lstar, greyOfL, hex, CMAPS, cmap, CAT, VARS, VAR, stars, CLASSES, field, wind, districts, USES, classBreaks, classOf, polyArea, DEPTHS, ocean, trial, cmErr };
+})();
+/* ============================ Core utilities ============================ */
+const NS = 'http://www.w3.org/2000/svg';
+const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const fmt = (v, d = 2) => {
+  if (!isFinite(v)) return v > 0 ? '∞' : '−∞';
+  const s = (Math.abs(v) < 0.5 * Math.pow(10, -d) ? 0 : v).toFixed(d);
+  return s.replace('-', '−');
+};
+const sci = v => {
+  if (v === 0) return '0';
+  const e = Math.floor(Math.log10(Math.abs(v))), m = v / Math.pow(10, e);
+  if (e >= -2 && e <= 3) return fmt(v, e >= 2 ? 0 : 3 - Math.max(0, e));
+  return `${m.toFixed(2)}×10<sup>${String(e).replace('-', '−')}</sup>`;
+};
+const sciPlain = v => (v === 0 ? '0' : v.toExponential(2));
+
+function S(parent, tag, attrs = {}, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) if (attrs[k] !== undefined && attrs[k] !== null) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+/* math-ish labels: "W_{hh}", "h_t", "x^2", "h_{t−1}" -> tspans with sub/superscripts */
+function setMath(t, str) {
+  while (t.firstChild) t.removeChild(t.firstChild);
+  const re = /([_^])(\{([^}]*)\}|(.))/g;
+  let last = 0, m;
+  const add = (s, kind) => {
+    if (!s) return;
+    const sp = S(t, 'tspan', {}, s);
+    if (kind === '_') { sp.setAttribute('dy', '0.45em'); sp.setAttribute('font-size', '72%'); }
+    if (kind === '^') { sp.setAttribute('dy', '-0.7em'); sp.setAttribute('font-size', '72%'); }
+    if (kind === 'back_') sp.setAttribute('dy', '-0.324em');
+    if (kind === 'back^') sp.setAttribute('dy', '0.5em');
+  };
+  let pendingBack = null;
+  while ((m = re.exec(str))) {
+    const before = str.slice(last, m.index);
+    if (before) { add(before, pendingBack); pendingBack = null; }
+    else if (pendingBack) { add('​', pendingBack); pendingBack = null; }
+    add(m[3] !== undefined ? m[3] : m[4], m[1]);
+    pendingBack = 'back' + m[1];
+    last = re.lastIndex;
+  }
+  const rest = str.slice(last);
+  if (rest) add(rest, pendingBack); else if (pendingBack) add('​', pendingBack);
+  return t;
+}
+function T(parent, x, y, str, cls = 't', attrs = {}) {
+  const t = S(parent, 'text', Object.assign({ x, y, class: cls }, attrs));
+  if (/[_^]/.test(str)) setMath(t, str); else t.textContent = str;
+  return t;
+}
+function arrowDefs(svg, pre) {
+  const defs = S(svg, 'defs');
+  for (const c of ['f', 'm', 'x', 'h', 'y', 'w', 'g', 'c']) {
+    const mk = S(defs, 'marker', { id: `${pre}-ah-${c}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' });
+    S(mk, 'path', { d: 'M0,0.8 L10,5 L0,9.2 z', class: 'f' + c });
+  }
+  return c => `url(#${pre}-ah-${c})`;
+}
+function mulberry(seed) { return Train.rngFrom(seed); }
+function lerpState(a, b, p) {
+  if (typeof b === 'number') return typeof a === 'number' && isFinite(a) && isFinite(b) ? a + (b - a) * p : b;
+  if (Array.isArray(b)) return b.map((v, i) => lerpState(Array.isArray(a) ? a[i] : undefined, v, p));
+  if (b && typeof b === 'object') { const o = {}; for (const k in b) o[k] = lerpState(a ? a[k] : undefined, b[k], p); return o; }
+  return b;
+}
+const toastEl = () => document.getElementById('toast');
+let toastTimer = null;
+function toast(msg) { const t = toastEl(); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1600); }
+function download(name, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* ============================ Step controller ============================ */
+class Stepper {
+  constructor(fig, o) {
+    this.fig = fig; this.o = Object.assign({ dwell: 2200, dur: 750 }, o);
+    this.k = 0; this.playing = false; this.speed = 1; this.raf = null; this.timer = null;
+    this.textEl = fig.querySelector('.steptext');
+    this._buildUI();
+    this.cur = this.o.state(0);
+    this._render();
+  }
+  get n() { return this.o.count(); }
+  _btn(parent, label, aria, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.innerHTML = label; b.setAttribute('aria-label', aria); b.title = aria; b.addEventListener('click', fn); parent.appendChild(b); return b; }
+  _buildUI() {
+    const c = this.fig.querySelector('.ctrl'); c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Animation controls');
+    this.bPrev = this._btn(c, '&#9198;', 'Previous step', () => { this.pause(); this.goTo(this.k - 1); });
+    this.bPlay = this._btn(c, '&#9654;', 'Play', () => this.play());
+    this.bPause = this._btn(c, '&#10073;&#10073;', 'Pause', () => this.pause());
+    this.bNext = this._btn(c, '&#9197;', 'Next step', () => { this.pause(); this.goTo(this.k + 1); });
+    this.bReplay = this._btn(c, '&#8635;', 'Replay from the start', () => this.replay());
+    this.bReset = this._btn(c, 'Reset', 'Reset figure and parameters', () => this.reset());
+    this.ind = document.createElement('span'); this.ind.className = 'ind'; this.ind.setAttribute('aria-live', 'off'); c.appendChild(this.ind);
+    this.slider = document.createElement('input'); this.slider.type = 'range'; this.slider.min = 0; this.slider.step = 1; this.slider.setAttribute('aria-label', 'Step');
+    this.slider.addEventListener('input', () => { const v = +this.slider.value; this.pause(); this.goTo(v, { dur: 260 }); });
+    c.appendChild(this.slider);
+    const lab = document.createElement('label'); lab.textContent = 'Speed ';
+    this.sp = document.createElement('select'); this.sp.setAttribute('aria-label', 'Animation speed');
+    for (const v of [0.5, 1, 1.5, 2, 3]) { const op = document.createElement('option'); op.value = v; op.textContent = v + '×'; if (v === 1) op.selected = true; this.sp.appendChild(op); }
+    this.sp.addEventListener('change', () => { this.speed = +this.sp.value; if (this.playing) this._schedule(); });
+    lab.appendChild(this.sp); c.appendChild(lab);
+    const viz = this.fig.querySelector('.viz');
+    viz.tabIndex = 0;
+    viz.setAttribute('aria-label', (this.fig.querySelector('.fig-head .num') || {}).textContent + ' visualization. Use left and right arrow keys to step, space to play or pause.');
+    this.fig.addEventListener('keydown', e => {
+      const tg = e.target.tagName;
+      if (tg === 'INPUT' || tg === 'SELECT' || tg === 'TEXTAREA') return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); this.pause(); this.goTo(this.k + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); this.pause(); this.goTo(this.k - 1); }
+      else if ((e.key === ' ' || e.key === 'Spacebar') && tg !== 'BUTTON') { e.preventDefault(); this.playing ? this.pause() : this.play(); }
+    });
+  }
+  _ui() {
+    const n = this.n; this.k = clamp(this.k, 0, n - 1);
+    this.slider.max = Math.max(0, n - 1); this.slider.value = this.k;
+    this.ind.textContent = `Step ${this.k + 1} / ${n}`;
+    this.bPrev.disabled = this.k <= 0; this.bNext.disabled = this.k >= n - 1;
+    this.bPlay.setAttribute('aria-pressed', this.playing); this.bPause.setAttribute('aria-pressed', !this.playing);
+    const tx = this.o.text(this.k);
+    if (this.textEl) this.textEl.innerHTML = `<h4><span class="sn">${this.k + 1}/${n}</span>${tx.h}</h4><p>${tx.p}</p>`;
+  }
+  _render() { this.o.draw(this.cur, this.k); this._ui(); }
+  goTo(k, opt = {}) {
+    k = clamp(Math.round(k), 0, this.n - 1);
+    if (this.o.beforeStep) this.o.beforeStep(k);
+    const from = this.cur, to = this.o.state(k);
+    this.k = k; this._ui();
+    if (this.raf) cancelAnimationFrame(this.raf), (this.raf = null);
+    const dur = (opt.dur !== undefined ? opt.dur : this.o.dur) / this.speed;
+    if (REDUCED || opt.animate === false || dur <= 0) { this.cur = to; this.o.draw(to, k); return; }
+    const t0 = performance.now();
+    const tick = now => {
+      const p = clamp((now - t0) / dur, 0, 1);
+      this.cur = p >= 1 ? to : lerpState(from, to, ease(p));
+      this.o.draw(this.cur, k);
+      this.raf = p < 1 ? requestAnimationFrame(tick) : null;
+    };
+    this.raf = requestAnimationFrame(tick);
+  }
+  _schedule() {
+    clearTimeout(this.timer);
+    const wait = (this.o.dur + this.o.dwell) / this.speed;
+    this.timer = setTimeout(() => {
+      if (!this.playing) return;
+      if (this.k >= this.n - 1) { this.pause(); return; }
+      this.goTo(this.k + 1); this._schedule();
+    }, wait);
+  }
+  play() {
+    if (this.playing) return;
+    if (this.k >= this.n - 1) this.goTo(0, { animate: false });
+    this.playing = true; this._ui();
+    if (REDUCED) { this.pause(); this.goTo(this.n - 1, { animate: false }); return; }
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { if (!this.playing) return; if (this.k < this.n - 1) this.goTo(this.k + 1); this._schedule(); }, 250);
+  }
+  pause() { this.playing = false; clearTimeout(this.timer); this.timer = null; this._ui(); }
+  replay() { this.pause(); this.goTo(0, { animate: false }); this.play(); }
+  reset() { this.pause(); if (this.o.onReset) this.o.onReset(); this.cur = this.o.state(0); this.k = 0; this.goTo(0, { animate: false }); }
+  refresh(dur = 220) { this.k = clamp(this.k, 0, this.n - 1); this.goTo(this.k, { dur }); }
+}
+
+/* ============================ Parameters ============================ */
+function bindParams(fig, fmts, onChange) {
+  const P = {}, defaults = {}, inputs = {};
+  const read = inp => inp.type === 'checkbox' ? inp.checked : (inp.type === 'range' || inp.type === 'number') ? parseFloat(inp.value) : inp.value;
+  const show = (key) => {
+    const inp = inputs[key], out = inp.parentElement.querySelector('output');
+    if (out) out.textContent = fmts[key] ? fmts[key](P[key]) : String(P[key]);
+  };
+  fig.querySelectorAll('[data-p]').forEach(inp => {
+    const key = inp.dataset.p; inputs[key] = inp; P[key] = read(inp); defaults[key] = P[key]; show(key);
+    const ev = (inp.type === 'range' || inp.type === 'text') ? 'input' : 'change';
+    inp.addEventListener(ev, () => {
+      let v = read(inp);
+      if (inp.type === 'number') { const mn = +inp.min, mx = +inp.max; if (!isFinite(v)) v = defaults[key]; v = clamp(Math.round(v), mn, mx); inp.value = v; }
+      P[key] = v; show(key); onChange(key);
+    });
+  });
+  return {
+    P,
+    set(key, v) { P[key] = v; const inp = inputs[key]; if (inp.type === 'checkbox') inp.checked = v; else inp.value = v; show(key); },
+    reset() { for (const k in defaults) this.set(k, defaults[k]); }
+  };
+}
+
+/* ============================ Export & toolbar ============================ */
+const STYLE_PROPS = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'dominant-baseline', 'visibility', 'display', 'paint-order', 'stroke-linejoin', 'image-rendering'];
+function serializeSVG(svg) {
+  const clone = svg.cloneNode(true);
+  const src = svg.querySelectorAll('*'), dst = clone.querySelectorAll('*');
+  src.forEach((n, i) => {
+    const cs = getComputedStyle(n); let st = '';
+    for (const p of STYLE_PROPS) { const v = cs.getPropertyValue(p); if (v) st += `${p}:${v};`; }
+    dst[i].setAttribute('style', st); dst[i].removeAttribute('class');
+  });
+  const vb = svg.viewBox.baseVal;
+  clone.setAttribute('xmlns', NS); clone.setAttribute('width', vb.width); clone.setAttribute('height', vb.height);
+  const bg = document.createElementNS(NS, 'rect');
+  bg.setAttribute('x', vb.x - 10); bg.setAttribute('y', vb.y - 10); bg.setAttribute('width', vb.width + 20); bg.setAttribute('height', vb.height + 20);
+  bg.setAttribute('fill', getComputedStyle(document.body).backgroundColor);
+  clone.insertBefore(bg, clone.firstChild);
+  clone.setAttribute('viewBox', `${vb.x - 10} ${vb.y - 10} ${vb.width + 20} ${vb.height + 20}`);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+}
+function exportPNG(svg, name) {
+  const str = serializeSVG(svg), vb = svg.viewBox.baseVal, scale = 2;
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement('canvas'); cv.width = (vb.width + 20) * scale; cv.height = (vb.height + 20) * scale;
+    const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, cv.width, cv.height);
+    cv.toBlob(b => { if (b) download(name, b); else toast('PNG export failed'); }, 'image/png');
+  };
+  img.onerror = () => toast('PNG export failed in this browser');
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(str);
+}
+const CSV = {};
+function initToolbars() {
+  document.querySelectorAll('figure.fig').forEach(fig => {
+    const tools = fig.querySelector('.tools'), id = fig.id, svg = fig.querySelector('.viz svg');
+    const mk = (label, aria, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = label; b.title = aria; b.setAttribute('aria-label', aria); b.addEventListener('click', fn); tools.appendChild(b); };
+    if (document.fullscreenEnabled) mk('⛶ Full screen', 'Toggle full-screen view of this figure', () => { if (document.fullscreenElement) document.exitFullscreen(); else fig.requestFullscreen().catch(() => toast('Full screen not available')); });
+    mk('SVG', 'Download this figure as SVG', () => download(`bertin-${id}.svg`, new Blob([serializeSVG(svg)], { type: 'image/svg+xml' })));
+    mk('PNG', 'Download this figure as PNG', () => exportPNG(svg, `bertin-${id}.png`));
+    if (CSV[id]) mk('CSV', 'Download the simulation data as CSV', () => download(`bertin-${id}-data.csv`, new Blob([CSV[id]()], { type: 'text/csv' })));
+  });
+}
+
+/* ============================ Page chrome ============================ */
+function initChrome() {
+  // theme
+  const btn = document.getElementById('themeBtn'), root = document.documentElement;
+  let saved = null; try { saved = localStorage.getItem('rnn-theme'); } catch (e) {}
+  const apply = th => { root.dataset.theme = th; btn.setAttribute('aria-pressed', th === 'dark'); btn.textContent = th === 'dark' ? '◑ Light' : '◐ Dark'; };
+  apply(saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  btn.addEventListener('click', () => { const th = root.dataset.theme === 'dark' ? 'light' : 'dark'; apply(th); try { localStorage.setItem('rnn-theme', th); } catch (e) {} });
+  document.getElementById('printBtn').addEventListener('click', () => window.print());
+  // toc
+  const heads = [...document.querySelectorAll('main h2[id]')].filter(h => h.id !== 'abs-h');
+  for (const ol of [document.getElementById('tocSide'), document.getElementById('tocInline')]) {
+    const add = (id, label) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = '#' + id; a.textContent = label; a.dataset.t = id; li.appendChild(a); ol.appendChild(li); };
+    add('abstract', 'Abstract');
+    heads.forEach(h => add(h.id, h.textContent.replace(/^(\d+)/, '$1 ')));
+  }
+  const links = [...document.querySelectorAll('nav.toc a')], prog = document.getElementById('progress'), side = document.querySelector('.toc-side'), hero = document.querySelector('header.hero');
+  let ticking = false;
+  const onScroll = () => {
+    ticking = false;
+    const de = document.documentElement, max = de.scrollHeight - de.clientHeight, f = max > 0 ? de.scrollTop / max : 0;
+    prog.style.width = (f * 100).toFixed(2) + '%'; prog.setAttribute('aria-valuenow', Math.round(f * 100));
+    let cur = 'abstract';
+    for (const h of heads) if (h.getBoundingClientRect().top < 120) cur = h.id;
+    links.forEach(a => a.classList.toggle('active', a.dataset.t === cur));
+    side.classList.toggle('show', hero.getBoundingClientRect().bottom < 90);
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
+  // copyable equations
+  document.querySelectorAll('.eq[data-tex]').forEach(eq => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'copy'; b.textContent = 'copy TeX'; b.setAttribute('aria-label', 'Copy equation as LaTeX');
+    b.addEventListener('click', () => {
+      const tex = eq.dataset.tex;
+      const done = () => toast('LaTeX copied to clipboard');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(tex).then(done, () => fallback());
+      else fallback();
+      function fallback() { const ta = document.createElement('textarea'); ta.value = tex; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Copy failed'); } ta.remove(); }
+    });
+    eq.appendChild(b);
+    eq.setAttribute('role', 'math'); eq.setAttribute('aria-label', eq.textContent.replace('copy TeX', '').trim());
+  });
+}
+/* ============================ Plot helpers ============================ */
+let CLIPN = 0;
+function plotAxes(g, o) {
+  const px = v => o.x0 + (v - o.xr[0]) / (o.xr[1] - o.xr[0]) * o.w, py = v => o.y0 + o.h - (v - o.yr[0]) / (o.yr[1] - o.yr[0]) * o.h;
+  (o.xt || []).forEach(v => { S(g, 'line', { x1: px(v), x2: px(v), y1: o.y0, y2: o.y0 + o.h, class: 'grid' }); T(g, px(v), o.y0 + o.h + 17, (o.xf || String)(v), 'tm ts', { 'text-anchor': 'middle' }); });
+  (o.yt || []).forEach(v => { S(g, 'line', { x1: o.x0, x2: o.x0 + o.w, y1: py(v), y2: py(v), class: 'grid' }); T(g, o.x0 - 7, py(v) + 4, (o.yf || String)(v), 'tm ts', { 'text-anchor': 'end' }); });
+  S(g, 'rect', { x: o.x0, y: o.y0, width: o.w, height: o.h, class: 'nofill sm' });
+  if (o.xl) T(g, o.x0 + o.w, o.y0 + o.h + 36, o.xl, 'tm ts', { 'text-anchor': 'end' });
+  if (o.yl) T(g, o.x0, o.y0 - 10, o.yl, 'tm ts');
+  const id = 'clp' + (++CLIPN), defs = S(g, 'defs'), cp = S(defs, 'clipPath', { id }); S(cp, 'rect', { x: o.x0, y: o.y0, width: o.w, height: o.h });
+  return { px, py, clip: `url(#${id})`, inv: (X, Y) => [o.xr[0] + (X - o.x0) / o.w * (o.xr[1] - o.xr[0]), o.yr[0] + (o.y0 + o.h - Y) / o.h * (o.yr[1] - o.yr[0])], o };
+}
+function svgPt(svg, e) { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+function curvePath(f, px, py, x0, x1, n = 160) { let d = ''; for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = f(x); if (!isFinite(y)) continue; d += (d ? 'L' : 'M') + px(x).toFixed(1) + ',' + clamp(py(y), -4000, 4000).toFixed(1); } return d; }
+function clearG(g) { while (g.firstChild) g.removeChild(g.firstChild); }
+function dragify(el, svg, onMove, onEnd) {
+  el.style.cursor = 'grab'; el.style.touchAction = 'none';
+  let on = false;
+  el.addEventListener('pointerdown', e => { on = true; el.setPointerCapture(e.pointerId); e.preventDefault(); });
+  el.addEventListener('pointermove', e => { if (!on) return; const p = svgPt(svg, e); onMove(p.x, p.y); });
+  const end = () => { if (on && onEnd) onEnd(); on = false; };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+/* ---------- pixel images drawn through a canvas into an SVG <image> ---------- */
+const PAL = { orange: [232, 122, 20], blue: [45, 110, 225], green: [30, 160, 95], red: [215, 50, 70], purple: [135, 85, 205], yellow: [240, 190, 40], teal: [20, 160, 170], pink: [220, 90, 170], grey: [140, 140, 140] };
+const PAL_LIST = [PAL.orange, PAL.blue, PAL.green, PAL.red, PAL.purple, PAL.yellow, PAL.teal, PAL.pink, [120, 170, 60], [200, 120, 80], [90, 90, 200], [180, 60, 120]];
+const rgbStr = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+function pixImage(parent, x, y, w, h) {
+  const im = S(parent, 'image', { x, y, width: w, height: h, preserveAspectRatio: 'none', style: 'image-rendering:pixelated' });
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d');
+  return {
+    el: im,
+    set(W, H, fn) {
+      cv.width = W; cv.height = H; const d = cx.createImageData(W, H);
+      for (let i = 0; i < W * H; i++) { const c = fn(i); if (!c) continue; d.data[i * 4] = c[0]; d.data[i * 4 + 1] = c[1]; d.data[i * 4 + 2] = c[2]; d.data[i * 4 + 3] = c.length > 3 ? c[3] : 255; }
+      cx.putImageData(d, 0, 0); im.setAttribute('href', cv.toDataURL());
+    },
+    show(on) { im.setAttribute('display', on ? null : 'none'); }
+  };
+}
+const grayC = v => { const g = Math.max(0, Math.min(255, Math.round(v))); return [g, g, g]; };
+function panelTitle(svg, x, y, t) { return T(svg, x, y, t, 't', { 'font-weight': 700, 'font-size': 14 }); }
+/* ============================ Drawing helpers for visual variables ============================ */
+let PATN = 0;
+/* pattern: stripes (grain / orientation), dots (size), tiny shapes */
+function pattern(defs, o) {
+  const id = 'pt' + (++PATN), p = o.period || 6;
+  const pt = S(defs, 'pattern', { id, patternUnits: 'userSpaceOnUse', width: p, height: p, patternTransform: o.rot ? `rotate(${o.rot})` : null });
+  const col = o.color || 'var(--fg)';
+  if (o.bg) S(pt, 'rect', { x: 0, y: 0, width: p, height: p, fill: o.bg });
+  if (o.kind === 'stripes') S(pt, 'rect', { x: 0, y: 0, width: p, height: p * (o.ink || 0.45), fill: col });
+  else if (o.kind === 'dots') S(pt, 'circle', { cx: p / 2, cy: p / 2, r: o.r, fill: col });
+  else if (o.kind === 'shape') markShape(pt, o.shape, p / 2, p / 2, o.r || 2, { fill: col, stroke: 'none' });
+  return `url(#${id})`;
+}
+/* point marks of different shapes; r = half-size */
+function markShape(g, kind, x, y, r, a = {}) {
+  const at = Object.assign({ fill: 'var(--fg)' }, a);
+  if (kind === 'circle' || kind === 0) return S(g, 'circle', Object.assign({ cx: x, cy: y, r }, at));
+  if (kind === 'square' || kind === 1) return S(g, 'rect', Object.assign({ x: x - r * 0.88, y: y - r * 0.88, width: 1.76 * r, height: 1.76 * r }, at));
+  if (kind === 'triangle' || kind === 2) return S(g, 'path', Object.assign({ d: `M${x},${y - 1.15 * r}L${x + 1.05 * r},${y + 0.75 * r}L${x - 1.05 * r},${y + 0.75 * r}Z` }, at));
+  if (kind === 'diamond' || kind === 3) return S(g, 'path', Object.assign({ d: `M${x},${y - 1.2 * r}L${x + 1.05 * r},${y}L${x},${y + 1.2 * r}L${x - 1.05 * r},${y}Z` }, at));
+  if (kind === 'cross' || kind === 4) { const w = r * 0.38; return S(g, 'path', Object.assign({ d: `M${x - w},${y - r}h${2 * w}v${r - w}h${r - w}v${2 * w}h${-(r - w)}v${r - w}h${-2 * w}v${-(r - w)}h${-(r - w)}v${-2 * w}h${r - w}z` }, at)); }
+}
+/* oriented bar glyph */
+function bar(g, x, y, len, ang, a = {}) { const c = Math.cos(ang), s = Math.sin(ang); return S(g, 'line', Object.assign({ x1: x - c * len / 2, y1: y - s * len / 2, x2: x + c * len / 2, y2: y + s * len / 2, stroke: 'var(--fg)', 'stroke-width': 3, 'stroke-linecap': 'round' }, a)); }
+/* arrow glyph from (x,y) along angle, length len (screen coords) */
+function arrowGlyph(g, x, y, len, ang, a = {}) {
+  const c = Math.cos(ang), s = Math.sin(ang), x0 = x - c * len / 2, y0 = y - s * len / 2, x1 = x + c * len / 2, y1 = y + s * len / 2, h = Math.min(6, 0.25 * len + 3), w = h * 0.55;
+  const col = a.color || 'var(--fg)', sw = a.width || 1.6;
+  S(g, 'line', { x1: x0, y1: y0, x2: x1 - c * h * 0.7, y2: y1 - s * h * 0.7, stroke: col, 'stroke-width': sw, 'stroke-linecap': 'round' });
+  S(g, 'path', { d: `M${x1},${y1}L${x1 - c * h - s * w},${y1 - s * h + c * w}L${x1 - c * h + s * w},${y1 - s * h - c * w}Z`, fill: col });
+}
+/* colour bar with tick labels; fn(t) -> rgb */
+function colorbar(g, x, y, w, h, fn, o = {}) {
+  const n = o.classes > 1 ? o.classes : 64, dw = w / n;
+  for (let i = 0; i < n; i++) S(g, 'rect', { x: x + i * dw, y, width: dw + 0.6, height: h, fill: rgbStr(fn((i + 0.5) / n)) });
+  S(g, 'rect', { x, y, width: w, height: h, class: 'nofill sm' });
+  (o.ticks || []).forEach(([t, lab]) => { S(g, 'line', { x1: x + t * w, x2: x + t * w, y1: y + h, y2: y + h + 4, class: 'ln' }); T(g, x + t * w, y + h + 16, lab, 'tm ts', { 'text-anchor': 'middle' }); });
+  if (o.label) T(g, x, y - 6, o.label, 'tm ts');
+}
+/* multi-line text panel; rows: [text, cls, weight] or null (blank) */
+function panelLines(g, x, y, rows, lh = 19) { rows.forEach((r, i) => { if (!r) return; const t = T(g, x, y + i * lh, r[0], r[1] || 't ts'); if (r[2]) t.setAttribute('font-weight', r[2]); if (r[3]) t.setAttribute('fill', r[3]); }); }
+/* wrap long text into an SVG panel */
+function wrapText(g, x, y, str, maxChars, cls = 't ts', lh = 17) { const words = str.split(' '); let line = '', k = 0; for (const w of words) { if ((line + ' ' + w).trim().length > maxChars) { T(g, x, y + k * lh, line.trim(), cls); k++; line = w; } else line += ' ' + w; } if (line.trim()) { T(g, x, y + k * lh, line.trim(), cls); k++; } return k; }
+const tick = (g, x, y, v) => {
+  if (v === 1) S(g, 'path', { d: `M${x - 7},${y}l5,5l9,-11`, fill: 'none', stroke: 'var(--c-y)', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  else if (v === 2) { S(g, 'path', { d: `M${x - 7},${y}l5,5l9,-11`, fill: 'none', stroke: 'var(--c-y)', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }); T(g, x + 9, y + 4, '*', 't', { fill: 'var(--c-h)', 'font-weight': 700 }); }
+  else S(g, 'line', { x1: x - 6, x2: x + 6, y1: y - 2, y2: y - 2, stroke: 'var(--faint)', 'stroke-width': 3, 'stroke-linecap': 'round' });
+};
+/* value ramps that keep 'more' = 'more contrast with the page' in both themes */
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+const contrastL = (t, lo = 15, hi = 90) => (isDark() ? lo + 10 + (hi - lo - 10) * t : hi - (hi - lo) * t);
+const moreWord = () => (isDark() ? 'lighter' : 'darker');
+/* ============================ Figure 1: the visual variables and their properties ============================ */
+function initFig1() {
+  const fig = document.getElementById('fig1'), svg = fig.querySelector('svg');
+  const defs = S(svg, 'defs'), g = S(svg, 'g');
+  const COLX = [190, 300, 410], ROW0 = 74, RH = 52, CW = 92, CH = 36;
+  const TX = [500, 582, 664, 746], TBEST = 800;
+  const greys = [86, 58, 30].map(L => rgbStr(BM.greyOfL(L)));
+  const hues = [BM.CAT[0], BM.CAT[1], BM.CAT[2]].map(rgbStr);
+  // patterns (made once)
+  const P = {
+    grain: [3, 5.5, 9].map(p => pattern(defs, { kind: 'stripes', period: p, rot: 45, ink: 0.45 })),
+    orient: [0, 45, 90].map(r => pattern(defs, { kind: 'stripes', period: 5, rot: r, ink: 0.4 })),
+    dsize: [0.9, 1.6, 2.4].map(r => pattern(defs, { kind: 'dots', period: 7, r })),
+    shape: ['circle', 'cross', 'triangle'].map(s => pattern(defs, { kind: 'shape', shape: s, period: 9, r: 2.6 })),
+    blur: [1.2, 3].map(sd => { const id = 'blr' + (++PATN), fl = S(defs, 'filter', { id, x: '-50%', y: '-50%', width: '200%', height: '200%' }); S(fl, 'feGaussianBlur', { stdDeviation: sd }); return `url(#${id})`; }),
+    sat: [10, 45, 90].map(c => rgbStr(BM.lab2rgb([55, c * 0.85, c * 0.5]))),
+  };
+  const SH = ['circle', 'square', 'triangle'];
+  /* one cell: variable k, implantation col (0 point, 1 line, 2 area) */
+  function cell(k, col, x, y) {
+    const xs = [x - 30, x, x + 30];
+    if (k === 'pos') {
+      if (col === 0) [[x - 32, y + 8], [x - 4, y - 10], [x + 28, y + 3]].forEach(([a, b]) => S(g, 'circle', { cx: a, cy: b, r: 5, class: 'ff' }));
+      if (col === 1) [[-12, -10], [0, 10]].forEach(([dy, dx]) => S(g, 'path', { d: `M${x - 40 + dx},${y + dy}c20,-12 40,12 ${70},0`, fill: 'none', stroke: 'var(--fg)', 'stroke-width': 2.5 }));
+      if (col === 2) { S(g, 'path', { d: `M${x - 42},${y - 4}l14,-12l20,6l-4,18l-24,4z`, class: 'ff' }); S(g, 'path', { d: `M${x + 6},${y + 2}l16,-14l20,4l0,20l-30,2z`, class: 'ff' }); }
+    }
+    if (k === 'size') {
+      if (col === 0) [3, 6, 10].forEach((r, i) => S(g, 'circle', { cx: xs[i], cy: y, r, class: 'ff' }));
+      if (col === 1) [1, 3, 6].forEach((w, i) => S(g, 'line', { x1: x - 40, x2: x + 40, y1: y - 13 + i * 13, y2: y - 13 + i * 13, stroke: 'var(--fg)', 'stroke-width': w }));
+      if (col === 2) P.dsize.forEach((f, i) => S(g, 'rect', { x: xs[i] - 14, y: y - 15, width: 28, height: 30, fill: f, stroke: 'var(--faint)' }));
+    }
+    if (k === 'value') {
+      if (col === 0) greys.forEach((c, i) => S(g, 'circle', { cx: xs[i], cy: y, r: 9, fill: c, stroke: 'var(--faint)' }));
+      if (col === 1) greys.forEach((c, i) => S(g, 'line', { x1: x - 40, x2: x + 40, y1: y - 13 + i * 13, y2: y - 13 + i * 13, stroke: c, 'stroke-width': 5 }));
+      if (col === 2) greys.forEach((c, i) => S(g, 'rect', { x: xs[i] - 14, y: y - 15, width: 28, height: 30, fill: c, stroke: 'var(--faint)' }));
+    }
+    if (k === 'texture') {
+      if (col === 0) P.grain.forEach((f, i) => S(g, 'circle', { cx: xs[i], cy: y, r: 11, fill: f, stroke: 'var(--fg)', 'stroke-width': 0.8 }));
+      if (col === 1) [[1.5, 1.5], [4, 4], [9, 9]].forEach((d, i) => S(g, 'line', { x1: x - 40, x2: x + 40, y1: y - 13 + i * 13, y2: y - 13 + i * 13, stroke: 'var(--fg)', 'stroke-width': 4, 'stroke-dasharray': d.join(' ') }));
+      if (col === 2) P.grain.forEach((f, i) => S(g, 'rect', { x: xs[i] - 14, y: y - 15, width: 28, height: 30, fill: f, stroke: 'var(--faint)' }));
+    }
+    if (k === 'hue') {
+      if (col === 0) hues.forEach((c, i) => S(g, 'circle', { cx: xs[i], cy: y, r: 9, fill: c }));
+      if (col === 1) hues.forEach((c, i) => S(g, 'line', { x1: x - 40, x2: x + 40, y1: y - 13 + i * 13, y2: y - 13 + i * 13, stroke: c, 'stroke-width': 5 }));
+      if (col === 2) hues.forEach((c, i) => S(g, 'rect', { x: xs[i] - 14, y: y - 15, width: 28, height: 30, fill: c }));
+    }
+    if (k === 'orient') {
+      if (col === 0) [0, 45, 90].forEach((a, i) => bar(g, xs[i], y, 20, -a * Math.PI / 180));
+      if (col === 1) [0, 45, 90].forEach((a, i) => { const yy = y - 13 + i * 13; S(g, 'line', { x1: x - 40, x2: x + 40, y1: yy, y2: yy, stroke: 'var(--faint)', 'stroke-width': 1 }); for (let t = -36; t <= 36; t += 9) bar(g, x + t, yy, 9, -a * Math.PI / 180, { 'stroke-width': 1.6 }); });
+      if (col === 2) P.orient.forEach((f, i) => S(g, 'rect', { x: xs[i] - 14, y: y - 15, width: 28, height: 30, fill: f, stroke: 'var(--faint)' }));
+    }
+    if (k === 'shape') {
+      if (col === 0) SH.forEach((s, i) => markShape(g, s, xs[i], y, 9));
+      if (col === 1) SH.forEach((s, i) => { const yy = y - 13 + i * 13; S(g, 'line', { x1: x - 40, x2: x + 40, y1: yy, y2: yy, stroke: 'var(--fg)', 'stroke-width': 1 }); for (let t = -32; t <= 32; t += 16) markShape(g, s, x + t, yy, 4); });
+      if (col === 2) P.shape.forEach((f, i) => S(g, 'rect', { x: xs[i] - 14, y: y - 15, width: 28, height: 30, fill: f, stroke: 'var(--faint)' }));
+    }
+  }
+  const EXT = [
+    { name: 'Saturation', by: 'Morrison 1974', d: 'purity of the colour at fixed hue and lightness', draw: (x, y) => P.sat.forEach((c, i) => S(g, 'circle', { cx: x - 30 + 30 * i, cy: y, r: 10, fill: c })) },
+    { name: 'Arrangement', by: 'Morrison 1974', d: 'how the elements inside a mark are laid out', draw: (x, y) => [0, 1, 2].forEach(i => { const cx = x - 30 + 30 * i; for (let q = 0; q < 9; q++) { const gx = q % 3, gy = Math.floor(q / 3), j = i === 0 ? [0, 0] : i === 1 ? [((q * 7) % 5 - 2) * 0.9, ((q * 3) % 5 - 2) * 0.9] : [((q * 13) % 7 - 3) * 1.4, ((q * 5) % 7 - 3) * 1.4]; S(g, 'circle', { cx: cx - 8 + 8 * gx + j[0], cy: y - 8 + 8 * gy + j[1], r: 1.8, class: 'ff' }); } }) },
+    { name: 'Crispness', by: 'MacEachren 1995', d: 'sharpness of the edge (fuzzy for uncertain data)', draw: (x, y) => [null, P.blur[0], P.blur[1]].forEach((f, i) => S(g, 'circle', { cx: x - 30 + 30 * i, cy: y, r: 10, class: 'ff', filter: f })) },
+    { name: 'Resolution', by: 'MacEachren 1995', d: 'level of detail of the mark’s outline or raster', draw: (x, y) => [32, 8, 5].forEach((n, i) => { let d = ''; for (let q = 0; q <= n; q++) { const a = 2 * Math.PI * q / n; d += (q ? 'L' : 'M') + (x - 30 + 30 * i + 10 * Math.cos(a)).toFixed(1) + ',' + (y + 10 * Math.sin(a)).toFixed(1); } S(g, 'path', { d: d + 'Z', class: 'ff' }); }) },
+    { name: 'Transparency', by: 'MacEachren 1995', d: 'how much of the background shows through', draw: (x, y) => [1, 0.55, 0.2].forEach((o, i) => { S(g, 'rect', { x: x - 38 + 30 * i, y: y - 3, width: 16, height: 6, fill: 'var(--c-x)' }); S(g, 'circle', { cx: x - 30 + 30 * i, cy: y, r: 10, class: 'ff', 'fill-opacity': o }); }) },
+  ];
+  const NV = BM.VARS.length, COUNT = NV + 3;
+  function state(k) { return { k }; }
+  function draw(s, k) {
+    clearG(g);
+    const ext = k === NV + 2;
+    T(g, 20, 30, ext ? 'Later additions to Bertin’s list' : 'Bertin’s visual variables', 't', { 'font-weight': 700 });
+    if (!ext) ['point', 'line', 'area'].forEach((t, i) => T(g, COLX[i], 52, t, 'tm ts', { 'text-anchor': 'middle', 'font-weight': 700 }));
+    if (!ext) {
+      BM.VARS.forEach((v, r) => {
+        const y = ROW0 + r * RH, on = k >= 1 && k <= NV && r === k - 1;
+        if (on) S(g, 'rect', { x: 10, y: y - CH / 2 - 7, width: 940, height: CH + 14, rx: 6, class: 'fhl' });
+        T(g, 20, y + 5, v.name, 't ts', { 'font-weight': on ? 700 : 400 });
+        COLX.forEach((x, c) => cell(v.k, c, x, y));
+        if (k >= 1) {
+          const show = k > NV || r < k;
+          if (show) { [v.a, v.s, v.o, v.q].forEach((p, j) => tick(g, TX[j], y + 2, p)); T(g, TBEST, y + 5, ({ pos: 'any kind of data', size: 'quantities, order', value: 'order (classes)', texture: 'order, categories', hue: 'categories', orient: 'categories (few)', shape: 'categories (few)' })[v.k], 't ts'); }
+        }
+      });
+      if (k >= 1) {
+        ['associative', 'selective', 'ordered', 'quantitative'].forEach((t, j) => T(g, TX[j], 52, t, 'tm ts', { 'text-anchor': 'middle', 'font-weight': 700 }));
+        T(g, TBEST, 52, 'suited to', 'tm ts', { 'font-weight': 700 });
+        T(g, 500, ROW0 + NV * RH - 8, '* orientation is not selective for areas (Bertin)', 'tm ts', { 'text-anchor': 'start' });
+      }
+    } else {
+      EXT.forEach((e, r) => {
+        const y = ROW0 + 8 + r * 66;
+        T(g, 20, y + 5, e.name, 't ts', { 'font-weight': 700 });
+        e.draw(COLX[0], y);
+        T(g, 480, y - 2, e.d, 't ts'); T(g, 480, y + 16, e.by, 'tm ts');
+      });
+    }
+  }
+  const TXT = {
+    pos: 'Position in the plane is the strongest variable: the eye can compare positions precisely, so it carries <b>quantities</b>, order and categories. Bertin treated the two planar dimensions (x and y) separately from the six “retinal” variables drawn on top of them.',
+    size: 'Size (length, area, volume) is <b>ordered and quantitative</b>: a mark twice as big reads as “more”. It is <b>dissociative</b>: big marks dominate, so marks of different sizes do not read as one group.',
+    value: 'Value is the lightness of a colour, from white to black. It is <b>ordered</b> (darker reads as more) but not quantitative: we cannot judge that one grey is “twice” another. Like size it is dissociative.',
+    texture: 'Texture is the <b>grain</b> of a pattern at constant overall lightness: fine to coarse. It is ordered and also associative and selective. Texture works in black-and-white print and survives photocopying.',
+    hue: 'Hue (red, green, blue…) is excellent for <b>categories</b>: marks of one hue group together (associative) and stand out from the rest (selective). Hues have <b>no natural order</b>, so hue alone should not show quantities.',
+    orient: 'Orientation of a line, bar or hatching. It distinguishes a few categories. Bertin noted it is selective for points and lines, but <b>not for areas</b>: hatched regions with different angles are hard to pick out.',
+    shape: 'Shape (circle, square, triangle…) gives unlimited categories, but it is the weakest variable: it is <b>not selective</b>. Try to see all the triangles at once in a cloud of mixed shapes: you have to scan.'
+  };
+  function text(k) {
+    if (k === 0) return { h: 'Marks and variables', p: 'Bertin (1967) described a graphic as <b>marks</b> placed on a plane, each <b>implanted</b> as a point, a line or an area. A mark carries information by varying in position and in six <b>retinal variables</b>: size, value, texture, colour, orientation and shape. Press ▶ to meet them one by one.' };
+    if (k <= NV) { const v = BM.VARS[k - 1]; return { h: v.name, p: TXT[v.k] }; }
+    if (k === NV + 1) return { h: 'Four levels of organisation', p: '<b>Associative</b>: marks that differ only in this variable can still be seen as one group. <b>Selective</b>: all marks of one category can be picked out at a glance. <b>Ordered</b>: the steps are seen in a natural order without a legend. <b>Quantitative</b>: ratios between steps can be read. Only position and size reach all four.' };
+    return { h: 'Extensions', p: 'Cartographers have proposed further variables: colour <b>saturation</b> and <b>arrangement</b> (Morrison, 1974), and <b>crispness</b>, <b>resolution</b> and <b>transparency</b> (MacEachren, 1995), which are often used to show uncertainty. Interactive displays add motion and flicker.' };
+  }
+  CSV.fig1 = () => 'variable,associative,selective,ordered,quantitative\n' + BM.VARS.map(v => `"${v.name}",${v.a ? 'yes' : 'no'},${v.s === 2 ? 'yes (not for areas)' : v.s ? 'yes' : 'no'},${v.o ? 'yes' : 'no'},${v.q ? 'yes' : 'no'}`).join('\n') + '\n';
+  const st = new Stepper(fig, { count: () => COUNT, state, draw, text, dwell: 3200, dur: 0 });
+  return st;
+}
+/* ============================ Figure 2: selectivity and pop-out (visual search) ============================ */
+function initFig2() {
+  const fig = document.getElementById('fig2'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  const CONDS = [
+    { k: 'hue', name: 'hue', col: 'var(--c-x)', h: 'Find the odd one out: hue', p: 'Click the item that differs as fast as you can. The target differs only in <b>hue</b>. Most people find it almost instantly, however many items there are: the difference “pops out” before any deliberate search.' },
+    { k: 'size', name: 'size', col: 'var(--c-h)', h: 'Size', p: 'The target is <b>larger</b>. Size is selective too: a big mark is seen at once.' },
+    { k: 'orient', name: 'orientation', col: 'var(--c-y)', h: 'Orientation', p: 'The target is <b>tilted</b>. Orientation of points and lines is one of the features that guide attention.' },
+    { k: 'value', name: 'value', col: 'var(--c-w)', h: 'Value', p: 'The target is <b>darker</b>. Lightness contrast is selective.' },
+    { k: 'shape', name: 'shape (2 vs 5)', col: 'var(--c-g)', h: 'Shape', p: 'Now find the <b>2</b> among the 5s. Both digits are made of the same strokes, so no single feature distinguishes them. Wolfe &amp; Horowitz (2004) use this example of a search that needs item-by-item scanning: the time grows with the number of items.' },
+    { k: 'conj', name: 'hue × shape', col: 'var(--c-c)', h: 'A conjunction', p: 'Find the <b>red circle</b> among red squares and blue circles. Its hue is shared with the squares and its shape with the blue circles: only the combination is unique. Treisman &amp; Gelade (1980) found that search times for such conjunctions grow with the number of items, while single-feature targets do not.' }
+  ];
+  const prm = bindParams(fig, {}, () => { newTrial(); st.refresh(0); });
+  const AX = { x0: 20, y0: 24, w: 590, h: 370 };
+  const RED = rgbStr(PAL.red), BLUE = rgbStr(PAL.blue), MID = rgbStr(BM.greyOfL(55)), LIGHT = rgbStr(BM.greyOfL(78)), DARK = rgbStr(BM.greyOfL(32));
+  const data = []; // {c, n, rt}
+  let trial = null, seed = 1, reveal = false, lastMsg = '';
+  let st = null;
+  const cur = () => st ? st.k : 0;
+  function setSize() { return prm.P.rand ? [8, 16, 32, 48][Math.floor(Math.random() * 4)] : +prm.P.n; }
+  function newTrial() {
+    const k = cur(), ci = k >= 1 && k <= 6 ? k - 1 : 0, r = Train.rngFrom(++seed * 7919), n = k === 0 ? 24 : setSize();
+    const cells = []; for (let j = 0; j < 7; j++) for (let i = 0; i < 11; i++) cells.push([i, j]);
+    for (let i = cells.length - 1; i > 0; i--) { const q = Math.floor(r() * (i + 1)); [cells[i], cells[q]] = [cells[q], cells[i]]; }
+    const items = cells.slice(0, n).map(([i, j], q) => ({ x: AX.x0 + 30 + i * 53 + (r() - 0.5) * 22, y: AX.y0 + 30 + j * 52 + (r() - 0.5) * 20, t: q === 0, alt: r() < 0.5 }));
+    trial = { c: CONDS[ci].k, n, items, t0: performance.now() }; reveal = false;
+  }
+  function item(it, c) {
+    const { x, y, t, alt } = it;
+    if (c === 'hue') return S(g, 'circle', { cx: x, cy: y, r: 10, fill: t ? RED : BLUE });
+    if (c === 'size') return S(g, 'circle', { cx: x, cy: y, r: t ? 14 : 8, fill: MID });
+    if (c === 'orient') return bar(g, x, y, 24, t ? -Math.PI / 4 : -Math.PI / 2, { 'stroke-width': 4 });
+    if (c === 'value') return S(g, 'circle', { cx: x, cy: y, r: 10, fill: t ? DARK : LIGHT });
+    if (c === 'shape') return T(g, x, y + 9, t ? '2' : '5', 't', { 'font-size': 26, 'text-anchor': 'middle', 'font-family': 'var(--sans)', 'font-weight': 600 });
+    if (c === 'conj') return t ? S(g, 'circle', { cx: x, cy: y, r: 10, fill: RED }) : alt ? markShape(g, 'square', x, y, 10, { fill: RED }) : S(g, 'circle', { cx: x, cy: y, r: 10, fill: BLUE });
+  }
+  const fit = c => { const d = data.filter(q => q.c === c); if (new Set(d.map(q => q.n)).size < 2) return null; const mx = d.reduce((s, q) => s + q.n, 0) / d.length, my = d.reduce((s, q) => s + q.rt, 0) / d.length; let sxy = 0, sxx = 0; d.forEach(q => { sxy += (q.n - mx) * (q.rt - my); sxx += (q.n - mx) ** 2; }); const b = sxy / sxx; return { b, a: my - b * mx, m: d.length }; };
+  function chart(x, y, w, h) {
+    const ymax = Math.max(2, Math.ceil(Math.max(0, ...data.map(q => q.rt)) * 2) / 2);
+    const A = plotAxes(panel, { x0: x, y0: y, w, h, xr: [0, 52], yr: [0, ymax], xt: [8, 16, 32, 48], yt: [0, ymax / 2, ymax], yf: v => fmt(v, 1) + ' s', xl: 'number of items', yl: 'your time to find the target' });
+    CONDS.forEach(cd => {
+      const d = data.filter(q => q.c === cd.k); if (!d.length) return;
+      [8, 16, 32, 48].forEach(n => { const v = d.filter(q => q.n === n); if (!v.length) return; const m = v.reduce((s, q) => s + q.rt, 0) / v.length; S(panel, 'circle', { cx: A.px(n), cy: A.py(m), r: 4.5, fill: cd.col }); });
+      const f = fit(cd.k); if (f) S(panel, 'line', { x1: A.px(8), x2: A.px(48), y1: A.py(f.a + 8 * f.b), y2: A.py(f.a + 48 * f.b), stroke: cd.col, 'stroke-width': 2, 'clip-path': A.clip });
+    });
+    return A;
+  }
+  function state(k) { return { k }; }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (!trial) newTrial();
+    if (k <= 6) {
+      S(g, 'rect', { x: AX.x0, y: AX.y0, width: AX.w, height: AX.h, rx: 8, class: 'fp' });
+      trial.items.forEach(it => item(it, trial.c));
+      const tg = trial.items[0];
+      if (reveal || k === 0) S(g, 'circle', { cx: tg.x, cy: tg.y, r: 22, fill: 'none', stroke: 'var(--c-h)', 'stroke-width': 3, 'stroke-dasharray': '5 4' });
+      T(g, AX.x0, AX.y0 - 8, k === 0 ? 'Example: the odd one out is circled' : `Click the odd one out · ${trial.n} items`, 'tm ts');
+      const nT = data.length;
+      panelLines(panel, 640, 40, [['Your search times', 't', 700], [`trials recorded: ${nT}`, 't ts'], [lastMsg, 't ts', null, 'var(--c-h)']]);
+      chart(680, 104, 250, 206);
+      let ly = 380; CONDS.forEach((cd, i) => { const x = 640 + (i % 3) * 105, yy = ly + Math.floor(i / 3) * 18; S(panel, 'circle', { cx: x + 5, cy: yy - 4, r: 4.5, fill: cd.col }); T(panel, x + 14, yy, cd.name, 'tm ts'); });
+    } else {
+      T(g, 20, 30, 'Your results: time to find the target against the number of items', 't', { 'font-weight': 700 });
+      chart(90, 70, 520, 290);
+      const rows = [['Slope (ms per extra item)', 't', 700]];
+      CONDS.forEach(cd => { const f = fit(cd.k), m = data.filter(q => q.c === cd.k).length; rows.push([`${cd.name}: ${f ? fmt(1000 * f.b, 0) + ' ms/item' : m ? 'need two set sizes' : 'no trials yet'}${m ? ` (${m} trials)` : ''}`, 't ts', null, cd.col]); });
+      panelLines(panel, 680, 80, rows, 24);
+      T(panel, 680, 270, 'Flat line: the target pops out.', 'tm ts'); T(panel, 680, 290, 'Rising line: items are checked one by one.', 'tm ts');
+    }
+  }
+  function text(k) {
+    if (k === 0) return { h: 'Selective variables pop out', p: 'Bertin called a variable <b>selective</b> when all marks of one category can be isolated at a glance. Perception research measures this with <b>visual search</b>: how long does it take to find one odd item? Step through the six searches and click each target; every click is timed. Tick “random number of items” to collect several display sizes.' };
+    if (k <= 6) { const c = CONDS[k - 1], m = data.filter(q => q.c === c.k).length; return { h: c.h, p: c.p + (m ? ` You have done ${m} trial${m > 1 ? 's' : ''} of this kind.` : '') }; }
+    const fs = CONDS.map(c => ({ c, f: fit(c.k) })).filter(q => q.f);
+    if (fs.length < 2) return { h: 'Your results', p: 'Do a few trials of each search first (about five each, with the random number of items ticked). The chart then shows how your search time depends on the number of items. Nothing here is pre-filled: the chart contains only your own clicks.' };
+    const lo = fs.reduce((a, b) => (b.f.b < a.f.b ? b : a)), hi = fs.reduce((a, b) => (b.f.b > a.f.b ? b : a));
+    return { h: 'Your results', p: `Your flattest search was <b>${lo.c.name}</b> (${fmt(1000 * lo.f.b, 0)} ms per extra item) and your steepest was <b>${hi.c.name}</b> (${fmt(1000 * hi.f.b, 0)} ms per item). Experiments with many observers usually find nearly flat lines for single features such as hue, size, orientation and value, and rising lines for the 2 among 5s and for conjunctions. A few clicks are noisy; more trials make your lines more reliable.` };
+  }
+  svg.addEventListener('pointerdown', e => {
+    const k = st.k; if (k < 1 || k > 6 || !trial) return;
+    const p = svgPt(svg, e); if (p.x < AX.x0 || p.x > AX.x0 + AX.w || p.y < AX.y0 || p.y > AX.y0 + AX.h) return;
+    const tg = trial.items[0];
+    if (Math.hypot(p.x - tg.x, p.y - tg.y) < 24) {
+      const rt = (performance.now() - trial.t0) / 1000;
+      if (reveal) lastMsg = 'revealed: not recorded';
+      else if (rt > 15) lastMsg = `${fmt(rt, 1)} s: too slow, not recorded`;
+      else { data.push({ c: trial.c, n: trial.n, rt }); lastMsg = `found in ${fmt(rt, 2)} s (${trial.n} items)`; }
+      st.pause(); newTrial(); st.refresh(0);
+    } else { toast('Not the target, keep looking'); }
+  });
+  fig.querySelector('[data-act="reveal"]').addEventListener('click', () => { reveal = true; st.refresh(0); });
+  fig.querySelector('[data-act="clear"]').addEventListener('click', () => { data.length = 0; lastMsg = ''; toast('Your results were cleared'); st.refresh(0); });
+  CSV.fig2 = () => 'condition,items,seconds\n' + data.map(q => `${q.c},${q.n},${q.rt.toFixed(3)}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 8, state, draw, text, dwell: 6000, dur: 0, beforeStep: () => { lastMsg = ''; }, onReset: () => { prm.reset(); } });
+  const go = st.goTo.bind(st); st.goTo = (k, o) => { const changed = Math.round(k) !== st.k; if (changed || !trial) { st.k = clamp(Math.round(k), 0, 7); newTrial(); } go(k, o); };
+  newTrial(); st.refresh(0);
+  return st;
+}
+/* ============================ Figure 3: judging magnitudes (Cleveland & McGill style) ============================ */
+function initFig3() {
+  const fig = document.getElementById('fig3'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  const CH = [
+    { k: 'pos', name: 'position, common scale', rank: 1, beta: 1 },
+    { k: 'posna', name: 'position, non-aligned', rank: 2, beta: 1 },
+    { k: 'length', name: 'length', rank: 3, beta: 1 },
+    { k: 'angle', name: 'angle', rank: 3 },
+    { k: 'area', name: 'area', rank: 4, beta: 0.7 },
+    { k: 'value', name: 'value (lightness)', rank: 6 }
+  ];
+  const prm = bindParams(fig, { guess: v => v + ' %' }, () => {});
+  const seeds = CH.map((_, i) => 100 + i * 37), hist = CH.map(() => []);
+  let st = null;
+  const ci = () => clamp((st ? st.k : 1) - 1, 0, CH.length - 1);
+  const lab = (x, y, s, col) => T(g, x, y, s, 't', { 'text-anchor': 'middle', 'font-weight': 700, fill: col || 'var(--fg)' });
+  function stim(c, tr) {
+    const { vals, a, b } = tr, col = i => (i === a || i === b ? 'var(--c-h)' : 'var(--faint)'), name = i => (i === a ? 'A' : i === b ? 'B' : '');
+    if (c === 'pos') {
+      const y0 = 360, sc = 2.8; S(g, 'line', { x1: 70, x2: 70, y1: y0, y2: y0 - 100 * sc, class: 'ln' }); S(g, 'line', { x1: 70, x2: 560, y1: y0, y2: y0, class: 'lnm' });
+      vals.forEach((v, i) => { const x = 130 + i * 95; S(g, 'circle', { cx: x, cy: y0 - v * sc, r: 7, fill: col(i) === 'var(--faint)' ? 'var(--fg)' : 'var(--c-h)' }); lab(x, y0 + 22, name(i), 'var(--c-h)'); });
+    }
+    if (c === 'posna') {
+      const sc = 2.2, oth = [0, 1, 2, 3, 4].filter(i => i !== a && i !== b), order = [a, oth[0], oth[1]], right = [b, oth[2]];
+      [[order, 60, 340], [right, 350, 300]].forEach(([ids, x0, y0]) => { S(g, 'line', { x1: x0, x2: x0, y1: y0, y2: y0 - 100 * sc, class: 'ln' }); S(g, 'line', { x1: x0, x2: x0 + 220, y1: y0, y2: y0, class: 'lnm' }); ids.forEach((i, j) => { const x = x0 + 45 + j * 65, v = vals[i]; S(g, 'circle', { cx: x, cy: y0 - v * sc, r: 7, fill: col(i) === 'var(--faint)' ? 'var(--fg)' : 'var(--c-h)' }); lab(x, y0 + 22, name(i), 'var(--c-h)'); }); });
+    }
+    if (c === 'length') {
+      const r = Train.rngFrom(tr.vals[0] * 13 + 5), sc = 2.4;
+      vals.forEach((v, i) => { const x = 110 + i * 95, base = 370 - r() * 90; S(g, 'line', { x1: x, x2: x, y1: base, y2: base - v * sc, stroke: col(i) === 'var(--faint)' ? 'var(--fg)' : 'var(--c-h)', 'stroke-width': 12 }); lab(x, base + 22, name(i), 'var(--c-h)'); });
+    }
+    if (c === 'angle') {
+      const tot = vals.reduce((s, v) => s + v, 0), cx = 310, cy = 210, R = 150; let a0 = -Math.PI / 2;
+      vals.forEach((v, i) => { const da = 2 * Math.PI * v / tot, a1 = a0 + da, big = da > Math.PI ? 1 : 0; S(g, 'path', { d: `M${cx},${cy}L${cx + R * Math.cos(a0)},${cy + R * Math.sin(a0)}A${R},${R} 0 ${big} 1 ${cx + R * Math.cos(a1)},${cy + R * Math.sin(a1)}Z`, fill: i === a || i === b ? 'var(--c-h)' : 'var(--panel2)', 'fill-opacity': i === a || i === b ? 0.75 : 1, stroke: 'var(--bg)', 'stroke-width': 2 }); const am = (a0 + a1) / 2; lab(cx + (R + 18) * Math.cos(am), cy + (R + 18) * Math.sin(am) + 5, name(i), 'var(--c-h)'); a0 = a1; });
+    }
+    if (c === 'area') {
+      const tot = vals.reduce((q, v) => q + 2 * 62 * Math.sqrt(v / 100) + 16, 0), kf = Math.min(1, 570 / tot); let x = 30; vals.forEach((v, i) => { const r = kf * 62 * Math.sqrt(v / 100); x += r + 8; S(g, 'circle', { cx: x, cy: 200, r, fill: i === a || i === b ? 'var(--c-h)' : 'var(--fg)', 'fill-opacity': i === a || i === b ? 0.85 : 0.75 }); lab(x, 200 + r + 22, name(i), 'var(--c-h)'); x += r + 8; });
+    }
+    if (c === 'value') {
+      vals.forEach((v, i) => { const x = 110 + i * 95; S(g, 'rect', { x: x - 38, y: 160, width: 76, height: 76, fill: rgbStr(BM.greyOfL(96 - 0.86 * v)), stroke: i === a || i === b ? 'var(--c-h)' : 'var(--faint)', 'stroke-width': i === a || i === b ? 3 : 1 }); lab(x, 262, name(i), 'var(--c-h)'); });
+      T(g, 300, 320, 'darker = larger value', 'tm ts', { 'text-anchor': 'middle' });
+    }
+  }
+  const tri = i => BM.trial(seeds[i]);
+  function state(k) { return { k }; }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k >= 1 && k <= CH.length) {
+      const i = k - 1, c = CH[i], tr = tri(i);
+      T(g, 20, 26, `Encoding: ${c.name}. A is the larger value. What percentage of A is B?`, 't', { 'font-weight': 700 });
+      stim(c.k, tr);
+      const H = hist[i];
+      panelLines(panel, 640, 50, [['Your judgements', 't', 700], [`set the slider, then press Check (${H.length} done)`, 'tm ts']]);
+      H.slice(-6).forEach((h, j) => panelLines(panel, 640, 104 + j * 22, [[`true ${fmt(h.t, 0)} %   you ${h.j} %   log₂ error ${fmt(h.e, 2)}`, 't ts']]));
+      if (H.length) T(panel, 640, 250, `mean log₂ error: ${fmt(H.reduce((s, h) => s + h.e, 0) / H.length, 2)}`, 't ts', { 'font-weight': 700 });
+      if (c.beta && c.beta !== 1) {
+        const pts = []; for (let t = 5; t <= 100; t += 5) pts.push([t, 100 * Math.pow(t / 100, c.beta)]);
+        const A = plotAxes(panel, { x0: 680, y0: 280, w: 120, h: 90, xr: [0, 100], yr: [0, 100], xt: [0, 50, 100], yt: [0, 50, 100], xl: 'true %', yl: '' });
+        S(panel, 'path', { d: 'M' + pts.map(p => A.px(p[0]).toFixed(1) + ',' + A.py(p[1]).toFixed(1)).join('L'), fill: 'none', stroke: 'var(--c-h)', 'stroke-width': 2 });
+        S(panel, 'line', { x1: A.px(0), y1: A.py(0), x2: A.px(100), y2: A.py(100), stroke: 'var(--faint)', 'stroke-dasharray': '4 3' });
+        T(panel, 815, 300, 'Stevens:', 'tm ts'); T(panel, 815, 318, `perceived ∝ area^{${c.beta}}`, 'tm ts'); T(panel, 815, 336, `50 % looks like ${fmt(100 * Math.pow(0.5, c.beta), 0)} %`, 'tm ts');
+      }
+    } else if (k === 0) {
+      T(g, 20, 26, 'The same five numbers, five ways', 't', { 'font-weight': 700 });
+      const tr = BM.trial(4242), mini = [['pos', 'position'], ['length', 'length'], ['angle', 'angle'], ['area', 'area'], ['value', 'value']];
+      // simple overview: a row of the five values in five encodings
+      mini.forEach(([c, nm], j) => {
+        const x0 = 30 + j * 186, y0 = 330; T(g, x0 + 75, 360, nm, 'tm ts', { 'text-anchor': 'middle', 'font-weight': 700 });
+        tr.vals.forEach((v, i) => {
+          const x = x0 + 15 + i * 30;
+          if (c === 'pos') S(g, 'circle', { cx: x, cy: y0 - 2.4 * v, r: 5, class: 'ff' });
+          if (c === 'length') S(g, 'line', { x1: x, x2: x, y1: y0 - 30 * ((i * 7) % 3), y2: y0 - 30 * ((i * 7) % 3) - 1.9 * v, stroke: 'var(--fg)', 'stroke-width': 8 });
+          if (c === 'area') S(g, 'circle', { cx: x0 + 75, cy: y0 - 40 - i * 52, r: 26 * Math.sqrt(v / 100), class: 'ff' });
+          if (c === 'value') S(g, 'rect', { x: x0 + 50, y: y0 - 66 - i * 52, width: 50, height: 44, fill: rgbStr(BM.greyOfL(96 - 0.86 * v)), stroke: 'var(--faint)' });
+        });
+        if (c === 'angle') { const tot = tr.vals.reduce((s, v) => s + v, 0); let a0 = -Math.PI / 2; tr.vals.forEach((v, i) => { const da = 2 * Math.PI * v / tot, a1 = a0 + da, R = 70, cx = x0 + 75, cy = 180; S(g, 'path', { d: `M${cx},${cy}L${cx + R * Math.cos(a0)},${cy + R * Math.sin(a0)}A${R},${R} 0 ${da > Math.PI ? 1 : 0} 1 ${cx + R * Math.cos(a1)},${cy + R * Math.sin(a1)}Z`, fill: rgbStr(BM.greyOfL(30 + i * 14)), stroke: 'var(--bg)' }); a0 = a1; }); }
+      });
+      T(g, 30, 390, `values: ${tr.vals.join(', ')}`, 'tm ts');
+    } else {
+      T(g, 20, 26, 'Your accuracy by encoding (lower is better)', 't', { 'font-weight': 700 });
+      const done = CH.map((c, i) => ({ c, H: hist[i], m: hist[i].length ? hist[i].reduce((s, h) => s + h.e, 0) / hist[i].length : null }));
+      const A = plotAxes(g, { x0: 230, y0: 60, w: 360, h: 300, xr: [0, 6], yr: [0, 6], xt: [0, 1, 2, 3, 4, 5, 6], yt: [], xl: 'mean log₂(|judged − true| + 1/8)' });
+      done.forEach((d, i) => {
+        const y = 60 + 25 + i * 48; T(g, 220, y + 5, d.c.name, 't ts', { 'text-anchor': 'end' });
+        if (d.m != null) { S(g, 'rect', { x: A.px(0), y: y - 12, width: Math.max(1, A.px(Math.max(0, d.m)) - A.px(0)), height: 24, fill: 'var(--c-h)' }); T(g, A.px(Math.max(0, d.m)) + 6, y + 5, `${fmt(d.m, 2)} (${d.H.length})`, 't ts'); }
+        else T(g, A.px(0) + 6, y + 5, 'no judgements yet', 'tm ts');
+      });
+      panelLines(panel, 640, 70, [['Cleveland & McGill (1984) ranking', 't', 700], ['1  position along a common scale', 't ts'], ['2  position on non-aligned scales', 't ts'], ['3  length, direction, angle', 't ts'], ['4  area', 't ts'], ['5  volume, curvature', 't ts'], ['6  shading, colour saturation', 't ts'], null, ['Error of 0 ≈ off by 1 percentage point;', 'tm ts'], ['3 ≈ off by 8; 4 ≈ off by 16.', 'tm ts']], 22);
+    }
+  }
+  function text(k) {
+    if (k === 0) return { h: 'Which encodings carry quantities?', p: 'Bertin called size <b>quantitative</b> and value only <b>ordered</b>. Cleveland and McGill (1984) tested this by asking people to judge what percentage one marked value is of another, for different encodings. Step through and make your own judgements: drag the slider, then press <b>Check</b>.' };
+    if (k <= CH.length) {
+      const c = CH[k - 1], H = hist[k - 1], last = H[H.length - 1];
+      const base = { pos: 'Points on a shared axis: compare heights against the same baseline.', posna: 'Same scale, but the two frames are shifted: you compare against different baselines.', length: 'Bars with no common baseline: only their lengths can be compared.', angle: 'A pie chart: the slices’ angles (and areas) carry the values.', area: 'Circles with area proportional to the value. Stevens’ power law for visual area has an exponent of about 0.7, so people tend to underestimate area ratios: a circle with half the area looks larger than half.', value: 'Squares whose lightness (CIE L*) is proportional to the value. Value is ordered, but ratios of greys are hard to judge.' }[c.k];
+      return { h: c.name.charAt(0).toUpperCase() + c.name.slice(1), p: base + (last ? ` Last answer: true ${fmt(last.t, 0)} %, you said ${last.j} %.` : '') };
+    }
+    const done = CH.map((c, i) => ({ c, m: hist[i].length >= 2 ? hist[i].reduce((s, h) => s + h.e, 0) / hist[i].length : null })).filter(d => d.m != null);
+    if (done.length < 3) return { h: 'Compare the encodings', p: 'Make at least two judgements for three or more encodings to compare them. The error measure is the one used by Cleveland and McGill: log₂(|judged − true| + 1/8), averaged over your answers.' };
+    const best = done.reduce((a, b) => (b.m < a.m ? b : a)), worst = done.reduce((a, b) => (b.m > a.m ? b : a));
+    return { h: 'Compare the encodings', p: `Your most accurate encoding was <b>${best.c.name}</b> (mean error ${fmt(best.m, 2)}) and your least accurate was <b>${worst.c.name}</b> (${fmt(worst.m, 2)}). Cleveland and McGill’s experiments found position most accurate, then length and angle, then area, with shading last. A handful of judgements is noisy, so your ranking may differ.` };
+  }
+  fig.querySelector('[data-act="check"]').addEventListener('click', () => {
+    const k = st.k; if (k < 1 || k > CH.length) { toast('Go to one of steps 2–7 first'); return; }
+    const i = k - 1, tr = tri(i), j = +prm.P.guess, e = BM.cmErr(j, tr.truth);
+    hist[i].push({ t: tr.truth, j, e }); seeds[i] += 1; st.refresh(0);
+  });
+  CSV.fig3 = () => 'encoding,true_percent,judged_percent,log2_error\n' + CH.map((c, i) => hist[i].map(h => `"${c.name}",${h.t.toFixed(1)},${h.j},${h.e.toFixed(3)}`).join('\n')).filter(Boolean).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => CH.length + 2, state, draw, text, dwell: 5000, dur: 0, onReset: () => { prm.reset(); } });
+  return st;
+}
+/* ============================ Figure 4: a scientific scatterplot (HR diagram) ============================ */
+function initFig4() {
+  const fig = document.getElementById('fig4'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  const stars = BM.stars(7), NSG = stars.filter(q => q.cls === 2).length;
+  let st = null;
+  const prm = bindParams(fig, {}, key => {
+    const P = prm.P;
+    if (P.rad === 'hue' && P.cls === 'hue') { toast('Hue is already used: one variable per data dimension'); prm.set(key === 'rad' ? 'cls' : 'rad', 'none'); }
+    if (P.rad === 'size' && P.cls === 'orient') { /* allowed: bar length */ }
+    st.refresh(0);
+  });
+  const R2t = lr => clamp((lr + 2) / 4.2, 0, 1);
+  const SHP = ['circle', 'square', 'triangle', 'diamond'], ORI = [0, 45, 90, 135];
+  function mark(s, enc, x, y, hi) {
+    const t = R2t(s.logR);
+    let fill = 'var(--fg)', r = 4.2, stroke = 'none';
+    if (enc.rad === 'size') r = 2.2 + 9 * Math.sqrt(t);
+    if (enc.rad === 'value') { fill = rgbStr(BM.greyOfL(contrastL(t))); stroke = 'var(--muted)'; }
+    if (enc.rad === 'hue') fill = rgbStr(BM.cmap('jet', t));
+    if (enc.cls === 'hue') fill = rgbStr(BM.CAT[s.cls]);
+    const a = { fill, stroke, 'stroke-width': 0.7, 'fill-opacity': enc.rad === 'size' ? 0.8 : 1 };
+    if (enc.cls === 'orient') return bar(g, x, y, Math.max(7, 2.2 * r), -ORI[s.cls] * Math.PI / 180, { stroke: fill === 'var(--fg)' ? 'var(--fg)' : fill, 'stroke-width': 2.4 });
+    if (enc.cls === 'shape') return markShape(g, SHP[s.cls], x, y, r, a);
+    return S(g, 'circle', Object.assign({ cx: x, cy: y, r }, a));
+  }
+  const enc = k => ({ rad: k >= 1 ? prm.P.rad : 'none', cls: k >= 2 ? prm.P.cls : 'none' });
+  let A = null;
+  function state(k) { return { k }; }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    A = plotAxes(g, { x0: 80, y0: 34, w: 500, h: 320, xr: [4.5, 3.45], yr: [-4, 6], xt: [Math.log10(30000), 4, Math.log10(6000), Math.log10(4000), Math.log10(3000)], xf: v => (Math.round(Math.pow(10, v) / 100) * 100).toLocaleString('en-US').replace(',', ' ') + ' K', yt: [-4, -2, 0, 2, 4, 6], yf: v => v === 0 ? '1' : '10^{' + String(v).replace('-', '−') + '}', xl: 'surface temperature (hotter to the left)', yl: 'luminosity (Sun = 1)' });
+    const E = enc(k), order = stars.slice().sort((p, q) => q.logR - p.logR);
+    order.forEach(s0 => mark(s0, E, A.px(Math.log10(s0.T)), A.py(s0.logL)));
+    if (k >= 4 && E.cls !== 'none') stars.filter(q => q.cls === 2).forEach(q => S(g, 'circle', { cx: A.px(Math.log10(q.T)), cy: A.py(q.logL), r: 13, fill: 'none', stroke: 'var(--c-h)', 'stroke-width': 2.5 }));
+    // legend panel
+    let y = 46;
+    T(panel, 620, y, 'Encoding', 't', { 'font-weight': 700 }); y += 24;
+    T(panel, 620, y, 'x, y → temperature, luminosity (position)', 't ts'); y += 26;
+    T(panel, 620, y, `radius → ${({ none: 'not shown', size: 'size', value: 'value', hue: 'hue (rainbow)' })[E.rad]}`, 't ts', { 'font-weight': 700 }); y += 22;
+    if (E.rad !== 'none') {
+      [[-2, '0.01 R☉'], [0, '1 R☉'], [2, '100 R☉']].forEach(([lr, lb], i) => { const x = 640 + i * 100; mark({ logR: lr, cls: 0 }, { rad: E.rad, cls: E.cls === 'orient' ? 'orient' : 'none' }, x, y + 12); T(panel, x + 16, y + 17, lb, 'tm ts'); });
+      y += 44;
+    }
+    T(panel, 620, y, `class → ${({ none: 'not shown', hue: 'hue', shape: 'shape', orient: 'orientation' })[E.cls]}`, 't ts', { 'font-weight': 700 }); y += 22;
+    if (E.cls !== 'none') BM.CLASSES.forEach((nm, i) => { const x = 640 + (i % 2) * 150, yy = y + Math.floor(i / 2) * 26; mark({ logR: 0, cls: i }, { rad: 'none', cls: E.cls }, x, yy + 6); T(panel, x + 16, yy + 11, nm, 'tm ts'); });
+    if (E.cls !== 'none') y += 62;
+    if (k >= 3 && E.cls !== 'none') wrapText(panel, 620, y + 8, k === 3 ? `Task: without searching mark by mark, where are the ${NSG} supergiants?` : 'The supergiants are circled.', 42, 't ts');
+  }
+  function text(k) {
+    const P = prm.P, V = BM.VAR;
+    if (k === 0) return { h: 'Two quantities, two positions', p: 'The Hertzsprung–Russell diagram plots stars by surface temperature and luminosity. Position is the strongest variable, so the two most important quantities get the two axes. By astronomical tradition, temperature increases to the <b>left</b>. Here 170 synthetic stars form the main sequence, the giants, a few supergiants and the white dwarfs.' };
+    if (k === 1) {
+      const m = { none: 'Choose an encoding for the third variable, the star’s radius (computed from temperature and luminosity with the Stefan–Boltzmann law).', size: 'Radius is shown by <b>size</b>, a quantitative variable: large stars look large, and you can roughly compare them. The radius spans more than four orders of magnitude, so the mark area follows the logarithm of the radius, and the legend is needed for actual values.', value: `Radius is shown by <b>value</b>: ${moreWord()} means larger.` + ' Value is ordered, so the ranking is readable, but you cannot read how many times larger one star is.', hue: 'Radius is shown by rainbow <b>hue</b>. Hue is not ordered: without the legend, is green larger than yellow? Notice also how your eye groups the stars by colour band rather than by size.' }[P.rad];
+      return { h: 'A third variable: radius', p: m };
+    }
+    if (k === 2) {
+      const m = { none: 'Choose an encoding for the luminosity class, a nominal (categorical) variable.', hue: 'Class is shown by <b>hue</b>: associative and selective, so each class forms a visual group. Hue is the usual choice for a few categories.', shape: 'Class is shown by <b>shape</b>. Shapes are associative but not selective: the classes do not separate visually and you must scan the marks.', orient: 'Class is shown by <b>orientation</b>. It works for a few categories of points, but the bars hide the marks’ sizes and crowd each other.' }[P.cls];
+      return { h: 'A fourth variable: class', p: m };
+    }
+    const sel = { hue: 'selective', shape: 'not selective', orient: 'selective for points', none: '' }[P.cls];
+    if (P.cls === 'none') return { h: 'Selection', p: 'Choose an encoding for the class to try the selection task.' };
+    if (k === 3) return { h: 'Selection task', p: `Try to see all supergiants at once. With ${P.cls === 'orient' ? 'orientation' : P.cls} (${sel}) this is ${P.cls === 'shape' ? 'slow: you scan mark by mark. Switch the class encoding to hue and compare' : 'quick'}. Here the classes also differ in position, which helps; when categories are intermixed, the choice of variable matters even more (Figure 2).` };
+    return { h: 'Answer', p: `The ${NSG} supergiants lie along the top of the diagram. Bertin judged a graphic’s <b>efficiency</b> by the effort needed to answer a question with it: the best constructions answer in a single glance.` };
+  }
+  CSV.fig4 = () => 'id,class,temperature_K,log10_luminosity,log10_radius\n' + stars.map(s => `${s.i},${BM.CLASSES[s.cls]},${s.T.toFixed(0)},${s.logL.toFixed(3)},${s.logR.toFixed(3)}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 4200, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 5: colour maps for a scalar field ============================ */
+function initFig5() {
+  const fig = document.getElementById('fig5'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  const F = BM.field('temp'), W = F.W, H = F.H;
+  let lo = Infinity, hi = -Infinity; for (const v of F.v) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const M = Math.max(Math.abs(lo), Math.abs(hi));
+  const IX = 20, IY = 40, IW = 450, IH = 270, TROW = Math.round(0.4 * (H - 1));
+  const img = pixImage(g, IX, IY, IW, IH); g.removeChild(img.el);
+  let st = null;
+  const prm = bindParams(fig, {}, () => st.refresh(0));
+  const STEPS = ['grey', 'jet', 'jet', 'viridis', 'isolum', 'rdbu', 'user'];
+  const cmOf = k => (STEPS[k] === 'user' ? prm.P.cm : STEPS[k]);
+  const range = cm => (cm === 'rdbu' ? [-M, M] : [lo, hi]);
+  function state(k) { return { k }; }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const cm = cmOf(k), [a, b] = range(cm), cls = +prm.P.classes, grey = k === 2 || prm.P.grey;
+    const col = v => { const c = BM.cmap(cm, (v - a) / (b - a), cls); return grey ? BM.greyOfL(BM.Lstar(c)) : c; };
+    g.appendChild(img.el);
+    img.set(W, H, i => col(F.v[i]));
+    S(g, 'rect', { x: IX, y: IY, width: IW, height: IH, class: 'nofill sm' });
+    const ty = IY + (TROW + 0.5) * IH / H;
+    S(g, 'line', { x1: IX, x2: IX + IW, y1: ty, y2: ty, stroke: 'var(--fg)', 'stroke-dasharray': '6 4', 'stroke-width': 1.5 });
+    T(g, IX + IW - 4, ty - 6, 'transect', 'tm ts', { 'text-anchor': 'end', fill: 'var(--fg)' });
+    T(g, IX, IY - 12, `${BM.CMAPS[cm].name}${cls > 1 ? `, ${cls} classes` : ''}${grey ? ', shown as lightness only' : ''}`, 't', { 'font-weight': 700 });
+    const ticks = [a, (a + b) / 2, b].map(v => [(v - a) / (b - a), fmt(v, 1) + ' °C']);
+    colorbar(g, IX, IY + IH + 26, IW, 16, t => col(a + t * (b - a)), { classes: cls > 1 ? cls : 0, ticks, label: 'temperature anomaly' });
+    // L* profile of the colour map
+    const A = plotAxes(panel, { x0: 560, y0: 40, w: 370, h: 140, xr: [0, 1], yr: [0, 100], xt: [0, 0.5, 1], xf: t => fmt(a + t * (b - a), 1) + ' °C', yt: [0, 50, 100], yl: 'lightness L* of the colour map', xl: '' });
+    let d = ''; for (let i = 0; i <= 120; i++) { const t = i / 120, L = BM.Lstar(col(a + t * (b - a))); d += (i ? 'L' : 'M') + A.px(t).toFixed(1) + ',' + A.py(L).toFixed(1); }
+    S(panel, 'path', { d, fill: 'none', stroke: 'var(--c-h)', 'stroke-width': 2.5 });
+    // transect: data vs displayed lightness
+    const B = plotAxes(panel, { x0: 560, y0: 236, w: 370, h: 104, xr: [0, W - 1], yr: [0, 1], xt: [], yt: [0, 1], yf: v => (v ? 'high' : 'low'), xl: 'position along the transect', yl: 'along the transect' });
+    let d1 = '', d2 = ''; for (let i = 0; i < W; i++) { const v = F.v[TROW * W + i], L = BM.Lstar(col(v)); d1 += (i ? 'L' : 'M') + B.px(i).toFixed(1) + ',' + B.py((v - lo) / (hi - lo)).toFixed(1); d2 += (i ? 'L' : 'M') + B.px(i).toFixed(1) + ',' + B.py(L / 100).toFixed(1); }
+    S(panel, 'path', { d: d1, fill: 'none', stroke: 'var(--fg)', 'stroke-width': 2 });
+    S(panel, 'path', { d: d2, fill: 'none', stroke: 'var(--c-h)', 'stroke-width': 2, 'stroke-dasharray': '5 3' });
+    S(panel, 'line', { x1: 560, x2: 585, y1: 404, y2: 404, stroke: 'var(--fg)', 'stroke-width': 2 }); T(panel, 590, 408, 'data value', 'tm ts');
+    S(panel, 'line', { x1: 690, x2: 715, y1: 404, y2: 404, stroke: 'var(--c-h)', 'stroke-width': 2, 'stroke-dasharray': '5 3' }); T(panel, 720, 408, 'lightness L* of the displayed colour', 'tm ts');
+  }
+  const mono = cm => { let p = -1, up = 0, dn = 0; for (let i = 0; i <= 100; i++) { const L = BM.Lstar(BM.cmap(cm, i / 100, 0)); if (p >= 0) { if (L > p + 0.3) up++; if (L < p - 0.3) dn++; } p = L; } return { up, dn }; };
+  const Lr = cm => { let mn = 100, mx = 0; for (let i = 0; i <= 100; i++) { const L = BM.Lstar(BM.cmap(cm, i / 100, 0)); mn = Math.min(mn, L); mx = Math.max(mx, L); } return [mn, mx]; };
+  function text(k) {
+    const cm = cmOf(k), r = Lr(cm), m = mono(cm);
+    if (k === 0) return { h: 'Value: lightness carries the order', p: `A synthetic map of a temperature anomaly (an area implantation). In grey, lightness rises steadily from ${fmt(r[0], 0)} to ${fmt(r[1], 0)} L*: the warm bump on the left and the cool hollow on the right read as smooth shapes, and darker clearly means colder. Compare the two curves on the right: the displayed lightness follows the data.` };
+    if (k === 1) return { h: 'The rainbow: hue carries the data', p: `The rainbow colour map is vivid, but its lightness goes <b>up and down</b> (L* from ${fmt(r[0], 0)} up to ${fmt(r[1], 0)} and back down): the yellow-cyan band looks bright and the ends look dark. The eye sees <b>sharp bands</b> where the data change smoothly, and hue has no natural order: is yellow warmer than cyan?` };
+    if (k === 2) return { h: 'The rainbow seen through lightness only', p: 'This is the rainbow map converted to its lightness, as in a black-and-white print or for the luminance channel our eye uses for shape. The warm peak and the cold hollow can both turn out dark, and the order of values is lost. Rainbow maps can also be hard to read with colour-vision deficiencies (Crameri et al., 2020).' };
+    if (k === 3) return { h: 'Viridis: value plus hue', p: `Perceptually uniform maps such as viridis vary hue <b>and</b> increase lightness monotonically (here from ${fmt(r[0], 0)} to ${fmt(r[1], 0)} L*), so the order survives in greyscale while the hue range adds contrast. Matplotlib adopted viridis as its default colour map in version 2.0.` };
+    if (k === 4) return { h: 'Hue alone: constant lightness', p: 'Here every colour has the same lightness (L* = 65); only hue varies. The bump and the hollow are still visible as patches of different hue, but their order is lost: without the legend, is pink warmer or colder than cyan? Tick “show lightness only” and the whole field disappears. This isolates Bertin’s point: hue separates categories but does not show order or quantity.' };
+    if (k === 5) return { h: 'Diverging map for signed data', p: 'For anomalies with a meaningful zero, a <b>diverging</b> map uses two hues with lightness rising towards a light neutral centre at zero. Hue now has a job, telling above from below zero, and value shows the size of the deviation. The range is set symmetric around zero.' };
+    return { h: 'Your choice', p: `Pick a colour map, classes and greyscale above. ${cm === 'jet' || cm === 'isolum' ? 'This map’s lightness is not monotonic, so order must come from the legend.' : 'This map’s lightness changes monotonically' + (cm === 'rdbu' ? ' on each side of zero.' : ', so order is visible.')} Classed maps (5 or 9 steps) make it easier to match colours to the legend, at the cost of hiding variation within a class.` };
+  }
+  CSV.fig5 = () => { const cm = cmOf(st.k); let s0 = `# colour map ${cm}\nt,r,g,b,Lstar\n`; for (let i = 0; i <= 50; i++) { const c = BM.cmap(cm, i / 50, 0); s0 += `${(i / 50).toFixed(2)},${c.join(',')},${BM.Lstar(c).toFixed(2)}\n`; } return s0; };
+  st = new Stepper(fig, { count: () => STEPS.length, state, draw, text, dwell: 4200, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 6: orientation and magnitude in a vector field ============================ */
+function initFig6() {
+  const fig = document.getElementById('fig6'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  const X0 = 20, Y0 = 34, SC = 1.9, WW = 300, WH = 180, VMAX = 26;
+  const sx = x => X0 + x * SC, sy = y => Y0 + (WH - y) * SC;
+  const bgImg = pixImage(g, X0, Y0, WW * SC, WH * SC); g.removeChild(bgImg.el);
+  let st = null;
+  const prm = bindParams(fig, {}, () => st.refresh(0));
+  const MODES = ['dir', 'len', 'value', 'width', 'hue', 'field', 'stream'];
+  function glyphs() {
+    const sp = +prm.P.sp, r = Train.rngFrom(17), out = [];
+    for (let y = sp / 2; y < WH; y += sp) for (let x = sp / 2; x < WW; x += sp) { const jx = prm.P.jit ? (r() - 0.5) * sp * 0.8 : 0, jy = prm.P.jit ? (r() - 0.5) * sp * 0.8 : 0; const px = x + jx, py = y + jy, v = BM.wind(px, py); out.push({ x: px, y: py, u: v[0], v: v[1], s: Math.hypot(v[0], v[1]) }); }
+    return out;
+  }
+  function stream(x, y) {
+    const pts = [[x, y]]; let px = x, py = y;
+    for (let i = 0; i < 60; i++) { const a = BM.wind(px, py), s = Math.hypot(a[0], a[1]) || 1, h = 2.2, mx = px + 0.5 * h * a[0] / s, my = py + 0.5 * h * a[1] / s, b = BM.wind(mx, my), sb = Math.hypot(b[0], b[1]) || 1; px += h * b[0] / sb; py += h * b[1] / sb; if (px < 0 || px > WW || py < 0 || py > WH) break; pts.push([px, py]); }
+    return pts;
+  }
+  function state(k) { return { k }; }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const mode = MODES[k], sp = +prm.P.sp, L = sp * SC * 0.85;
+    if (mode === 'field') { g.appendChild(bgImg.el); bgImg.set(150, 90, i => { const x = (i % 150 + 0.5) * 2, y = WH - (Math.floor(i / 150) + 0.5) * 2, w = BM.wind(x, y); return BM.cmap('viridis', Math.hypot(w[0], w[1]) / VMAX, 0); }); }
+    S(g, 'rect', { x: X0, y: Y0, width: WW * SC, height: WH * SC, class: 'nofill sm' });
+    if (mode === 'stream') {
+      for (let y = 6; y < WH; y += 14) for (let x = 6; x < WW; x += 26) { const p = stream(x, y); if (p.length < 4) continue; const sp0 = Math.hypot(...BM.wind(x, y)); S(g, 'path', { d: 'M' + p.map(q => sx(q[0]).toFixed(1) + ',' + sy(q[1]).toFixed(1)).join('L'), fill: 'none', stroke: rgbStr(BM.greyOfL(contrastL(Math.min(1, sp0 / VMAX), 15, 85))), 'stroke-width': 1.6, 'stroke-opacity': 0.9 }); const q = p[p.length - 1], q0 = p[p.length - 2]; arrowGlyph(g, sx(q[0]), sy(q[1]), 6, Math.atan2(-(q[1] - q0[1]), q[0] - q0[0]), { color: rgbStr(BM.greyOfL(contrastL(Math.min(1, sp0 / VMAX), 15, 85))), width: 1.2 }); }
+    } else glyphs().forEach(q => {
+      const ang = Math.atan2(-q.v, q.u), t = Math.min(1, q.s / VMAX);
+      if (mode === 'dir') arrowGlyph(g, sx(q.x), sy(q.y), L * 0.8, ang);
+      if (mode === 'len') arrowGlyph(g, sx(q.x), sy(q.y), Math.max(3, 1.9 * L * t), ang);
+      if (mode === 'value') arrowGlyph(g, sx(q.x), sy(q.y), L * 0.8, ang, { color: rgbStr(BM.greyOfL(contrastL(t, 8, 88))), width: 2 });
+      if (mode === 'width') arrowGlyph(g, sx(q.x), sy(q.y), L * 0.8, ang, { width: 0.6 + 4.2 * t });
+      if (mode === 'hue') arrowGlyph(g, sx(q.x), sy(q.y), L * 0.8, ang, { color: rgbStr(BM.cmap('jet', t)), width: 2 });
+      if (mode === 'field') arrowGlyph(g, sx(q.x), sy(q.y), L * 0.8, ang, { color: '#ffffff', width: 1.4 });
+    });
+    // legend
+    T(panel, 630, 46, 'Encoding', 't', { 'font-weight': 700 });
+    const E = { dir: ['direction → orientation', 'speed → not shown'], len: ['direction → orientation', 'speed → arrow length (size)'], value: ['direction → orientation', `speed → value (${moreWord()} = faster)`], width: ['direction → orientation', 'speed → line width (size)'], hue: ['direction → orientation', 'speed → rainbow hue'], field: ['direction → orientation of point glyphs', 'speed → colour of the area (viridis)'], stream: ['direction → lines following the flow', 'speed → value of the line'] }[mode];
+    panelLines(panel, 630, 72, [[E[0], 't ts'], [E[1], 't ts']], 20);
+    const key = { len: t => null, value: t => BM.greyOfL(contrastL(t, 8, 88)), hue: t => BM.cmap('jet', t), field: t => BM.cmap('viridis', t), stream: t => BM.greyOfL(contrastL(t, 15, 85)) }[mode];
+    if (key && mode !== 'len') colorbar(panel, 640, 140, 260, 14, key, { ticks: [[0, '0'], [0.5, '13'], [1, '26 m/s']], label: 'wind speed' });
+    if (mode === 'len' || mode === 'width') { T(panel, 640, 132, 'wind speed', 'tm ts'); [5, 13, 26].forEach((v, i) => { const x = 660 + i * 90, t = v / VMAX; if (mode === 'len') arrowGlyph(panel, x, 154, Math.max(3, 1.9 * L * t), 0); else arrowGlyph(panel, x, 154, L * 0.8, 0, { width: 0.6 + 4.2 * t }); T(panel, x, 180, v + ' m/s', 'tm ts', { 'text-anchor': 'middle' }); }); }
+    if (k >= 1) { const c = [sx(160), sy(95)]; if (k === MODES.length - 1 || prm.P.mark) { S(g, 'circle', { cx: c[0], cy: c[1], r: 32 * SC, fill: 'none', stroke: 'var(--c-h)', 'stroke-width': 2.5, 'stroke-dasharray': '6 4' }); T(g, c[0], c[1] - 32 * SC - 8, 'fastest winds: the ring at the core radius', 't ts', { 'text-anchor': 'middle', fill: 'var(--c-h)', 'font-weight': 700, stroke: 'var(--bg)', 'stroke-width': 4, 'paint-order': 'stroke' }); } }
+    wrapText(panel, 630, 230, 'Synthetic wind around a vortex (Rankine profile, core radius 32 km, peak 22 m/s) drifting in a light background wind.', 44, 'tm ts');
+  }
+  function text(k) {
+    const m = MODES[k];
+    return ({
+      dir: { h: 'Direction as orientation', p: 'Each arrow shows the wind direction at its grid point. Orientation is a natural match for direction: the data are themselves angles. With all arrows the same length, you see the swirl but not the speed.' },
+      len: { h: 'Speed as length (size)', p: 'Making the arrow length proportional to speed uses size, a quantitative variable: the fast ring around the centre stands out. The cost: long arrows overlap and short ones become hard to read, so the glyph spacing limits the range you can show.' },
+      value: { h: 'Speed as value', p: `Fixed-length arrows, ${moreWord()} where faster. Value is ordered, so more contrast reads as more speed without a legend, but you can no longer compare exact speeds, and the low-contrast arrows nearly vanish.` },
+      width: { h: 'Speed as line width', p: 'Width is size again, but in a thin line it has a small range: the differences are visible only near the extremes. Size works best where the mark has room to grow.' },
+      hue: { h: 'Speed as rainbow hue', p: 'The rainbow makes the field colourful, but the order of speeds must be learned from the legend, and the brightest colour (yellow-green) sits in the middle of the range, not at the maximum.' },
+      field: { h: 'Two implantations at once', p: 'Speed now colours the <b>area</b> (viridis, value plus hue), and the arrows carry only direction as <b>points</b>. Separating the variables across implantations keeps both readable: this layering is common in weather and ocean maps.' },
+      stream: { h: 'Streamlines: direction as lines', p: `Streamlines follow the flow from evenly spaced seeds, turning direction into continuous <b>lines</b>, ${moreWord()} where the wind is faster. Lines show the pattern of the flow better than isolated arrows, but the arrowheads are needed to give its sense.` }
+    })[m];
+  }
+  CSV.fig6 = () => 'x_km,y_km,u_ms,v_ms,speed_ms\n' + glyphs().map(q => `${q.x.toFixed(1)},${q.y.toFixed(1)},${q.u.toFixed(3)},${q.v.toFixed(3)},${q.s.toFixed(3)}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => MODES.length, state, draw, text, dwell: 3800, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 7: thematic maps (choropleth vs proportional symbols) ============================ */
+function initFig7() {
+  const fig = document.getElementById('fig7'), svg = fig.querySelector('svg');
+  const defs = S(svg, 'defs'), g = S(svg, 'g'), panel = S(svg, 'g');
+  const M = BM.districts(11), D = M.D, X0 = 20, Y0 = 40, SC = 5.6;
+  const seq = t => BM.lab2rgb([94 - 66 * t, 2 + 6 * t, -6 - 34 * t]);
+  const USEC = ['#2e8b57', '#e0b000', '#d9532b', '#4a90c8'].map(BM.hex), USEV = [86, 64, 44, 24].map(L => BM.greyOfL(L));
+  const HATCH = [0, 45, 90, 135].map(r => pattern(defs, { kind: 'stripes', period: 6, rot: r, ink: 0.35, bg: 'var(--bg)' }));
+  const popMax = Math.max(...D.map(d => d.pop));
+  let st = null, hover = -1;
+  const prm = bindParams(fig, {}, () => st.refresh(0));
+  const STEPS = ['countChoro', 'circles', 'density', 'densityHue', 'useHue', 'useValue', 'useHatch', 'bivar'];
+  const path = d => 'M' + d.poly.map(p => (X0 + p[0] * SC).toFixed(1) + ',' + (Y0 + p[1] * SC).toFixed(1)).join('L') + 'Z';
+  function breaks(key) { return BM.classBreaks(D.map(d => d[key]), +prm.P.classes, prm.P.method); }
+  const numF = v => v >= 10000 ? (Math.round(v / 1000)).toLocaleString('en-US') + 'k' : Math.round(v).toLocaleString('en-US');
+  function state(k) { return { k }; }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const m = STEPS[k], nc = +prm.P.classes;
+    const keyOf = { countChoro: 'pop', density: 'density', densityHue: 'density', bivar: 'forest' }[m];
+    const br = keyOf ? (m === 'bivar' ? BM.classBreaks(D.map(d => d.forest), nc, prm.P.method === 'log' ? 'equal' : prm.P.method) : breaks(keyOf)) : null;
+    const fillOf = d => {
+      if (m === 'countChoro' || m === 'density') return rgbStr(seq(BM.classOf(d[keyOf], br) / (nc - 1)));
+      if (m === 'densityHue') return rgbStr(BM.cmap('jet', (BM.classOf(d.density, br) + 0.5) / nc));
+      if (m === 'useHue') return rgbStr(USEC[d.use]);
+      if (m === 'useValue') return rgbStr(USEV[d.use]);
+      if (m === 'useHatch') return HATCH[d.use];
+      if (m === 'bivar') return rgbStr(seq(BM.classOf(d.forest, br) / (nc - 1)));
+      return 'var(--panel2)';
+    };
+    D.forEach((d, i) => { const p = S(g, 'path', { d: path(d), fill: fillOf(d), stroke: 'var(--bg)', 'stroke-width': 1.2 }); p.addEventListener('pointerenter', () => { if (hover !== i) { hover = i; st.refresh(0); } }); });
+    S(g, 'rect', { x: X0, y: Y0, width: M.W * SC, height: M.H * SC, class: 'nofill sm' });
+    if (hover >= 0) S(g, 'path', { d: path(D[hover]), fill: 'none', stroke: 'var(--c-h)', 'stroke-width': 2.5, 'pointer-events': 'none' });
+    if (m === 'circles' || m === 'bivar') D.slice().sort((a, b) => b.pop - a.pop).forEach(d => S(g, 'circle', { cx: X0 + d.c[0] * SC, cy: Y0 + d.c[1] * SC, r: 26 * Math.sqrt(d.pop / popMax), fill: 'var(--c-h)', 'fill-opacity': 0.75, stroke: 'var(--bg)', 'stroke-width': 1, 'pointer-events': 'none' }));
+    // legend
+    const L = { countChoro: 'population (count) → value of the area', circles: 'population (count) → size of a circle', density: 'population density → value of the area', densityHue: 'population density → rainbow hue', useHue: 'land use (nominal) → hue', useValue: 'land use (nominal) → value', useHatch: 'land use (nominal) → orientation of hatching', bivar: 'forest cover → value; population → circle size' }[m];
+    T(panel, 610, 46, 'Encoding', 't', { 'font-weight': 700 }); T(panel, 610, 68, L, 't ts');
+    let y = 96;
+    if (br) {
+      const unit = { pop: ' people', density: ' /km²', forest: ' % forest' }[keyOf], edges = [Math.min(...D.map(d => d[keyOf])), ...br, Math.max(...D.map(d => d[keyOf]))];
+      for (let c = 0; c < nc; c++) { const col = m === 'densityHue' ? rgbStr(BM.cmap('jet', (c + 0.5) / nc)) : rgbStr(seq(c / (nc - 1))); S(panel, 'rect', { x: 612, y: y + c * 22, width: 26, height: 18, fill: col, stroke: 'var(--faint)' }); T(panel, 648, y + c * 22 + 14, `${numF(edges[c])} – ${numF(edges[c + 1])}${unit}`, 't ts'); }
+      y += nc * 22 + 14;
+    }
+    if (m === 'useHue' || m === 'useValue' || m === 'useHatch') { BM.USES.forEach((u, c) => { S(panel, 'rect', { x: 612, y: y + c * 24, width: 26, height: 20, fill: m === 'useHatch' ? HATCH[c] : rgbStr((m === 'useHue' ? USEC : USEV)[c]), stroke: 'var(--faint)' }); T(panel, 648, y + c * 24 + 15, u, 't ts'); }); y += 4 * 24 + 14; }
+    if (m === 'circles' || m === 'bivar') { [10000, 100000, 400000].forEach((v, c) => { const r = 26 * Math.sqrt(v / popMax), cx = 640 + c * 85; S(panel, 'circle', { cx, cy: y + 30 - r, r, fill: 'var(--c-h)', 'fill-opacity': 0.75 }); T(panel, cx, y + 48, numF(v), 'tm ts', { 'text-anchor': 'middle' }); }); y += 66; }
+    if (hover >= 0) { const d = D[hover]; panelLines(panel, 610, Math.max(y + 10, 300), [[`District ${d.i + 1}: ${BM.USES[d.use]}`, 't ts', 700], [`area ${fmt(d.area, 0)} km², population ${d.pop.toLocaleString('en-US')}`, 't ts'], [`density ${d.density.toLocaleString('en-US')} /km², forest ${fmt(d.forest, 0)} %`, 't ts']], 19); }
+    else T(panel, 610, Math.max(y + 10, 330), 'Point at a district to see its data.', 'tm ts');
+  }
+  function text(k) {
+    const m = STEPS[k], big = D.slice().sort((a, b) => b.area - a.area).slice(0, 5), shareA = big.reduce((s, d) => s + d.area, 0) / (M.W * M.H), shareP = big.reduce((s, d) => s + d.pop, 0) / D.reduce((s, d) => s + d.pop, 0);
+    return ({
+      countChoro: { h: 'A common mistake: counts as shaded areas', p: `Shading districts by their <b>population count</b> lets big districts dominate the picture. Here the five largest districts cover ${fmt(100 * shareA, 0)} % of the map but hold only ${fmt(100 * shareP, 0)} % of the people. Area is an implantation, not a free variable: the eye reads “dark area” as “much”, and the size of a district has nothing to do with the data.` },
+      circles: { h: 'Counts as proportional symbols', p: 'A count belongs to a <b>point</b> implantation with <b>size</b>: one circle per district, its area proportional to the population. Now the city’s many small districts stand out. Size is quantitative, though, as Figure 3 showed, people tend to underestimate the ratio between circle areas.' },
+      density: { h: 'Rates and densities as value', p: 'A <b>density</b> (people per km²) does not depend on the size of the district, so it can be shown on the area. Classes of increasing <b>value</b> (light to dark) read as an order without a legend: darker means denser. Try the class settings: quantiles, equal intervals and logarithmic classes tell different stories.' },
+      densityHue: { h: 'Density as rainbow hue', p: 'The same classes as rainbow hues. The map is colourful, but the reader must keep checking the legend to know which colour is denser, because hue is not ordered.' },
+      useHue: { h: 'Categories as hue', p: 'Land use is <b>nominal</b>: forest, farmland, urban and wetland have no order. Hue is associative and selective, so each category forms one group and the forest region reads at a glance.' },
+      useValue: { h: 'Categories as value', p: 'Showing categories with <b>value</b> implies an order that is not in the data: is urban “more” than farmland? Value is also dissociative: dark districts look heavier and more important.' },
+      useHatch: { h: 'Categories as hatching orientation', p: 'Hatching with four angles works in black-and-white print, but Bertin noted that orientation is <b>not selective for areas</b>: try to see all wetland districts at once. Texture or pattern type would separate them better.' },
+      bivar: { h: 'Two variables on one map', p: 'Forest cover is shown by the value of each area and population by the size of a circle. Two variables, two implantations, two retinal variables: the reader can attend to either one. Combining many variables on one map quickly becomes hard to read.' }
+    })[m];
+  }
+  svg.addEventListener('pointerleave', () => { if (hover >= 0) { hover = -1; st.refresh(0); } });
+  CSV.fig7 = () => 'district,area_km2,population,density_per_km2,forest_percent,land_use\n' + D.map(d => `${d.i + 1},${d.area.toFixed(1)},${d.pop},${d.density},${d.forest.toFixed(1)},${BM.USES[d.use]}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => STEPS.length, state, draw, text, dwell: 4200, dur: 0, onReset: () => { hover = -1; prm.reset(); } });
+  return st;
+}
+/* ============================ Figure 8: line implantation — several series in one plot ============================ */
+function initFig8() {
+  const fig = document.getElementById('fig8'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  const SER = BM.ocean(5), N = SER.length;
+  const seqL = i => BM.lab2rgb([isDark() ? 38 + 50 * i / (N - 1) : 80 - 52 * i / (N - 1), -4 - 4 * i / (N - 1), -12 - 30 * i / (N - 1)]);
+  let st = null;
+  const prm = bindParams(fig, {}, () => st.refresh(0));
+  const STEPS = ['hue', 'value', 'size', 'texture', 'direct', 'select'];
+  const DASH = ['', '1 3', '6 3', '10 4 2 4', '2 6', '14 5'];
+  function style(m, i) {
+    if (m === 'hue') return { stroke: rgbStr(BM.CAT[i]), 'stroke-width': 2.2 };
+    if (m === 'value' || m === 'direct') return { stroke: rgbStr(seqL(i)), 'stroke-width': 2.4 };
+    if (m === 'size') return { stroke: 'var(--fg)', 'stroke-width': 5.5 - 0.9 * i };
+    if (m === 'texture') return { stroke: 'var(--fg)', 'stroke-width': 2, 'stroke-dasharray': DASH[i] || null };
+    if (m === 'select') { const on = SER[i].d === +prm.P.pick; return { stroke: on ? 'var(--c-h)' : 'var(--faint)', 'stroke-width': on ? 3.2 : 1.4 }; }
+  }
+  function state(k) { return { k }; }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const m = STEPS[k];
+    const A = plotAxes(g, { x0: 70, y0: 36, w: 500, h: 320, xr: [0, 36], yr: [3, 25], xt: [0, 6, 12, 18, 24, 30, 36], yt: [5, 10, 15, 20, 25], yf: v => v + ' °C', xl: 'months since January, year 1', yl: 'sea temperature' });
+    const order = m === 'select' ? SER.map((q, i) => i).sort((a, b) => (SER[a].d === +prm.P.pick) - (SER[b].d === +prm.P.pick)) : SER.map((q, i) => i);
+    order.forEach(i => { const q = SER[i]; S(g, 'path', Object.assign({ d: 'M' + q.pts.map(p => A.px(p[0]).toFixed(1) + ',' + A.py(p[1]).toFixed(1)).join('L'), fill: 'none', 'stroke-linejoin': 'round', 'clip-path': A.clip }, style(m, i))); });
+    if (m === 'direct' || m === 'select') {
+      const L = SER.map((q, i) => ({ i, y0: A.py(q.pts[q.pts.length - 1][1]) })).sort((p, q) => p.y0 - q.y0);
+      L.forEach((l, j) => { l.y = j ? Math.max(l.y0, L[j - 1].y + 15) : l.y0; });
+      for (let j = L.length - 2; j >= 0; j--) if (L[j + 1].y - L[j].y < 15) L[j].y = L[j + 1].y - 15;
+      L.forEach(l => { const q = SER[l.i], on = m !== 'select' || q.d === +prm.P.pick, st0 = style(m, l.i); S(g, 'path', { d: `M${A.px(36) + 2},${l.y0}L${A.px(36) + 12},${l.y}L${A.px(36) + 20},${l.y}`, fill: 'none', stroke: st0.stroke, 'stroke-width': 1.5 }); T(g, A.px(36) + 24, l.y + 4, q.d + ' m', 't ts', { fill: on ? (m === 'select' ? 'var(--c-h)' : 'var(--fg)') : 'var(--muted)', 'font-weight': on ? 700 : 400 }); });
+    }
+    if (m !== 'direct' && m !== 'select') {
+      T(panel, 640, 50, 'Depth', 't', { 'font-weight': 700 });
+      SER.forEach((q, i) => { const y = 78 + i * 26; S(panel, 'line', Object.assign({ x1: 640, x2: 690, y1: y, y2: y }, style(m, i))); T(panel, 700, y + 5, q.d + ' m', 't ts'); });
+    } else wrapText(panel, 640, 60, m === 'direct' ? 'Labels sit at the end of each line: no legend lookup.' : `Highlighted: ${prm.P.pick} m. Change it above.`, 34, 't ts');
+    wrapText(panel, 640, 236, 'Synthetic data: a seasonal cycle that weakens and lags with depth, plus measurement noise.', 36, 'tm ts');
+  }
+  function text(k) {
+    const m = STEPS[k], A = SER.map(q => { const v = q.pts.map(p => p[1]); return Math.max(...v) - Math.min(...v); });
+    return ({
+      hue: { h: 'Depth as hue', p: `Six temperature series measured at different depths, drawn as <b>lines</b>. Distinct hues separate the series well, but depth is <b>ordered</b> and hue is not: to find the 100 m line you must go through the legend. The seasonal swing shrinks from about ${fmt(A[0], 0)} °C at the surface to ${fmt(A[N - 1], 1)} °C at ${SER[N - 1].d} m.` },
+      value: { h: 'Depth as value', p: `Now the lines get ${moreWord()} with depth. Value is <b>ordered</b>, so the order of the series is visible without reading the legend: the ${moreWord()} the line, the deeper the sensor. The price is that neighbouring depths are harder to tell apart.` },
+      size: { h: 'Depth as line width', p: 'Line width (size) is also ordered. Thick lines dominate, though: size is dissociative, so the thin deep lines look less important, which may or may not be what you want to say.' },
+      texture: { h: 'Depth as dash pattern', p: 'Dash patterns are the line version of texture. They survive black-and-white printing, but six patterns are hard to tell apart and they do not show depth order clearly. Bertin’s texture is ordered only when the patterns vary in grain, not in kind.' },
+      direct: { h: 'Value plus direct labels', p: 'Value shows the order and labels at the line ends name the depths, so the eye never has to travel to a legend. Direct labelling is one of the simplest improvements for line charts.' },
+      select: { h: 'Selection: one series against the rest', p: 'A single hue on a grey background makes one series <b>selective</b>: it is seen at once while the others stay as context. Choose which depth to highlight above.' }
+    })[m];
+  }
+  CSV.fig8 = () => 'month,' + SER.map(q => `T_${q.d}m`).join(',') + '\n' + SER[0].pts.map((p, j) => p[0] + ',' + SER.map(q => q.pts[j][1].toFixed(3)).join(',')).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => STEPS.length, state, draw, text, dwell: 3800, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Quiz ============================ */
+function initQuiz() {
+  const Q = [
+    { q: 'Which are Bertin’s six retinal variables?', o: ['Position, size, value, hue, shape, motion', 'Size, value, texture, colour, orientation, shape', 'Length, angle, area, volume, colour, shape', 'Hue, saturation, lightness, texture, size, position'], a: 1, e: 'Position (the two planar dimensions) is treated separately from the six retinal variables (Figure 1).' },
+    { q: 'A river on a map is best described as which implantation?', o: ['Point', 'Area', 'Line', 'Volume'], a: 2, e: 'Bertin distinguishes point, line and area implantations; a river is a line.' },
+    { q: 'Which variable is quantitative in Bertin’s system?', o: ['Value', 'Hue', 'Texture', 'Size'], a: 3, e: 'Only position and size let the reader estimate ratios. Value is ordered but not quantitative.' },
+    { q: 'What does “selective” mean?', o: ['All marks of one category can be isolated at a glance', 'The variable has a natural order', 'Marks of different categories still look like one group', 'The variable can show ratios'], a: 0, e: 'Hue, value, size and texture are selective; shape is not (Figure 2).' },
+    { q: 'In Figure 2, why is finding the red circle among red squares and blue circles slower?', o: ['Red is hard to see', 'The target is defined only by a conjunction of hue and shape, so items must be checked one by one', 'There are too few items', 'Circles are not selective'], a: 1, e: 'Treisman and Gelade (1980): conjunction search time grows with the number of items.' },
+    { q: 'According to Cleveland and McGill (1984), which judgement is most accurate?', o: ['Area', 'Angle', 'Position along a common scale', 'Shading'], a: 2, e: 'Position on a common scale ranked first, shading and saturation last.' },
+    { q: 'Stevens’ exponent for apparent area is about 0.7. What does that imply for circle symbols?', o: ['Larger circles look relatively smaller than they are, so area ratios are underestimated', 'Circles look exactly proportional', 'Small circles are overestimated by a factor of 0.7', 'Area should be mapped to radius'], a: 0, e: 'A circle with twice the area looks only about 2^0.7 ≈ 1.6 times as large (Figure 3).' },
+    { q: 'Why is a rainbow colour map a poor choice for a temperature field?', o: ['It uses too few colours', 'It cannot be printed', 'Computers cannot display it', 'Its lightness rises and falls, creating false bands, and hue has no natural order'], a: 3, e: 'Figure 5 shows the non-monotonic L* profile; prefer monotonic-lightness maps such as viridis.' },
+    { q: 'You want to map the number of hospital beds per district. Which design follows Bertin’s rules?', o: ['Shade each district by its count', 'A proportional circle per district, sized by the count', 'A rainbow hue per district', 'Different shapes per district'], a: 1, e: 'Counts are shown with sized point symbols; shading is for rates and densities (Figure 7).' },
+    { q: 'Six time series are measured at increasing depths. Which encoding keeps the order of the series visible?', o: ['Different hues', 'Different shapes along the lines', 'Increasing value (lighter to darker)', 'Random dash patterns'], a: 2, e: 'Value is ordered; hue and shape are not (Figure 8).' }
+  ];
+
+  const root = document.getElementById('quiz'); let answered = {}, score = 0;
+  const scoreEl = document.createElement('div'); scoreEl.className = 'quiz-score';
+  const upd = () => { scoreEl.innerHTML = `<span>Score: ${score} / ${Q.length} (answered ${Object.keys(answered).length})</span>`; scoreEl.appendChild(resetBtn); };
+  const resetBtn = document.createElement('button'); resetBtn.type = 'button'; resetBtn.className = 'btn'; resetBtn.textContent = 'Reset quiz';
+  resetBtn.addEventListener('click', () => { answered = {}; score = 0; root.querySelectorAll('input').forEach(i => { i.checked = false; i.disabled = false; }); root.querySelectorAll('label').forEach(l => l.classList.remove('right', 'wrong')); root.querySelectorAll('.fb').forEach(f => (f.innerHTML = '')); upd(); });
+  Q.forEach((it, qi) => {
+    const fs = document.createElement('fieldset'), lg = document.createElement('legend'); lg.textContent = `${qi + 1}. ${it.q}`; fs.appendChild(lg);
+    const fb = document.createElement('div'); fb.className = 'fb'; fb.setAttribute('aria-live', 'polite');
+    it.o.forEach((op, oi) => {
+      const lab = document.createElement('label'), inp = document.createElement('input');
+      inp.type = 'radio'; inp.name = 'q' + qi; inp.value = oi;
+      inp.addEventListener('change', () => {
+        if (answered[qi] !== undefined) return;
+        answered[qi] = oi; const ok = oi === it.a; if (ok) score++;
+        fs.querySelectorAll('input').forEach(x => (x.disabled = true));
+        fs.querySelectorAll('label')[it.a].classList.add('right'); if (!ok) lab.classList.add('wrong');
+        fb.innerHTML = `<b>${ok ? 'Correct!' : 'Not quite.'}</b> ${it.e}`; upd();
+      });
+      lab.appendChild(inp); lab.appendChild(document.createTextNode(op)); fs.appendChild(lab);
+    });
+    fs.appendChild(fb); root.appendChild(fs);
+  });
+  root.appendChild(scoreEl); upd();
+}
+/* ============================ Boot ============================ */
+(function boot() {
+  initChrome();
+  const steppers = {};
+  [['fig1', initFig1], ['fig2', initFig2], ['fig3', initFig3], ['fig4', initFig4], ['fig5', initFig5], ['fig6', initFig6], ['fig7', initFig7], ['fig8', initFig8]].forEach(([id, f]) => {
+    try { steppers[id] = f(); } catch (e) { console.error('Figure init failed:', id, e); }
+  });
+  try { initQuiz(); } catch (e) { console.error('Quiz init failed', e); }
+  initToolbars();
+  document.getElementById('themeBtn').addEventListener('click', () => setTimeout(() => Object.values(steppers).forEach(st => st.refresh(0)), 30));
+  window.__RNN = steppers;
+})();
+</script>
+</body>
+</html>

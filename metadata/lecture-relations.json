@@ -1,0 +1,1337 @@
+[
+  [
+    "l1",
+    "t1",
+    "applied in"
+  ],
+  [
+    "l1",
+    "reading-task",
+    "introduces"
+  ],
+  [
+    "reading-task",
+    "t1",
+    "practised in"
+  ],
+  [
+    "l1",
+    "visual-hierarchy",
+    "introduces"
+  ],
+  [
+    "visual-hierarchy",
+    "t1",
+    "practised in"
+  ],
+  [
+    "l1",
+    "l2",
+    "related"
+  ],
+  [
+    "l1",
+    "l8",
+    "related"
+  ],
+  [
+    "l2",
+    "t2",
+    "applied in"
+  ],
+  [
+    "l2",
+    "visual-variable",
+    "introduces"
+  ],
+  [
+    "visual-variable",
+    "t2",
+    "practised in"
+  ],
+  [
+    "l2",
+    "proximity",
+    "introduces"
+  ],
+  [
+    "proximity",
+    "t2",
+    "practised in"
+  ],
+  [
+    "l2",
+    "l1",
+    "related"
+  ],
+  [
+    "l2",
+    "l4",
+    "related"
+  ],
+  [
+    "l2",
+    "l8",
+    "related"
+  ],
+  [
+    "l3",
+    "t3",
+    "applied in"
+  ],
+  [
+    "l3",
+    "aggregation",
+    "introduces"
+  ],
+  [
+    "aggregation",
+    "t3",
+    "practised in"
+  ],
+  [
+    "l3",
+    "drilldown",
+    "introduces"
+  ],
+  [
+    "drilldown",
+    "t3",
+    "practised in"
+  ],
+  [
+    "l3",
+    "l1",
+    "related"
+  ],
+  [
+    "l3",
+    "l5",
+    "related"
+  ],
+  [
+    "l3",
+    "l7",
+    "related"
+  ],
+  [
+    "l4",
+    "t4",
+    "applied in"
+  ],
+  [
+    "l4",
+    "normalization",
+    "introduces"
+  ],
+  [
+    "normalization",
+    "t4",
+    "practised in"
+  ],
+  [
+    "l4",
+    "diverging-scale",
+    "introduces"
+  ],
+  [
+    "diverging-scale",
+    "t4",
+    "practised in"
+  ],
+  [
+    "l4",
+    "l2",
+    "related"
+  ],
+  [
+    "l4",
+    "l5",
+    "related"
+  ],
+  [
+    "l4",
+    "l8",
+    "related"
+  ],
+  [
+    "l5",
+    "t5",
+    "applied in"
+  ],
+  [
+    "l5",
+    "binning",
+    "introduces"
+  ],
+  [
+    "binning",
+    "t5",
+    "practised in"
+  ],
+  [
+    "l5",
+    "level-of-detail",
+    "introduces"
+  ],
+  [
+    "level-of-detail",
+    "t5",
+    "practised in"
+  ],
+  [
+    "l5",
+    "l3",
+    "related"
+  ],
+  [
+    "l5",
+    "l6",
+    "related"
+  ],
+  [
+    "l5",
+    "l7",
+    "related"
+  ],
+  [
+    "l6",
+    "t6",
+    "applied in"
+  ],
+  [
+    "l6",
+    "interpolation",
+    "introduces"
+  ],
+  [
+    "interpolation",
+    "t6",
+    "practised in"
+  ],
+  [
+    "l6",
+    "object-constancy",
+    "introduces"
+  ],
+  [
+    "object-constancy",
+    "t6",
+    "practised in"
+  ],
+  [
+    "l6",
+    "l2",
+    "related"
+  ],
+  [
+    "l6",
+    "l5",
+    "related"
+  ],
+  [
+    "l6",
+    "l7",
+    "related"
+  ],
+  [
+    "l7",
+    "t7",
+    "applied in"
+  ],
+  [
+    "l7",
+    "parallel-coordinates",
+    "introduces"
+  ],
+  [
+    "parallel-coordinates",
+    "t7",
+    "practised in"
+  ],
+  [
+    "l7",
+    "extrema-envelope",
+    "introduces"
+  ],
+  [
+    "extrema-envelope",
+    "t7",
+    "practised in"
+  ],
+  [
+    "l7",
+    "l3",
+    "related"
+  ],
+  [
+    "l7",
+    "l5",
+    "related"
+  ],
+  [
+    "l7",
+    "l6",
+    "related"
+  ],
+  [
+    "l8",
+    "t8",
+    "applied in"
+  ],
+  [
+    "l8",
+    "overplotting",
+    "introduces"
+  ],
+  [
+    "overplotting",
+    "t8",
+    "practised in"
+  ],
+  [
+    "l8",
+    "baseline",
+    "introduces"
+  ],
+  [
+    "baseline",
+    "t8",
+    "practised in"
+  ],
+  [
+    "l8",
+    "l2",
+    "related"
+  ],
+  [
+    "l8",
+    "l4",
+    "related"
+  ],
+  [
+    "l8",
+    "l7",
+    "related"
+  ],
+  [
+    "l1",
+    "accessibility",
+    "introduces"
+  ],
+  [
+    "accessibility",
+    "t1",
+    "study alongside"
+  ],
+  [
+    "l2",
+    "selectivity",
+    "introduces"
+  ],
+  [
+    "selectivity",
+    "t2",
+    "study alongside"
+  ],
+  [
+    "l2",
+    "closure",
+    "introduces"
+  ],
+  [
+    "closure",
+    "t2",
+    "study alongside"
+  ],
+  [
+    "l3",
+    "brushing-and-linking",
+    "introduces"
+  ],
+  [
+    "brushing-and-linking",
+    "t3",
+    "study alongside"
+  ],
+  [
+    "l3",
+    "ordinal-data",
+    "introduces"
+  ],
+  [
+    "ordinal-data",
+    "t3",
+    "study alongside"
+  ],
+  [
+    "l3",
+    "rollup",
+    "introduces"
+  ],
+  [
+    "rollup",
+    "t3",
+    "study alongside"
+  ],
+  [
+    "l4",
+    "sequential-scale",
+    "introduces"
+  ],
+  [
+    "sequential-scale",
+    "t4",
+    "study alongside"
+  ],
+  [
+    "l4",
+    "cyclic-scale",
+    "introduces"
+  ],
+  [
+    "cyclic-scale",
+    "t4",
+    "study alongside"
+  ],
+  [
+    "l4",
+    "simultaneous-contrast",
+    "introduces"
+  ],
+  [
+    "simultaneous-contrast",
+    "t4",
+    "study alongside"
+  ],
+  [
+    "l5",
+    "random-sampling",
+    "introduces"
+  ],
+  [
+    "random-sampling",
+    "t5",
+    "study alongside"
+  ],
+  [
+    "l5",
+    "jitter",
+    "introduces"
+  ],
+  [
+    "jitter",
+    "t5",
+    "study alongside"
+  ],
+  [
+    "l6",
+    "streamline",
+    "introduces"
+  ],
+  [
+    "streamline",
+    "t6",
+    "study alongside"
+  ],
+  [
+    "l6",
+    "pathline",
+    "introduces"
+  ],
+  [
+    "pathline",
+    "t6",
+    "study alongside"
+  ],
+  [
+    "l7",
+    "principal-component-analysis",
+    "introduces"
+  ],
+  [
+    "principal-component-analysis",
+    "t7",
+    "study alongside"
+  ],
+  [
+    "l7",
+    "scatterplot-matrix",
+    "introduces"
+  ],
+  [
+    "scatterplot-matrix",
+    "t7",
+    "study alongside"
+  ],
+  [
+    "l8",
+    "chartjunk",
+    "introduces"
+  ],
+  [
+    "chartjunk",
+    "t8",
+    "study alongside"
+  ],
+  [
+    "reading-task",
+    "l2",
+    "connects to"
+  ],
+  [
+    "reading-task",
+    "l8",
+    "connects to"
+  ],
+  [
+    "visual-hierarchy",
+    "l2",
+    "connects to"
+  ],
+  [
+    "visual-hierarchy",
+    "l8",
+    "connects to"
+  ],
+  [
+    "visual-variable",
+    "l1",
+    "connects to"
+  ],
+  [
+    "visual-variable",
+    "l4",
+    "connects to"
+  ],
+  [
+    "visual-variable",
+    "l8",
+    "connects to"
+  ],
+  [
+    "proximity",
+    "l1",
+    "connects to"
+  ],
+  [
+    "proximity",
+    "l4",
+    "connects to"
+  ],
+  [
+    "proximity",
+    "l8",
+    "connects to"
+  ],
+  [
+    "aggregation",
+    "l1",
+    "connects to"
+  ],
+  [
+    "aggregation",
+    "l5",
+    "connects to"
+  ],
+  [
+    "aggregation",
+    "l7",
+    "connects to"
+  ],
+  [
+    "drilldown",
+    "l1",
+    "connects to"
+  ],
+  [
+    "drilldown",
+    "l5",
+    "connects to"
+  ],
+  [
+    "drilldown",
+    "l7",
+    "connects to"
+  ],
+  [
+    "normalization",
+    "l2",
+    "connects to"
+  ],
+  [
+    "normalization",
+    "l5",
+    "connects to"
+  ],
+  [
+    "normalization",
+    "l8",
+    "connects to"
+  ],
+  [
+    "diverging-scale",
+    "l2",
+    "connects to"
+  ],
+  [
+    "diverging-scale",
+    "l5",
+    "connects to"
+  ],
+  [
+    "diverging-scale",
+    "l8",
+    "connects to"
+  ],
+  [
+    "binning",
+    "l3",
+    "connects to"
+  ],
+  [
+    "binning",
+    "l6",
+    "connects to"
+  ],
+  [
+    "binning",
+    "l7",
+    "connects to"
+  ],
+  [
+    "level-of-detail",
+    "l3",
+    "connects to"
+  ],
+  [
+    "level-of-detail",
+    "l6",
+    "connects to"
+  ],
+  [
+    "level-of-detail",
+    "l7",
+    "connects to"
+  ],
+  [
+    "interpolation",
+    "l2",
+    "connects to"
+  ],
+  [
+    "interpolation",
+    "l5",
+    "connects to"
+  ],
+  [
+    "interpolation",
+    "l7",
+    "connects to"
+  ],
+  [
+    "object-constancy",
+    "l2",
+    "connects to"
+  ],
+  [
+    "object-constancy",
+    "l5",
+    "connects to"
+  ],
+  [
+    "object-constancy",
+    "l7",
+    "connects to"
+  ],
+  [
+    "parallel-coordinates",
+    "l3",
+    "connects to"
+  ],
+  [
+    "parallel-coordinates",
+    "l5",
+    "connects to"
+  ],
+  [
+    "parallel-coordinates",
+    "l6",
+    "connects to"
+  ],
+  [
+    "extrema-envelope",
+    "l3",
+    "connects to"
+  ],
+  [
+    "extrema-envelope",
+    "l5",
+    "connects to"
+  ],
+  [
+    "extrema-envelope",
+    "l6",
+    "connects to"
+  ],
+  [
+    "overplotting",
+    "l2",
+    "connects to"
+  ],
+  [
+    "overplotting",
+    "l4",
+    "connects to"
+  ],
+  [
+    "overplotting",
+    "l7",
+    "connects to"
+  ],
+  [
+    "baseline",
+    "l2",
+    "connects to"
+  ],
+  [
+    "baseline",
+    "l4",
+    "connects to"
+  ],
+  [
+    "baseline",
+    "l7",
+    "connects to"
+  ],
+  [
+    "accessibility",
+    "l2",
+    "connects to"
+  ],
+  [
+    "accessibility",
+    "l4",
+    "connects to"
+  ],
+  [
+    "accessibility",
+    "l8",
+    "connects to"
+  ],
+  [
+    "selectivity",
+    "l4",
+    "connects to"
+  ],
+  [
+    "selectivity",
+    "l5",
+    "connects to"
+  ],
+  [
+    "closure",
+    "l8",
+    "connects to"
+  ],
+  [
+    "brushing-and-linking",
+    "l5",
+    "connects to"
+  ],
+  [
+    "brushing-and-linking",
+    "l7",
+    "connects to"
+  ],
+  [
+    "ordinal-data",
+    "l2",
+    "connects to"
+  ],
+  [
+    "ordinal-data",
+    "l4",
+    "connects to"
+  ],
+  [
+    "rollup",
+    "l5",
+    "connects to"
+  ],
+  [
+    "rollup",
+    "l7",
+    "connects to"
+  ],
+  [
+    "sequential-scale",
+    "l5",
+    "connects to"
+  ],
+  [
+    "sequential-scale",
+    "l7",
+    "connects to"
+  ],
+  [
+    "cyclic-scale",
+    "l7",
+    "connects to"
+  ],
+  [
+    "simultaneous-contrast",
+    "l2",
+    "connects to"
+  ],
+  [
+    "simultaneous-contrast",
+    "l8",
+    "connects to"
+  ],
+  [
+    "random-sampling",
+    "l3",
+    "connects to"
+  ],
+  [
+    "random-sampling",
+    "l7",
+    "connects to"
+  ],
+  [
+    "jitter",
+    "l7",
+    "connects to"
+  ],
+  [
+    "jitter",
+    "l8",
+    "connects to"
+  ],
+  [
+    "streamline",
+    "l3",
+    "connects to"
+  ],
+  [
+    "streamline",
+    "l7",
+    "connects to"
+  ],
+  [
+    "pathline",
+    "l3",
+    "connects to"
+  ],
+  [
+    "pathline",
+    "l7",
+    "connects to"
+  ],
+  [
+    "principal-component-analysis",
+    "l3",
+    "connects to"
+  ],
+  [
+    "principal-component-analysis",
+    "l5",
+    "connects to"
+  ],
+  [
+    "scatterplot-matrix",
+    "l3",
+    "connects to"
+  ],
+  [
+    "scatterplot-matrix",
+    "l5",
+    "connects to"
+  ],
+  [
+    "chartjunk",
+    "l2",
+    "connects to"
+  ],
+  [
+    "chartjunk",
+    "l4",
+    "connects to"
+  ],
+  [
+    "l1",
+    "l2",
+    "prepares for"
+  ],
+  [
+    "l1",
+    "l3",
+    "prepares for"
+  ],
+  [
+    "l2",
+    "l4",
+    "prepares for"
+  ],
+  [
+    "l2",
+    "l5",
+    "prepares for"
+  ],
+  [
+    "l2",
+    "l6",
+    "prepares for"
+  ],
+  [
+    "l2",
+    "l7",
+    "prepares for"
+  ],
+  [
+    "l2",
+    "l8",
+    "prepares for"
+  ],
+  [
+    "l3",
+    "algorithm-3",
+    "explains"
+  ],
+  [
+    "algorithm-3",
+    "t3",
+    "study alongside"
+  ],
+  [
+    "l4",
+    "algorithm-4",
+    "explains"
+  ],
+  [
+    "algorithm-4",
+    "t4",
+    "study alongside"
+  ],
+  [
+    "l5",
+    "algorithm-5",
+    "explains"
+  ],
+  [
+    "algorithm-5",
+    "t5",
+    "study alongside"
+  ],
+  [
+    "l6",
+    "algorithm-6",
+    "explains"
+  ],
+  [
+    "algorithm-6",
+    "t6",
+    "study alongside"
+  ],
+  [
+    "l7",
+    "algorithm-7",
+    "explains"
+  ],
+  [
+    "algorithm-7",
+    "t7",
+    "study alongside"
+  ],
+  [
+    "l2",
+    "workshop-bertin",
+    "practised in"
+  ],
+  [
+    "visual-variable",
+    "workshop-bertin",
+    "explored in"
+  ],
+  [
+    "l2",
+    "workshop-gestalt",
+    "practised in"
+  ],
+  [
+    "proximity",
+    "workshop-gestalt",
+    "explored in"
+  ],
+  [
+    "l4",
+    "workshop-colormaps",
+    "practised in"
+  ],
+  [
+    "diverging-scale",
+    "workshop-colormaps",
+    "explored in"
+  ],
+  [
+    "l5",
+    "workshop-bigdata",
+    "practised in"
+  ],
+  [
+    "binning",
+    "workshop-bigdata",
+    "explored in"
+  ],
+  [
+    "l5",
+    "workshop-lod",
+    "practised in"
+  ],
+  [
+    "l7",
+    "workshop-lod",
+    "practised in"
+  ],
+  [
+    "level-of-detail",
+    "workshop-lod",
+    "explored in"
+  ],
+  [
+    "l5",
+    "workshop-scalability",
+    "practised in"
+  ],
+  [
+    "level-of-detail",
+    "workshop-scalability",
+    "explored in"
+  ],
+  [
+    "l5",
+    "workshop-overplotting",
+    "practised in"
+  ],
+  [
+    "l8",
+    "workshop-overplotting",
+    "practised in"
+  ],
+  [
+    "overplotting",
+    "workshop-overplotting",
+    "explored in"
+  ],
+  [
+    "l5",
+    "workshop-squashing",
+    "practised in"
+  ],
+  [
+    "l3",
+    "workshop-squashing",
+    "practised in"
+  ],
+  [
+    "aggregation",
+    "workshop-squashing",
+    "explored in"
+  ],
+  [
+    "l5",
+    "workshop-spatiotemporal",
+    "practised in"
+  ],
+  [
+    "l3",
+    "workshop-spatiotemporal",
+    "practised in"
+  ],
+  [
+    "l6",
+    "workshop-spatiotemporal",
+    "practised in"
+  ],
+  [
+    "aggregation",
+    "workshop-spatiotemporal",
+    "explored in"
+  ],
+  [
+    "l6",
+    "workshop-animation",
+    "practised in"
+  ],
+  [
+    "object-constancy",
+    "workshop-animation",
+    "explored in"
+  ],
+  [
+    "l7",
+    "workshop-multidim",
+    "practised in"
+  ],
+  [
+    "parallel-coordinates",
+    "workshop-multidim",
+    "explored in"
+  ],
+  [
+    "l7",
+    "workshop-periodic",
+    "practised in"
+  ],
+  [
+    "l4",
+    "workshop-periodic",
+    "practised in"
+  ],
+  [
+    "cyclic-scale",
+    "workshop-periodic",
+    "explored in"
+  ],
+  [
+    "l7",
+    "workshop-timeseries",
+    "practised in"
+  ],
+  [
+    "l5",
+    "workshop-timeseries",
+    "practised in"
+  ],
+  [
+    "extrema-envelope",
+    "workshop-timeseries",
+    "explored in"
+  ],
+  [
+    "l7",
+    "workshop-uncertainty",
+    "practised in"
+  ],
+  [
+    "l1",
+    "workshop-uncertainty",
+    "practised in"
+  ],
+  [
+    "reading-task",
+    "workshop-uncertainty",
+    "explored in"
+  ],
+  [
+    "l8",
+    "workshop-antipatterns",
+    "practised in"
+  ],
+  [
+    "baseline",
+    "workshop-antipatterns",
+    "explored in"
+  ],
+  [
+    "l1",
+    "film-from-numbers-to-insight",
+    "illustrated by"
+  ],
+  [
+    "workshop-bertin",
+    "film-from-numbers-to-insight",
+    "related film"
+  ],
+  [
+    "l2",
+    "film-anatomy-of-infographics",
+    "illustrated by"
+  ],
+  [
+    "workshop-gestalt",
+    "film-anatomy-of-infographics",
+    "related film"
+  ],
+  [
+    "l2",
+    "film-gestalt-laws-in-scientific-visualization",
+    "illustrated by"
+  ],
+  [
+    "workshop-gestalt",
+    "film-gestalt-laws-in-scientific-visualization",
+    "related film"
+  ],
+  [
+    "l2",
+    "film-bertin-visual-variables",
+    "illustrated by"
+  ],
+  [
+    "workshop-bertin",
+    "film-bertin-visual-variables",
+    "related film"
+  ],
+  [
+    "l3",
+    "film-what-is-visual-analytics",
+    "illustrated by"
+  ],
+  [
+    "workshop-bigdata",
+    "film-what-is-visual-analytics",
+    "related film"
+  ],
+  [
+    "l4",
+    "film-color-in-visualization",
+    "illustrated by"
+  ],
+  [
+    "workshop-colormaps",
+    "film-color-in-visualization",
+    "related film"
+  ],
+  [
+    "l5",
+    "film-data-reduction-strategies-in-visualization",
+    "illustrated by"
+  ],
+  [
+    "workshop-squashing",
+    "film-data-reduction-strategies-in-visualization",
+    "related film"
+  ],
+  [
+    "l5",
+    "film-data-squashing-in-visualization",
+    "illustrated by"
+  ],
+  [
+    "workshop-squashing",
+    "film-data-squashing-in-visualization",
+    "related film"
+  ],
+  [
+    "l5",
+    "film-jittering-in-visualization",
+    "illustrated by"
+  ],
+  [
+    "workshop-overplotting",
+    "film-jittering-in-visualization",
+    "related film"
+  ],
+  [
+    "l5",
+    "film-level-of-detail-visualization",
+    "illustrated by"
+  ],
+  [
+    "workshop-lod",
+    "film-level-of-detail-visualization",
+    "related film"
+  ],
+  [
+    "l5",
+    "film-overplotting",
+    "illustrated by"
+  ],
+  [
+    "workshop-overplotting",
+    "film-overplotting",
+    "related film"
+  ],
+  [
+    "l5",
+    "film-visualization-scalability-problems",
+    "illustrated by"
+  ],
+  [
+    "workshop-scalability",
+    "film-visualization-scalability-problems",
+    "related film"
+  ],
+  [
+    "l5",
+    "film-visualization-of-big-data",
+    "illustrated by"
+  ],
+  [
+    "workshop-bigdata",
+    "film-visualization-of-big-data",
+    "related film"
+  ],
+  [
+    "l5",
+    "film-visualization-of-dense-data",
+    "illustrated by"
+  ],
+  [
+    "workshop-overplotting",
+    "film-visualization-of-dense-data",
+    "related film"
+  ],
+  [
+    "l6",
+    "film-animation-in-scientific-visualization-film",
+    "illustrated by"
+  ],
+  [
+    "workshop-animation",
+    "film-animation-in-scientific-visualization-film",
+    "related film"
+  ],
+  [
+    "l6",
+    "film-data-animation-example-covid19-comorbidities",
+    "illustrated by"
+  ],
+  [
+    "workshop-animation",
+    "film-data-animation-example-covid19-comorbidities",
+    "related film"
+  ],
+  [
+    "l7",
+    "film-visualization-of-multidimensional-data",
+    "illustrated by"
+  ],
+  [
+    "workshop-multidim",
+    "film-visualization-of-multidimensional-data",
+    "related film"
+  ],
+  [
+    "l7",
+    "film-visualizing-massive-time-series",
+    "illustrated by"
+  ],
+  [
+    "workshop-timeseries",
+    "film-visualizing-massive-time-series",
+    "related film"
+  ],
+  [
+    "l8",
+    "film-misleading-visual-encoding",
+    "illustrated by"
+  ],
+  [
+    "workshop-antipatterns",
+    "film-misleading-visual-encoding",
+    "related film"
+  ],
+  [
+    "l8",
+    "film-visualization-antipatterns-film",
+    "illustrated by"
+  ],
+  [
+    "workshop-antipatterns",
+    "film-visualization-antipatterns-film",
+    "related film"
+  ]
+]

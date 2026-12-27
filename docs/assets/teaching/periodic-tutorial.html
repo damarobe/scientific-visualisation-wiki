@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visualizing Periodic and Cyclic Data — A Hands-on Tutorial</title>
+<meta name="description" content="Student tutorial on visualizing periodic and cyclic data: folding, calendar heatmaps, cycle plots, polar and spiral displays, circular statistics, cyclic colour maps, Lomb–Scargle periodograms and seasonal decomposition, with interactive examples.">
+<style>
+:root{
+  --bg:#ffffff; --fg:#1b1d22; --muted:#626873; --faint:#a9aeb7; --rule:#e3e5e9; --panel:#f7f8fa; --panel2:#eef0f4;
+  --accent:#1f5fbf;
+  --c-x:#2c6fd6;   /* inputs */
+  --c-h:#e07b16;   /* hidden state */
+  --c-y:#1f9a63;   /* outputs */
+  --c-w:#7b52c7;   /* weights / parameters */
+  --c-g:#cf3349;   /* gradients */
+  --c-c:#0e8f9c;   /* LSTM cell state */
+  --hl:#fff3d6;
+  --serif: "Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Times New Roman",serif;
+  --sans: system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono: ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --col: 700px; --wide: 1060px;
+}
+html[data-theme="dark"]{
+  --bg:#121418; --fg:#e7e9ee; --muted:#a3a9b4; --faint:#5d636e; --rule:#2b2f37; --panel:#1a1d23; --panel2:#23272f;
+  --accent:#7fb0ff; --c-x:#6ea4ff; --c-h:#ffa34d; --c-y:#4fd193; --c-w:#b493ff; --c-g:#ff6b80; --c-c:#3fd0dc; --hl:#3a321c;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{transition:none!important;animation:none!important} }
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--serif);font-size:19px;line-height:1.62;-webkit-font-smoothing:antialiased;transition:background .25s,color .25s}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+a:hover{border-bottom-color:var(--accent)}
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:var(--c-h);z-index:50}
+.topbar{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--rule);font-family:var(--sans);font-size:14px}
+.topbar .in{max-width:var(--wide);margin:0 auto;padding:8px 20px;display:flex;align-items:center;gap:14px}
+.topbar .brand{font-weight:650;letter-spacing:.01em;color:var(--fg)}
+.topbar .sp{flex:1}
+.btn{font:500 13px/1 var(--sans);color:var(--fg);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:7px 10px;cursor:pointer;min-height:32px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--panel2)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn[aria-pressed="true"]{background:var(--panel2);border-color:var(--faint)}
+header.hero{max-width:var(--wide);margin:0 auto;padding:64px 20px 24px}
+header.hero .kicker{font:600 13px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--c-h)}
+header.hero h1{font:700 clamp(36px,6vw,62px)/1.05 var(--sans);letter-spacing:-.02em;margin:10px 0 14px;max-width:900px}
+header.hero .sub{font:400 clamp(19px,2.4vw,24px)/1.4 var(--serif);color:var(--muted);max-width:820px;margin:0}
+header.hero .meta{font:13px var(--sans);color:var(--muted);margin-top:22px;display:flex;gap:18px;flex-wrap:wrap}
+.layout{position:relative}
+main{max-width:var(--col);margin:0 auto;padding:0 20px 80px}
+main > p, main > ul, main > ol{margin:0 0 1.05em}
+h2{font:700 30px/1.2 var(--sans);letter-spacing:-.01em;margin:2.4em 0 .6em;scroll-margin-top:70px}
+h2 .n{color:var(--faint);font-weight:600;margin-right:.45em}
+h3{font:650 21px/1.3 var(--sans);margin:1.8em 0 .5em;scroll-margin-top:70px}
+.abstract{border-left:3px solid var(--c-h);padding:4px 0 4px 20px;margin:18px 0 30px;color:var(--fg)}
+.abstract h2{margin:0 0 6px;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.callout{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:14px 18px;margin:1.4em 0;font-size:17px}
+.callout b.lead{font-family:var(--sans);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px}
+.steps-row{display:flex;gap:10px;flex-wrap:wrap;margin:-.2em 0 1.2em;font:600 13px var(--sans);color:var(--muted)}
+.steps-row span{border:1px solid var(--rule);border-radius:999px;padding:3px 11px}
+.steps-row span i{font-style:normal;color:var(--c-h);margin-right:5px}
+/* math */
+.m{font-family:var(--serif);font-style:italic;white-space:nowrap}
+.m .u, .eq .u{font-style:normal}
+.vb{font-weight:700;font-style:italic}
+.mb{font-weight:700;font-style:normal}
+sub,sup{font-size:.72em;line-height:0}
+.eq{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;margin:1.1em 0;padding:12px 70px 12px 16px;background:transparent;border-radius:6px;font-family:var(--serif);font-style:italic;font-size:20px;overflow-x:auto}
+.eq:hover{background:var(--panel)}
+.eq .eq-num{position:absolute;right:12px;font-style:normal;color:var(--muted);font-size:16px}
+.eq .copy{position:absolute;right:48px;opacity:0;font:500 11px var(--sans);font-style:normal;padding:3px 7px;border:1px solid var(--rule);background:var(--bg);color:var(--muted);border-radius:4px;cursor:pointer}
+.eq:hover .copy,.eq .copy:focus-visible{opacity:1}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .15em}
+.frac > span:first-child{border-bottom:1px solid currentColor;padding:0 .2em}
+.frac > span{line-height:1.25}
+.big{font-size:1.5em;font-style:normal;vertical-align:-.12em}
+.sm-stack{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 .1em}
+.sm-stack small{font-size:.55em;font-style:italic}
+/* legend chips */
+.chip{display:inline-block;width:.8em;height:.8em;border-radius:2px;vertical-align:-.05em;margin-right:.25em}
+.k-x{color:var(--c-x)} .k-h{color:var(--c-h)} .k-y{color:var(--c-y)} .k-w{color:var(--c-w)} .k-g{color:var(--c-g)} .k-c{color:var(--c-c)}
+/* figures */
+figure.fig{margin:2.2em calc(50% - min(50vw, var(--wide)/2) + 0px);padding:0 20px;max-width:none;scroll-margin-top:60px}
+figure.fig > .fi{max-width:var(--wide);margin:0 auto;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:14px 0 10px;background:var(--bg)}
+.fig-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-family:var(--sans)}
+.fig-head .num{font-weight:700;font-size:14px;color:var(--fg)}
+.fig-head .ttl{font-weight:600;font-size:15px;color:var(--muted)}
+.fig-head .tools{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.fig-head .tools .btn{font-size:12px;padding:5px 8px;min-height:28px}
+.params{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;font:13px var(--sans);color:var(--muted);margin:10px 0 4px;padding:8px 12px;background:var(--panel);border-radius:8px}
+.params label{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.params output{font-family:var(--mono);font-size:12.5px;color:var(--fg);min-width:3.6em;display:inline-block}
+.params input[type=range]{width:120px;accent-color:var(--c-h)}
+.params input[type=number]{width:72px;font:13px var(--mono);padding:4px 6px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg)}
+.params select{font:13px var(--sans);padding:4px 6px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);min-height:30px}
+.params .status{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.viz{width:100%;margin:6px 0 0;touch-action:manipulation}
+.viz svg{-webkit-user-select:none;user-select:none}
+.viz svg{width:100%;height:auto;display:block;overflow:visible}
+.below{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.steptext{font:15px/1.5 var(--sans);min-height:4.6em;padding:8px 2px 2px;color:var(--fg)}
+.steptext h4{margin:0 0 3px;font-size:15px;font-weight:650}
+.steptext h4 .sn{color:var(--c-h);font-variant-numeric:tabular-nums;margin-right:6px}
+.steptext p{margin:0;color:var(--muted)}
+.steptext p b{color:var(--fg);font-weight:600}
+.steptext .mono{font-family:var(--mono);font-size:13px;color:var(--fg)}
+.ctrl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:13px var(--sans);color:var(--muted);padding:6px 0 2px}
+.ctrl .btn{min-width:34px;justify-content:center}
+.ctrl .ind{font-variant-numeric:tabular-nums;min-width:6.5em;text-align:center;color:var(--fg)}
+.ctrl input[type=range]{flex:1;min-width:120px;accent-color:var(--c-h)}
+.ctrl select{font:13px var(--sans);padding:4px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);min-height:32px}
+figcaption{font:italic 15.5px/1.5 var(--serif);color:var(--muted);margin-top:8px;max-width:900px}
+figcaption b{font-style:normal;font-family:var(--sans);font-size:14px;color:var(--fg)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font:12.5px var(--sans);color:var(--muted);margin:4px 0 0}
+.fig:fullscreen{background:var(--bg);overflow:auto;margin:0;padding:20px}
+.fig:fullscreen > .fi{max-width:1400px}
+/* SVG semantic styles */
+svg text{font-family:var(--sans)}
+.t{fill:var(--fg);font-size:15px}
+.tm{fill:var(--muted);font-size:13px}
+.ts{font-size:12px}
+.tl{font-size:17px;font-weight:600}
+.tser{font-family:var(--serif)!important;font-style:italic}
+.mono{font-family:var(--mono)!important}
+.ln{stroke:var(--fg);stroke-width:1.5;fill:none}
+.lnm{stroke:var(--faint);stroke-width:1.2;fill:none}
+.grid{stroke:var(--rule);stroke-width:1;fill:none}
+.box{fill:var(--bg);stroke:var(--fg);stroke-width:1.5}
+.boxp{fill:var(--panel);stroke:var(--faint);stroke-width:1}
+.fx{fill:var(--c-x)} .fh{fill:var(--c-h)} .fy{fill:var(--c-y)} .fw{fill:var(--c-w)} .fg{fill:var(--c-g)} .fc{fill:var(--c-c)} .ff{fill:var(--fg)} .fm{fill:var(--muted)} .fb{fill:var(--bg)} .fp{fill:var(--panel)} .fhl{fill:var(--hl)}
+.sx{stroke:var(--c-x)} .sh{stroke:var(--c-h)} .sy{stroke:var(--c-y)} .sw{stroke:var(--c-w)} .sg{stroke:var(--c-g)} .sc{stroke:var(--c-c)} .sf{stroke:var(--fg)} .sm{stroke:var(--faint)}
+.nofill{fill:none}
+.halo{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.flow{stroke-dasharray:8 5;animation:dashflow .8s linear infinite}
+@keyframes dashflow{to{stroke-dashoffset:-13}}
+.hit{cursor:crosshair}
+/* layout: toc */
+nav.toc{font:14px/1.45 var(--sans)}
+nav.toc ol{list-style:none;margin:0;padding:0}
+nav.toc li{margin:0}
+nav.toc a{display:block;padding:3px 0 3px 10px;border:0;border-left:2px solid transparent;color:var(--muted)}
+nav.toc a.active{color:var(--fg);border-left-color:var(--c-h)}
+nav.toc .tt{font-weight:650;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.toc-side{position:fixed;top:90px;left:max(16px, calc(50% - var(--col)/2 - 280px));width:220px;max-height:calc(100vh - 120px);overflow:auto;display:none}
+@media (min-width:1360px){ .toc-side{display:block} .toc-inline{display:none} }
+.toc-side{opacity:0;pointer-events:none;transition:opacity .25s}
+.toc-side.show{opacity:1;pointer-events:auto}
+@media (max-width:780px){ .viz{overflow-x:auto;-webkit-overflow-scrolling:touch} .viz svg{min-width:740px} .topbar .brand{font-size:13px} }
+.toc-inline{margin:0 0 26px;border:1px solid var(--rule);border-radius:8px;padding:8px 14px}
+.toc-inline summary{cursor:pointer;font:600 14px var(--sans)}
+.refs{font-size:15.5px;line-height:1.5;padding-left:1.6em}
+.refs li{margin-bottom:.55em}
+.refs .doi{font-family:var(--mono);font-size:12.5px}
+table.cmp{border-collapse:collapse;width:100%;font:14.5px/1.4 var(--sans);margin:1.2em 0}
+table.cmp th,table.cmp td{border-bottom:1px solid var(--rule);padding:7px 8px;text-align:left;vertical-align:top}
+table.cmp th{font-weight:650;color:var(--muted);font-size:12.5px;letter-spacing:.05em;text-transform:uppercase}
+@media (max-width:560px){table.cmp{font-size:13px}table.cmp th,table.cmp td{padding:6px 4px}table.cmp th{font-size:11px;letter-spacing:0}}
+footer{border-top:1px solid var(--rule);font:13px var(--sans);color:var(--muted);text-align:center;padding:28px 20px 40px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);font:13px var(--sans);padding:8px 14px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
+.toast.on{opacity:1}
+@media (max-width:640px){
+  body{font-size:17.5px}
+  .eq{font-size:17px;padding-right:44px;justify-content:flex-start}
+  .eq .copy{display:none}
+  .params input[type=range]{width:100px}
+  .params label{white-space:normal;flex-wrap:wrap}
+  .params select{max-width:calc(100vw - 150px)}
+  .ctrl .btn{min-width:40px;min-height:38px}
+  h2{font-size:25px}
+}
+@media print{
+  .topbar,#progress,.toc-side,.toc-inline,.ctrl,.params,.fig-head .tools,.eq .copy,.toast{display:none!important}
+  body{font-size:11.5pt;background:#fff;color:#000}
+  figure.fig{margin:1.2em 0;padding:0;break-inside:avoid}
+  figure.fig > .fi{border:0}
+  a{border:0;color:#000}
+  h2{break-after:avoid}
+  .steptext{min-height:0}
+}
+
+.goals{margin:.3em 0 .6em;padding-left:1.2em}
+.goals li{margin:.15em 0}
+.hint{font:15px/1.5 var(--sans);color:var(--muted);margin:.4em 0 0}
+.code{font:13.5px/1.55 var(--mono);background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 16px;margin:1em 0;overflow-x:auto;white-space:pre}
+.eq-words{font:600 17px/1.5 var(--sans);text-align:center;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;margin:1em 0}
+.params input[type=text]{font:13px var(--mono);padding:5px 7px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);max-width:100%}
+.params label.wide{flex-basis:100%}
+.params [hidden]{display:none!important}
+.params label.wide input{flex:1}
+.gen{font:14px var(--sans);margin:6px 0 0;padding:10px 12px;border:1px solid var(--rule);border-radius:8px}
+.gen-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap;color:var(--muted)}
+.gen-row input[type=range]{width:120px;accent-color:var(--c-h)}
+.gen-row output{font:12.5px var(--mono);color:var(--fg)}
+.gen-out{font:15px/1.6 var(--mono);margin-top:8px;word-break:break-word;color:var(--fg);min-height:1.6em}
+.gen-out .gen-prefix{background:var(--hl);border-radius:3px;padding:0 2px}
+.quiz{display:grid;gap:14px;margin:1em 0}
+.quiz fieldset{border:1px solid var(--rule);border-radius:10px;padding:12px 16px 10px;margin:0;font:15.5px/1.45 var(--sans)}
+.quiz legend{font-weight:650;padding:0 6px}
+.quiz label{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border-radius:6px;cursor:pointer}
+.quiz label:hover{background:var(--panel)}
+.quiz input{margin-top:3px;accent-color:var(--c-h)}
+.quiz label.right{background:color-mix(in srgb,var(--c-y) 16%,transparent)}
+.quiz label.wrong{background:color-mix(in srgb,var(--c-g) 14%,transparent)}
+.quiz .fb{font-size:14.5px;color:var(--muted);margin:6px 8px 2px;min-height:0}
+.quiz .fb b{color:var(--fg)}
+.quiz-score{font:600 15px var(--sans);display:flex;gap:14px;align-items:center}
+dl.gloss{font-size:17px;margin:.6em 0}
+dl.gloss dt{font:650 15.5px var(--sans);margin-top:.7em}
+dl.gloss dd{margin:.1em 0 0 0;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="progress" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+<div class="topbar"><div class="in">
+  <span class="brand">Periodic and Cyclic Data</span><span class="sp"></span>
+  <button class="btn" id="themeBtn" aria-pressed="false" aria-label="Toggle dark mode">◐ Dark</button>
+  <button class="btn" id="printBtn" aria-label="Print or save as PDF">⎙ PDF</button>
+</div></div>
+
+<header class="hero">
+  <div class="kicker">Student tutorial · Scientific visualization</div>
+  <h1>Visualizing Periodic and Cyclic Data</h1>
+  <p class="sub">Days, weeks, seasons, tides, rotations and wind directions repeat. This tutorial shows how to make cycles visible: folding a series at its period, calendar heatmaps and cycle plots, linear versus circular time axes, spirals, circular statistics and rose diagrams, cyclic colour maps for phase, period finding with the Lomb–Scargle periodogram, and decomposition of several overlapping cycles.</p>
+  <div class="meta"><span>Prerequisites: line charts, mean and variance</span><span>8 interactive demos + quiz</span><span>≈ 45 min</span></div>
+</header>
+
+<div class="layout">
+<nav class="toc toc-side" aria-label="Table of contents"><div class="tt">Contents</div><ol id="tocSide"></ol></nav>
+<main id="main">
+<details class="toc-inline"><summary>Contents</summary><nav class="toc" aria-label="Table of contents (inline)"><ol id="tocInline"></ol></nav></details>
+
+<section class="abstract" id="abstract" aria-labelledby="abs-h">
+<h2 id="abs-h">What you will learn</h2>
+<ul class="goals">
+<li>To reveal the shape of a cycle by <b>folding</b> data at its period and to test candidate periods.</li>
+<li>To show several cycles at once with <b>calendar heatmaps</b>, <b>cycle plots</b>, <b>spirals</b> and decompositions.</li>
+<li>To decide between <b>linear</b> and <b>circular</b> time axes and to avoid their distortions.</li>
+<li>To summarise angles and times of day with <b>circular statistics</b>, and to colour phase with <b>cyclic colour maps</b>.</li>
+<li>To find periods in irregularly sampled data and to recognise <b>aliases</b>.</li>
+</ul>
+<p class="hint">All data are synthetic and generated in your browser. Every number in the figure texts is computed from the data shown.</p>
+</section>
+
+<h2 id="s1"><span class="n">1</span>What makes cyclic data special</h2>
+<p>Many scientific variables are <b>periodic</b>: they repeat after a fixed time (daily temperature, tides, heartbeats, the orbit of a binary star) or live on a circle (wind direction, the time of day, the phase of an oscillation). Two consequences shape every display. First, a long linear time axis shows a cycle only as a repeated wiggle, so the structure inside one cycle and the differences between cycles are hidden. Second, a cyclic variable has no beginning or end: 23:59 is next to 00:00 and 359° is next to 0°. Any display or statistic that cuts the circle into a line must decide where to cut, and whatever crosses the cut is split in two.</p>
+<div class="eq-words">phase = (time mod period) ÷ period, a number in [0, 1) that repeats every cycle; for directions, phase = angle ÷ 360°</div>
+
+<h2 id="s2"><span class="n">2</span>Folding at the period</h2>
+<p>Folding plots every observation at its phase, so that all cycles lie on top of each other. The average over many cycles shows the typical shape; the spread shows how much individual cycles vary. Folding at a wrong period smears the pattern, which makes folding also a tool for finding the period.</p>
+
+<figure class="fig" id="fig1"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 1.</span><span class="ttl">Folding 60 days of hourly data</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Period (last step) <input type="range" data-p="P" min="20" max="28" step="0.05" value="24.5"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig1-desc"><desc id="fig1-desc">Sixty days of synthetic hourly measurements as a long line; the same data folded at 24 hours with all days overlaid and their mean profile; folded at 25 hours where the pattern smears; and the share of variance explained by the folded profile against trial periods from 6 to 52 hours.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 1.</b> R² = share of variance explained by a least-squares Fourier series with 4 harmonics of the trial period (the red mean profile).</figcaption>
+</div></figure>
+
+<h2 id="s3"><span class="n">3</span>Calendars and cycle plots</h2>
+<p>Daily data usually contain at least two cycles, the week and the year, plus irregular events such as holidays. A calendar heatmap arranges days as in a calendar, so both cycles are visible at once; a cycle plot groups values by their position in the cycle and shows each group over time.</p>
+
+<figure class="fig" id="fig2"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 2.</span><span class="ttl">Two years of daily counts: line, calendar, cycle plot, anomalies</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Flag threshold (last step) <input type="range" data-p="z" min="2" max="6" step="0.1" value="3"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig2-desc"><desc id="fig2-desc">Synthetic daily counts at a cycle counter for 2024 and 2025 as a line chart, as a calendar heatmap with weeks across and weekdays down, as a cycle plot with one panel per weekday, and the calendar with days far from their expected value outlined in red.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 2.</b> Expected value = weekday factor × monthly level (both estimated in log scale); z = log ratio ÷ (1.4826 × median absolute log ratio).</figcaption>
+</div></figure>
+
+<h2 id="s4"><span class="n">4</span>Linear or circular time axis?</h2>
+<p>A linear axis must cut the cycle somewhere; a circular axis closes it but introduces a radial origin and makes areas grow with the square of the radius. Both can be used well if their weaknesses are known.</p>
+
+<figure class="fig" id="fig3"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 3.</span><span class="ttl">Where to cut, polar line charts and rose charts</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Axis starts in (last step) <input type="range" data-p="start" min="0" max="11" step="1" value="3"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig3-desc"><desc id="fig3-desc">A synthetic smooth daily temperature climatology on a January-to-December axis with frost days split at both ends; the same axis starting in July with two months repeated at each end; two polar line charts of the same data with different radial origins; and two rose charts of monthly precipitation with radius proportional to the value and to its square root.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 3.</b> Frost days: daily mean below 0 °C (blue dots). Rose area ratio: area of the wettest month’s wedge ÷ area of the driest.</figcaption>
+</div></figure>
+
+<h2 id="s5"><span class="n">5</span>Spirals</h2>
+<p>A spiral wraps a long time series around a centre with a fixed number of time steps per turn. When this number equals the period, equal phases line up along radii; when it does not, the pattern twists. Spirals can hold long series in a compact space and make the period interactively adjustable.</p>
+
+<figure class="fig" id="fig4"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 4.</span><span class="ttl">Six weeks of hourly activity on a spiral</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Hours per turn (last step) <input type="range" data-p="P" min="12" max="200" step="0.5" value="24.5"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig4-desc"><desc id="fig4-desc">Forty-two days of synthetic hourly activity drawn as coloured cells along an Archimedean spiral with 24, 23 and 168 hours per turn, showing radial spokes for the right period, twisted bands for a wrong period, and weekday sectors for a weekly period.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 4.</b> Time runs clockwise from the centre outwards; radius grows by one ring width per turn. R²: Fourier fit with max(8, period ÷ 8) harmonics of the hours-per-turn period.</figcaption>
+</div></figure>
+
+<h2 id="s6"><span class="n">6</span>Directions and times of day: circular statistics</h2>
+<p>Angles cannot be averaged like ordinary numbers. Circular statistics treat each observation as a unit vector; the direction of their mean vector is the circular mean, and its length measures concentration. Rose diagrams are the circular counterpart of histograms.</p>
+
+<figure class="fig" id="fig5"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 5.</span><span class="ttl">Linear histograms vs rose diagrams; arithmetic vs circular means</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Cluster centre (last step) <input type="range" data-p="mu" min="0" max="359" step="1" value="180"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig5-desc"><desc id="fig5-desc">Four hundred synthetic wind directions near north as a linear histogram with a misleading arithmetic mean pointing south; the same directions as a rose diagram with the mean resultant vector; admission times clustered around midnight on a 24-hour clock with arithmetic and circular means; and a bimodal set of directions whose mean vector is almost zero.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 5.</b> Directions drawn from von Mises distributions. Circular mean = atan2(mean sin θ, mean cos θ); R = length of the mean unit vector. Wedge radius ∝ √count.</figcaption>
+</div></figure>
+
+<h2 id="s7"><span class="n">7</span>Colour for phase and direction</h2>
+<p>When a cyclic quantity is shown by colour, as in maps of tidal phase, wave direction or fibre orientation, the colour map itself must be cyclic: its end colour must equal its start colour. It should also change at an even perceptual rate, so that no part of the cycle looks more important than another.</p>
+
+<figure class="fig" id="fig6"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 6.</span><span class="ttl">Linear, HSV and perceptual cyclic colour maps on a phase field</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Colour map (last step) <select data-p="cmap"><option value="linear">linear (viridis)</option><option value="hsv" selected>HSV hue wheel</option><option value="cyclic">perceptual cyclic</option></select></label>
+    <label>Rotation <input type="range" data-p="rot" min="0" max="359" step="1" value="90"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig6-desc"><desc id="fig6-desc">A synthetic map of tidal phase around two amphidromic points coloured with a linear colour map showing false edges where the phase wraps, with the HSV hue wheel showing uneven bands, with a perceptual cyclic colour map, and with co-phase lines every 30 degrees; beside each, the colour difference per degree and the lightness along the map.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 6.</b> ΔE*ab per 1° step along the colour map (clipped at 6). The perceptual cyclic map used here is a closed loop in CIELAB with lightness 62 ± 18 and chroma 40, clipped to the sRGB gamut.</figcaption>
+</div></figure>
+
+<h2 id="s8"><span class="n">8</span>Finding the period in irregular data</h2>
+<p>Observations are often uneven in time: night-time astronomy, field campaigns, patient visits. The Lomb–Scargle periodogram estimates which periods fit the data, and folding at the candidate periods shows whether the result is real or an artefact of the sampling.</p>
+
+<figure class="fig" id="fig7"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 7.</span><span class="ttl">Periodogram, folded light curve and aliases</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Trial period (last step) <input type="range" data-p="P" min="0.3" max="2" step="0.0005" value="0.62"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig7-desc"><desc id="fig7-desc">One hundred and fifty synthetic brightness measurements of a variable star taken at night over about five months, the Lomb–Scargle periodogram with its highest peak and two alias peaks, the measurements folded at the best period showing a clean light curve, and folded at the strongest alias.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 7.</b> Simulated sawtooth light curve with period 0.6131 d and Gaussian noise; observation times near local midnight. Fold quality: R² of a 20-bin phase profile.</figcaption>
+</div></figure>
+
+<h2 id="s9"><span class="n">9</span>Several cycles at once</h2>
+<p>Real series mix a trend with several cycles of different lengths. Decomposing the series shows each component on its own scale; cycle plots and circular overlays reveal whether a cycle changes over the years.</p>
+
+<figure class="fig" id="fig8"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 8.</span><span class="ttl">Decomposition, cycle plot and yearly cycles on a circle</span><span class="tools"></span></div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig8-desc"><desc id="fig8-desc">Four years of synthetic daily values, their decomposition into trend, annual cycle, weekly cycle and remainder, a cycle plot of monthly means with one panel per month, and the monthly means of each year as closed curves on a circular axis.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 8.</b> Trend: 365-day centred moving average. Annual: mean detrended value per day of year, smoothed over ±10 days. Weekly: mean of what remains per weekday.</figcaption>
+</div></figure>
+
+<h2 id="s10"><span class="n">10</span>Choosing a display for cyclic data</h2>
+<div style="overflow-x:auto"><table class="cmp" aria-label="Displays for cyclic data compared">
+<thead><tr><th>Display</th><th>Shows best</th><th>Weakness</th><th>Tips</th></tr></thead>
+<tbody>
+<tr><td><b>Folded plot</b></td><td>shape of one cycle, variation between cycles</td><td>needs a known period; hides trends</td><td>show two cycles; scan the period; report the shortest good one</td></tr>
+<tr><td><b>Calendar heatmap</b></td><td>days within weeks and years, single anomalous days</td><td>values only by colour</td><td>perceptual colour map; mark missing data</td></tr>
+<tr><td><b>Cycle plot</b></td><td>change of the cycle over time</td><td>many small panels</td><td>add the mean per panel</td></tr>
+<tr><td><b>Linear axis</b></td><td>precise values, trends</td><td>cuts the cycle</td><td>cut where nothing happens, or repeat part of the cycle</td></tr>
+<tr><td><b>Polar line chart</b></td><td>continuity across the cut</td><td>arbitrary radial origin, radial distortion</td><td>label the reference circle; prefer for shape, not values</td></tr>
+<tr><td><b>Rose diagram</b></td><td>distribution of directions</td><td>area grows with radius²</td><td>radius ∝ √count; add the mean vector</td></tr>
+<tr><td><b>Spiral</b></td><td>long series with a known or searched period</td><td>outer turns larger than inner ones</td><td>make the period adjustable</td></tr>
+<tr><td><b>Cyclic colour map</b></td><td>phase or orientation over space</td><td>hard to read exact values</td><td>perceptually even loop; add co-phase lines</td></tr>
+<tr><td><b>Periodogram + fold</b></td><td>unknown periods, uneven sampling</td><td>aliases, harmonics</td><td>fold at the top peaks and compare</td></tr>
+<tr><td><b>Decomposition</b></td><td>size of each cycle and trend</td><td>depends on the method’s settings</td><td>show components on separate scales</td></tr>
+</tbody></table></div>
+<div class="callout"><b class="lead">Checklist for cyclic data</b>
+1. Identify every cycle in the data (day, week, year, rotation, …). 2. Choose where to cut a cycle, or use a circular layout, and say which. 3. Never average angles or clock times arithmetically. 4. Use cyclic colour maps for phase and direction. 5. Verify any detected period by folding, and check multiples, fractions and sampling aliases. 6. Separate trend and cycles before comparing their sizes.</div>
+
+<h2 id="s11"><span class="n">11</span>Check your understanding</h2>
+<p>Choose an answer to see immediate feedback.</p>
+<div id="quiz" class="quiz"></div>
+
+<h2 id="s12"><span class="n">12</span>Summary</h2>
+<ol>
+<li>Cyclic data repeat in time or live on a circle; displays must handle both the repetition and the missing ends.</li>
+<li>Folding at the period shows the typical cycle; scanning trial periods finds it, but multiples of the true period fit too.</li>
+<li>Calendar heatmaps and cycle plots show two cycles and individual anomalies at once.</li>
+<li>A linear axis cuts the cycle; place the cut where nothing happens or repeat part of the cycle. A circular axis avoids the cut but has an arbitrary radial origin.</li>
+<li>In rose charts, make the radius proportional to the square root of the value.</li>
+<li>Spirals align equal phases radially when the number of steps per turn equals the period.</li>
+<li>Average angles and times of day with circular statistics; the mean resultant length tells whether a mean direction is meaningful.</li>
+<li>Phase and orientation need cyclic, perceptually even colour maps.</li>
+<li>Periodograms of irregular samples have alias peaks; folding reveals which period is real.</li>
+<li>Decomposition and cycle plots show the size of each cycle and how it changes.</li>
+</ol>
+
+<h3 id="glossary">Glossary</h3>
+<dl class="gloss">
+<dt>Period</dt><dd>The time after which a periodic signal repeats.</dd>
+<dt>Phase</dt><dd>The position within a cycle, usually as a fraction of the period or an angle.</dd>
+<dt>Folding</dt><dd>Plotting observations against their phase so that all cycles overlap.</dd>
+<dt>Calendar heatmap</dt><dd>Days arranged as in a calendar and coloured by value.</dd>
+<dt>Cycle plot</dt><dd>One panel per position in a cycle (e.g. per month), showing that position’s values over time.</dd>
+<dt>Polar (radial) chart</dt><dd>A chart with angle for the cyclic variable and radius for the value.</dd>
+<dt>Rose diagram</dt><dd>A circular histogram of directions or times.</dd>
+<dt>Spiral plot</dt><dd>A time series drawn along a spiral with a fixed number of steps per turn.</dd>
+<dt>Circular mean</dt><dd>The direction of the average of unit vectors representing angles.</dd>
+<dt>Mean resultant length (R)</dt><dd>The length of that average vector: 1 for identical angles, near 0 for spread or opposite angles.</dd>
+<dt>Von Mises distribution</dt><dd>The circular analogue of the normal distribution.</dd>
+<dt>Cyclic colour map</dt><dd>A colour map whose last colour equals its first.</dd>
+<dt>Amphidromic point</dt><dd>A point in the ocean where the tidal range is zero and co-tidal lines meet.</dd>
+<dt>Lomb–Scargle periodogram</dt><dd>A spectral estimate for unevenly sampled data based on fitting sine waves.</dd>
+<dt>Alias</dt><dd>A false period caused by the sampling pattern, e.g. one cycle per day for nightly observations.</dd>
+<dt>Seasonal decomposition</dt><dd>Splitting a series into trend, seasonal components and remainder.</dd>
+</dl>
+
+<h2 id="refs">Further reading</h2>
+<ol class="refs">
+<li>Lomb, N. R. (1976). Least-squares frequency analysis of unequally spaced data. <i>Astrophysics and Space Science</i>, 39, 447–462.</li>
+<li>Scargle, J. D. (1982). Studies in astronomical time series analysis. II. Statistical aspects of spectral analysis of unevenly spaced data. <i>The Astrophysical Journal</i>, 263, 835–853.</li>
+<li>Cleveland, R. B., Cleveland, W. S., McRae, J. E., &amp; Terpenning, I. (1990). STL: A seasonal-trend decomposition procedure based on loess. <i>Journal of Official Statistics</i>, 6(1), 3–73.</li>
+<li>Fisher, N. I. (1993). <i>Statistical Analysis of Circular Data</i>. Cambridge: Cambridge University Press.</li>
+<li>van Wijk, J. J., &amp; van Selow, E. R. (1999). Cluster and calendar based visualization of time series data. In <i>Proceedings of IEEE InfoVis ’99</i>, 4–9.</li>
+<li>Weber, M., Alexa, M., &amp; Müller, W. (2001). Visualizing time-series on spirals. In <i>Proceedings of IEEE InfoVis 2001</i>, 7–14.</li>
+<li>Kovesi, P. (2015). Good colour maps: How to design them. <i>arXiv:1509.03700</i>.</li>
+<li>VanderPlas, J. T. (2018). Understanding the Lomb–Scargle periodogram. <i>The Astrophysical Journal Supplement Series</i>, 236(1), 16.</li>
+</ol>
+<p style="font-size:15px;color:var(--muted)">All data sets are synthetic and generated in your browser; no data leave your device.</p>
+</main>
+</div>
+<footer>Visualizing Periodic and Cyclic Data — a hands-on tutorial · One self-contained file, works offline · Tip: click a figure, then use ← / → to step and Space to play or pause.</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* ===================== Training core: vanilla RNN & LSTM with exact BPTT ===================== */
+const Train = (() => {
+  function rngFrom(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function gauss(r) { let u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  const sig = z => 1 / (1 + Math.exp(-z));
+
+  // Delayed-recall task: x_0 = [b, 1], x_t = [eps_t, 0] (eps ~ U(-1,1)), target = (b+1)/2 at final step.
+  function makeBatch(r, n, T) {
+    const X = [], Y = [];
+    for (let s = 0; s < n; s++) {
+      const b = r() < 0.5 ? -1 : 1, seq = new Float64Array(2 * T);
+      seq[0] = b; seq[1] = 1;
+      for (let t = 1; t < T; t++) seq[2 * t] = 2 * r() - 1;
+      X.push(seq); Y.push(b > 0 ? 1 : 0);
+    }
+    return { X, Y };
+  }
+
+  // ---------- Vanilla RNN ----------
+  function initRNN(r, H) {
+    const D = 2, P = { Wx: new Float64Array(H * D), Wh: new Float64Array(H * H), bh: new Float64Array(H), wy: new Float64Array(H), by: new Float64Array(1) };
+    for (let i = 0; i < H * D; i++) P.Wx[i] = gauss(r) * Math.sqrt(1 / D);
+    for (let i = 0; i < H * H; i++) P.Wh[i] = gauss(r) * Math.sqrt(1 / H);
+    for (let i = 0; i < H; i++) P.wy[i] = gauss(r) * Math.sqrt(1 / H);
+    return { kind: 'rnn', H, D, P };
+  }
+  function rnnSample(M, x, T, y, G) {
+    const { H, D, P } = M, hs = new Float64Array((T + 1) * H);
+    for (let t = 0; t < T; t++) {
+      for (let i = 0; i < H; i++) {
+        let z = P.bh[i];
+        for (let d = 0; d < D; d++) z += P.Wx[i * D + d] * x[t * D + d];
+        for (let j = 0; j < H; j++) z += P.Wh[i * H + j] * hs[t * H + j];
+        hs[(t + 1) * H + i] = Math.tanh(z);
+      }
+    }
+    let s = P.by[0]; for (let i = 0; i < H; i++) s += P.wy[i] * hs[T * H + i];
+    const p = sig(s), loss = -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
+    if (G) {
+      const ds = p - y; G.by[0] += ds;
+      let dh = new Float64Array(H), dz = new Float64Array(H);
+      for (let i = 0; i < H; i++) { G.wy[i] += ds * hs[T * H + i]; dh[i] = ds * P.wy[i]; }
+      for (let t = T - 1; t >= 0; t--) {
+        for (let i = 0; i < H; i++) { const h = hs[(t + 1) * H + i]; dz[i] = dh[i] * (1 - h * h); }
+        const nh = new Float64Array(H);
+        for (let i = 0; i < H; i++) {
+          G.bh[i] += dz[i];
+          for (let d = 0; d < D; d++) G.Wx[i * D + d] += dz[i] * x[t * D + d];
+          for (let j = 0; j < H; j++) { G.Wh[i * H + j] += dz[i] * hs[t * H + j]; nh[j] += P.Wh[i * H + j] * dz[i]; }
+        }
+        dh = nh;
+      }
+    }
+    return { loss, p };
+  }
+
+  // ---------- LSTM (gate order i, f, g, o) ----------
+  function initLSTM(r, H, forgetBias = 1) {
+    const D = 2, P = { Wx: new Float64Array(4 * H * D), Wh: new Float64Array(4 * H * H), b: new Float64Array(4 * H), wy: new Float64Array(H), by: new Float64Array(1) };
+    for (let i = 0; i < 4 * H * D; i++) P.Wx[i] = gauss(r) * Math.sqrt(1 / D);
+    for (let i = 0; i < 4 * H * H; i++) P.Wh[i] = gauss(r) * Math.sqrt(1 / H);
+    for (let i = 0; i < H; i++) { P.b[H + i] = forgetBias; P.wy[i] = gauss(r) * Math.sqrt(1 / H); }
+    return { kind: 'lstm', H, D, P };
+  }
+  function lstmSample(M, x, T, y, G) {
+    const { H, D, P } = M, H4 = 4 * H;
+    const hs = new Float64Array((T + 1) * H), cs = new Float64Array((T + 1) * H), gates = new Float64Array(T * H4);
+    for (let t = 0; t < T; t++) {
+      for (let k = 0; k < H4; k++) {
+        let a = P.b[k];
+        for (let d = 0; d < D; d++) a += P.Wx[k * D + d] * x[t * D + d];
+        for (let j = 0; j < H; j++) a += P.Wh[k * H + j] * hs[t * H + j];
+        gates[t * H4 + k] = (k >= 2 * H && k < 3 * H) ? Math.tanh(a) : sig(a);
+      }
+      for (let i = 0; i < H; i++) {
+        const gi = gates[t * H4 + i], gf = gates[t * H4 + H + i], gg = gates[t * H4 + 2 * H + i], go = gates[t * H4 + 3 * H + i];
+        const c = gf * cs[t * H + i] + gi * gg;
+        cs[(t + 1) * H + i] = c; hs[(t + 1) * H + i] = go * Math.tanh(c);
+      }
+    }
+    let s = P.by[0]; for (let i = 0; i < H; i++) s += P.wy[i] * hs[T * H + i];
+    const p = sig(s), loss = -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
+    if (G) {
+      const ds = p - y; G.by[0] += ds;
+      let dh = new Float64Array(H), dc = new Float64Array(H);
+      const da = new Float64Array(H4);
+      for (let i = 0; i < H; i++) { G.wy[i] += ds * hs[T * H + i]; dh[i] = ds * P.wy[i]; }
+      for (let t = T - 1; t >= 0; t--) {
+        const ndc = new Float64Array(H);
+        for (let i = 0; i < H; i++) {
+          const gi = gates[t * H4 + i], gf = gates[t * H4 + H + i], gg = gates[t * H4 + 2 * H + i], go = gates[t * H4 + 3 * H + i];
+          const c = cs[(t + 1) * H + i], tc = Math.tanh(c);
+          const dO = dh[i] * tc;
+          const dC = dc[i] + dh[i] * go * (1 - tc * tc);
+          da[i] = dC * gg * gi * (1 - gi);
+          da[H + i] = dC * cs[t * H + i] * gf * (1 - gf);
+          da[2 * H + i] = dC * gi * (1 - gg * gg);
+          da[3 * H + i] = dO * go * (1 - go);
+          ndc[i] = dC * gf;
+        }
+        const nh = new Float64Array(H);
+        for (let k = 0; k < H4; k++) {
+          G.b[k] += da[k];
+          for (let d = 0; d < D; d++) G.Wx[k * D + d] += da[k] * x[t * D + d];
+          for (let j = 0; j < H; j++) { G.Wh[k * H + j] += da[k] * hs[t * H + j]; nh[j] += P.Wh[k * H + j] * da[k]; }
+        }
+        dh = nh; dc = ndc;
+      }
+    }
+    return { loss, p };
+  }
+
+  const sampleFn = M => (M.kind === 'rnn' ? rnnSample : lstmSample);
+  function zerosLike(P) { const G = {}; for (const k in P) G[k] = new Float64Array(P[k].length); return G; }
+
+  function gradBatch(M, batch, T) {
+    const G = zerosLike(M.P), f = sampleFn(M), n = batch.X.length; let L = 0;
+    for (let s = 0; s < n; s++) L += f(M, batch.X[s], T, batch.Y[s], G).loss;
+    for (const k in G) for (let i = 0; i < G[k].length; i++) G[k][i] /= n;
+    return { loss: L / n, G };
+  }
+  function evaluate(M, batch, T) {
+    const f = sampleFn(M); let L = 0, acc = 0;
+    for (let s = 0; s < batch.X.length; s++) { const o = f(M, batch.X[s], T, batch.Y[s], null); L += o.loss; acc += ((o.p > 0.5 ? 1 : 0) === batch.Y[s]) ? 1 : 0; }
+    return { loss: L / batch.X.length, acc: acc / batch.X.length };
+  }
+
+  class Adam {
+    constructor(P, lr, clip = 1) { this.lr = lr; this.clip = clip; this.t = 0; this.m = zerosLike(P); this.v = zerosLike(P); }
+    step(P, G) {
+      let nrm = 0; for (const k in G) for (const g of G[k]) nrm += g * g; nrm = Math.sqrt(nrm);
+      const sc = nrm > this.clip ? this.clip / nrm : 1; this.t++;
+      const b1 = 0.9, b2 = 0.999, c1 = 1 - Math.pow(b1, this.t), c2 = 1 - Math.pow(b2, this.t);
+      for (const k in P) {
+        const p = P[k], g = G[k], m = this.m[k], v = this.v[k];
+        for (let i = 0; i < p.length; i++) {
+          const gi = g[i] * sc; m[i] = b1 * m[i] + (1 - b1) * gi; v[i] = b2 * v[i] + (1 - b2) * gi * gi;
+          p[i] -= this.lr * (m[i] / c1) / (Math.sqrt(v[i] / c2) + 1e-8);
+        }
+      }
+      return nrm;
+    }
+  }
+  const countParams = M => Object.values(M.P).reduce((a, p) => a + p.length, 0);
+  return { rngFrom, gauss, sig, makeBatch, initRNN, initLSTM, rnnSample, lstmSample, gradBatch, evaluate, Adam, zerosLike, countParams };
+})();
+if (typeof module !== 'undefined') module.exports = Train;
+/* ============================ Bertin engine: colour science, colormaps, synthetic data ============================ */
+const BM = (() => {
+  const rng = s => Train.rngFrom(s), gauss = Train.gauss;
+  /* ---------- sRGB <-> CIELAB (D65) ---------- */
+  const s2l = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const l2s = c => 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+  const Xn = 0.95047, Zn = 1.08883;
+  const f = t => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+  const fi = t => (t * t * t > 216 / 24389 ? t * t * t : (116 * t - 16) * 27 / 24389);
+  function rgb2lab(c) {
+    const R = s2l(c[0]), G = s2l(c[1]), B = s2l(c[2]);
+    const X = 0.4124 * R + 0.3576 * G + 0.1805 * B, Y = 0.2126 * R + 0.7152 * G + 0.0722 * B, Z = 0.0193 * R + 0.1192 * G + 0.9505 * B;
+    const fx = f(X / Xn), fy = f(Y), fz = f(Z / Zn);
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+  }
+  function lab2rgb(lab) {
+    const fy = (lab[0] + 16) / 116, fx = fy + lab[1] / 500, fz = fy - lab[2] / 200;
+    const X = Xn * fi(fx), Y = fi(fy), Z = Zn * fi(fz);
+    const R = 3.2406 * X - 1.5372 * Y - 0.4986 * Z, G = -0.9689 * X + 1.8758 * Y + 0.0415 * Z, B = 0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+    return [R, G, B].map(v => Math.round(Math.max(0, Math.min(255, l2s(Math.max(0, v))))));
+  }
+  const Lstar = c => rgb2lab(c)[0];
+  const greyOfL = L => lab2rgb([L, 0, 0]);
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const ramp = stops => { const S = stops.map(hex); return t => { t = Math.max(0, Math.min(1, t)) * (S.length - 1); const i = Math.min(S.length - 2, Math.floor(t)), u = t - i; return [0, 1, 2].map(k => Math.round(S[i][k] + (S[i + 1][k] - S[i][k]) * u)); }; };
+  /* ---------- colormaps: t in [0,1] -> [r,g,b] ---------- */
+  const cl = v => Math.max(0, Math.min(1, v));
+  const CMAPS = {
+    grey: { name: 'grey (value only)', fn: t => greyOfL(10 + 85 * cl(t)) },
+    jet: { name: 'rainbow “jet” (hue)', fn: t => [cl(1.5 - Math.abs(4 * t - 3)), cl(1.5 - Math.abs(4 * t - 2)), cl(1.5 - Math.abs(4 * t - 1))].map(v => Math.round(255 * v)) },
+    viridis: { name: 'viridis (value + hue)', fn: ramp(['#440154', '#482475', '#414487', '#355f8d', '#2a788e', '#21918c', '#22a884', '#44bf70', '#7ad151', '#bddf26', '#fde725']) },
+    rdbu: { name: 'diverging blue–white–red', fn: ramp(['#053061', '#2166ac', '#4393c3', '#92c5de', '#d1e5f0', '#f7f7f7', '#fddbc7', '#f4a582', '#d6604d', '#b2182b', '#67001f']) },
+    isolum: { name: 'isoluminant hue (L* = 65)', fn: t => lab2rgb([65, 38 * Math.cos(Math.PI * (0.15 + 1.6 * cl(t))), 38 * Math.sin(Math.PI * (0.15 + 1.6 * cl(t)))]) }
+  };
+  const cmap = (k, t, classes) => { if (classes > 1) t = (Math.min(classes - 1, Math.floor(cl(t) * classes)) + 0.5) / classes; return CMAPS[k].fn(t); };
+  /* categorical hues (ColorBrewer-like, distinct) */
+  const CAT = ['#1b9e77', '#d95f02', '#7570b3', '#e7298a', '#66a61e', '#e6ab02'].map(hex);
+  /* ---------- Bertin's properties (levels of organisation) ---------- */
+  const VARS = [
+    { k: 'pos', name: 'Position (x, y)', a: 1, s: 1, o: 1, q: 1 },
+    { k: 'size', name: 'Size', a: 0, s: 1, o: 1, q: 1 },
+    { k: 'value', name: 'Value (lightness)', a: 0, s: 1, o: 1, q: 0 },
+    { k: 'texture', name: 'Texture (grain)', a: 1, s: 1, o: 1, q: 0 },
+    { k: 'hue', name: 'Colour (hue)', a: 1, s: 1, o: 0, q: 0 },
+    { k: 'orient', name: 'Orientation', a: 1, s: 2, o: 0, q: 0 },
+    { k: 'shape', name: 'Shape', a: 1, s: 0, o: 0, q: 0 }
+  ];
+  const VAR = Object.fromEntries(VARS.map(v => [v.k, v]));
+  /* ---------- Figure 4: synthetic star catalogue (HR diagram) ---------- */
+  function stars(seed = 7, n = 170) {
+    const r = rng(seed), out = [];
+    for (let i = 0; i < n; i++) {
+      const u = r(); let cls, T, logL;
+      if (u < 0.68) { cls = 0; const lt = 3.5 + 0.9 * Math.pow(r(), 1.6); T = Math.pow(10, lt); logL = 7.2 * Math.log10(T / 5772) + 0.22 * gauss(r); }
+      else if (u < 0.88) { cls = 1; T = 3600 + 1900 * r(); logL = 1.4 + 1.6 * (1 - (T - 3600) / 1900) * r() + 0.3 * r(); }
+      else if (u < 0.93) { cls = 2; T = 3500 + 16000 * r(); logL = 4.4 + 1.0 * r(); }
+      else { cls = 3; T = 6000 + 19000 * r(); const R = 0.009 + 0.006 * r(); logL = 2 * Math.log10(R) + 4 * Math.log10(T / 5772); }
+      const logR = 0.5 * logL - 2 * Math.log10(T / 5772); // Stefan–Boltzmann in solar units
+      out.push({ i, cls, T, logL, logR });
+    }
+    return out;
+  }
+  const CLASSES = ['main sequence', 'giant', 'supergiant', 'white dwarf'];
+  /* ---------- Figure 5: synthetic scalar field (temperature anomaly, °C) ---------- */
+  function field(kind, W = 150, H = 90) {
+    const v = new Float64Array(W * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const x = i / (W - 1), y = j / (H - 1);
+      let z = 1.6 * (x - 0.5) + 0.5 * Math.sin(3.1 * y + 1.2 * x);
+      z += 2.2 * Math.exp(-((x - 0.3) ** 2 + (y - 0.4) ** 2) / 0.012);
+      z -= 1.6 * Math.exp(-((x - 0.72) ** 2 + (y - 0.62) ** 2) / 0.02);
+      z += 0.35 * Math.exp(-((x - 0.62) ** 2 + (y - 0.25) ** 2) / 0.0025); // small, weak feature
+      if (kind === 'ramp') z = 4 * x - 2;
+      v[j * W + i] = z;
+    }
+    return { W, H, v, lo: -2.5, hi: 2.5 };
+  }
+  /* ---------- Figure 6: wind field around a vortex ---------- */
+  function wind(x, y) { // x in [0,300], y in [0,180] (y up); m/s
+    const cx = 160, cy = 95, dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy) + 1e-9, r0 = 32, G = 22;
+    const vt = r < r0 ? G * r / r0 : G * r0 / r;
+    return [-dy / r * vt + 4, dx / r * vt + 1];
+  }
+  /* ---------- Figure 7: districts (Voronoi) with counts, density, land use ---------- */
+  function clipHalf(poly, a, b, c) { // keep a*x + b*y <= c
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const P = poly[i], Q = poly[(i + 1) % poly.length], fp = a * P[0] + b * P[1] - c, fq = a * Q[0] + b * Q[1] - c;
+      if (fp <= 0) out.push(P);
+      if ((fp < 0 && fq > 0) || (fp > 0 && fq < 0)) { const t = fp / (fp - fq); out.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]); }
+    }
+    return out;
+  }
+  const polyArea = p => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; };
+  const centroid = p => { let A = 0, x = 0, y = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], c = a[0] * b[1] - b[0] * a[1]; A += c; x += (a[0] + b[0]) * c; y += (a[1] + b[1]) * c; } return [x / (3 * A), y / (3 * A)]; };
+  function districts(seed = 11, W = 100, H = 60) {
+    const r = rng(seed), seeds = [];
+    // dense near the "city" at (30, 35), sparse elsewhere: small urban districts, large rural ones
+    while (seeds.length < 34) {
+      const near = seeds.length < 12, x = near ? 30 + 13 * gauss(r) : 3 + (W - 6) * r(), y = near ? 33 + 9 * gauss(r) : 3 + (H - 6) * r();
+      if (x < 2 || x > W - 2 || y < 2 || y > H - 2) continue;
+      if (seeds.some(s => Math.hypot(s[0] - x, s[1] - y) < (near ? 5 : 9))) continue;
+      seeds.push([x, y]);
+    }
+    const D = seeds.map((s, i) => {
+      let poly = [[0, 0], [W, 0], [W, H], [0, H]];
+      seeds.forEach((t, j) => { if (j === i) return; const a = t[0] - s[0], b = t[1] - s[1], c = (t[0] * t[0] + t[1] * t[1] - s[0] * s[0] - s[1] * s[1]) / 2; poly = clipHalf(poly, a, b, c); });
+      return { i, seed: s, poly, area: polyArea(poly) };
+    });
+    D.forEach(d => {
+      const c = centroid(d.poly); d.c = c;
+      const dc = Math.hypot(c[0] - 30, c[1] - 33);
+      d.density = Math.round(Math.exp(Math.log(4000) - dc / 11 + 0.35 * gauss(r))); // people per km² (1 unit² = 1 km²)
+      d.pop = Math.round(d.density * d.area);
+      const u = r();
+      d.use = dc < 12 ? 2 : (c[0] > 62 && c[1] > 28 ? (u < 0.75 ? 0 : 1) : c[1] < 14 && c[0] > 55 ? 3 : (u < 0.25 ? 0 : 1));
+      d.forest = d.use === 0 ? 55 + 30 * r() : d.use === 3 ? 20 + 20 * r() : d.use === 2 ? 2 + 8 * r() : 8 + 22 * r();
+    });
+    return { W, H, D };
+  }
+  const USES = ['forest', 'farmland', 'urban', 'wetland'];
+  function classBreaks(vals, k, method) {
+    const s = vals.slice().sort((a, b) => a - b), lo = s[0], hi = s[s.length - 1], br = [];
+    for (let i = 1; i < k; i++) br.push(method === 'equal' ? lo + (hi - lo) * i / k : method === 'log' ? Math.exp(Math.log(lo) + (Math.log(hi) - Math.log(lo)) * i / k) : s[Math.floor(i * s.length / k)]);
+    return br;
+  }
+  const classOf = (v, br) => { let c = 0; while (c < br.length && v >= br[c]) c++; return c; };
+  /* ---------- Figure 8: ocean temperature at several depths ---------- */
+  const DEPTHS = [0, 25, 50, 100, 200, 400];
+  function ocean(seed = 5, months = 36) {
+    const r = rng(seed);
+    return DEPTHS.map(d => {
+      const A = 6 * Math.exp(-d / 70), lag = d / 45, base = 4 + 14 * Math.exp(-d / 160);
+      const pts = []; for (let m = 0; m <= months; m += 0.5) pts.push([m, base + A * Math.sin(2 * Math.PI * (m - 2.5 - lag) / 12) + 0.18 * gauss(r)]);
+      return { d, pts };
+    });
+  }
+  /* ---------- Figure 3: magnitude judgement trials ---------- */
+  function trial(seed) {
+    const r = rng(seed), vals = [];
+    for (let i = 0; i < 5; i++) vals.push(10 + Math.round(85 * r()));
+    let a = Math.floor(r() * 5), b = (a + 1 + Math.floor(r() * 4)) % 5;
+    if (vals[a] === vals[b]) vals[b] = vals[a] - 7;
+    if (vals[a] < vals[b]) [a, b] = [b, a];
+    return { vals, a, b, truth: 100 * vals[b] / vals[a] };
+  }
+  const cmErr = (judged, truth) => Math.log2(Math.abs(judged - truth) + 1 / 8);
+  return { rgb2lab, lab2rgb, Lstar, greyOfL, hex, CMAPS, cmap, CAT, VARS, VAR, stars, CLASSES, field, wind, districts, USES, classBreaks, classOf, polyArea, DEPTHS, ocean, trial, cmErr };
+})();
+/* ============================ Core utilities ============================ */
+const NS = 'http://www.w3.org/2000/svg';
+const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const fmt = (v, d = 2) => {
+  if (!isFinite(v)) return v > 0 ? '∞' : '−∞';
+  const s = (Math.abs(v) < 0.5 * Math.pow(10, -d) ? 0 : v).toFixed(d);
+  return s.replace('-', '−');
+};
+const sci = v => {
+  if (v === 0) return '0';
+  const e = Math.floor(Math.log10(Math.abs(v))), m = v / Math.pow(10, e);
+  if (e >= -2 && e <= 3) return fmt(v, e >= 2 ? 0 : 3 - Math.max(0, e));
+  return `${m.toFixed(2)}×10<sup>${String(e).replace('-', '−')}</sup>`;
+};
+const sciPlain = v => (v === 0 ? '0' : v.toExponential(2));
+
+function S(parent, tag, attrs = {}, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) if (attrs[k] !== undefined && attrs[k] !== null) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+/* math-ish labels: "W_{hh}", "h_t", "x^2", "h_{t−1}" -> tspans with sub/superscripts */
+function setMath(t, str) {
+  while (t.firstChild) t.removeChild(t.firstChild);
+  const re = /([_^])(\{([^}]*)\}|(.))/g;
+  let last = 0, m;
+  const add = (s, kind) => {
+    if (!s) return;
+    const sp = S(t, 'tspan', {}, s);
+    if (kind === '_') { sp.setAttribute('dy', '0.45em'); sp.setAttribute('font-size', '72%'); }
+    if (kind === '^') { sp.setAttribute('dy', '-0.7em'); sp.setAttribute('font-size', '72%'); }
+    if (kind === 'back_') sp.setAttribute('dy', '-0.324em');
+    if (kind === 'back^') sp.setAttribute('dy', '0.5em');
+  };
+  let pendingBack = null;
+  while ((m = re.exec(str))) {
+    const before = str.slice(last, m.index);
+    if (before) { add(before, pendingBack); pendingBack = null; }
+    else if (pendingBack) { add('​', pendingBack); pendingBack = null; }
+    add(m[3] !== undefined ? m[3] : m[4], m[1]);
+    pendingBack = 'back' + m[1];
+    last = re.lastIndex;
+  }
+  const rest = str.slice(last);
+  if (rest) add(rest, pendingBack); else if (pendingBack) add('​', pendingBack);
+  return t;
+}
+function T(parent, x, y, str, cls = 't', attrs = {}) {
+  const t = S(parent, 'text', Object.assign({ x, y, class: cls }, attrs));
+  if (/[_^]/.test(str)) setMath(t, str); else t.textContent = str;
+  if (attrs.fill) t.style.fill = attrs.fill;
+  return t;
+}
+function arrowDefs(svg, pre) {
+  const defs = S(svg, 'defs');
+  for (const c of ['f', 'm', 'x', 'h', 'y', 'w', 'g', 'c']) {
+    const mk = S(defs, 'marker', { id: `${pre}-ah-${c}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' });
+    S(mk, 'path', { d: 'M0,0.8 L10,5 L0,9.2 z', class: 'f' + c });
+  }
+  return c => `url(#${pre}-ah-${c})`;
+}
+function mulberry(seed) { return Train.rngFrom(seed); }
+function lerpState(a, b, p) {
+  if (typeof b === 'number') return typeof a === 'number' && isFinite(a) && isFinite(b) ? a + (b - a) * p : b;
+  if (Array.isArray(b)) return b.map((v, i) => lerpState(Array.isArray(a) ? a[i] : undefined, v, p));
+  if (b && typeof b === 'object') { const o = {}; for (const k in b) o[k] = lerpState(a ? a[k] : undefined, b[k], p); return o; }
+  return b;
+}
+const toastEl = () => document.getElementById('toast');
+let toastTimer = null;
+function toast(msg) { const t = toastEl(); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1600); }
+function download(name, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* ============================ Step controller ============================ */
+class Stepper {
+  constructor(fig, o) {
+    this.fig = fig; this.o = Object.assign({ dwell: 2200, dur: 750 }, o);
+    this.k = 0; this.playing = false; this.speed = 1; this.raf = null; this.timer = null;
+    this.textEl = fig.querySelector('.steptext');
+    this._buildUI();
+    this.cur = this.o.state(0);
+    this._render();
+  }
+  get n() { return this.o.count(); }
+  _btn(parent, label, aria, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.innerHTML = label; b.setAttribute('aria-label', aria); b.title = aria; b.addEventListener('click', fn); parent.appendChild(b); return b; }
+  _buildUI() {
+    const c = this.fig.querySelector('.ctrl'); c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Animation controls');
+    this.bPrev = this._btn(c, '&#9198;', 'Previous step', () => { this.pause(); this.goTo(this.k - 1); });
+    this.bPlay = this._btn(c, '&#9654;', 'Play', () => this.play());
+    this.bPause = this._btn(c, '&#10073;&#10073;', 'Pause', () => this.pause());
+    this.bNext = this._btn(c, '&#9197;', 'Next step', () => { this.pause(); this.goTo(this.k + 1); });
+    this.bReplay = this._btn(c, '&#8635;', 'Replay from the start', () => this.replay());
+    this.bReset = this._btn(c, 'Reset', 'Reset figure and parameters', () => this.reset());
+    this.ind = document.createElement('span'); this.ind.className = 'ind'; this.ind.setAttribute('aria-live', 'off'); c.appendChild(this.ind);
+    this.slider = document.createElement('input'); this.slider.type = 'range'; this.slider.min = 0; this.slider.step = 1; this.slider.setAttribute('aria-label', 'Step');
+    this.slider.addEventListener('input', () => { const v = +this.slider.value; this.pause(); this.goTo(v, { dur: 260 }); });
+    c.appendChild(this.slider);
+    const lab = document.createElement('label'); lab.textContent = 'Speed ';
+    this.sp = document.createElement('select'); this.sp.setAttribute('aria-label', 'Animation speed');
+    for (const v of [0.5, 1, 1.5, 2, 3]) { const op = document.createElement('option'); op.value = v; op.textContent = v + '×'; if (v === 1) op.selected = true; this.sp.appendChild(op); }
+    this.sp.addEventListener('change', () => { this.speed = +this.sp.value; if (this.playing) this._schedule(); });
+    lab.appendChild(this.sp); c.appendChild(lab);
+    const viz = this.fig.querySelector('.viz');
+    viz.tabIndex = 0;
+    viz.setAttribute('aria-label', (this.fig.querySelector('.fig-head .num') || {}).textContent + ' visualization. Use left and right arrow keys to step, space to play or pause.');
+    this.fig.addEventListener('keydown', e => {
+      const tg = e.target.tagName;
+      if (tg === 'INPUT' || tg === 'SELECT' || tg === 'TEXTAREA') return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); this.pause(); this.goTo(this.k + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); this.pause(); this.goTo(this.k - 1); }
+      else if ((e.key === ' ' || e.key === 'Spacebar') && tg !== 'BUTTON') { e.preventDefault(); this.playing ? this.pause() : this.play(); }
+    });
+  }
+  _ui() {
+    const n = this.n; this.k = clamp(this.k, 0, n - 1);
+    this.slider.max = Math.max(0, n - 1); this.slider.value = this.k;
+    this.ind.textContent = `Step ${this.k + 1} / ${n}`;
+    this.bPrev.disabled = this.k <= 0; this.bNext.disabled = this.k >= n - 1;
+    this.bPlay.setAttribute('aria-pressed', this.playing); this.bPause.setAttribute('aria-pressed', !this.playing);
+    const tx = this.o.text(this.k);
+    if (this.textEl) this.textEl.innerHTML = `<h4><span class="sn">${this.k + 1}/${n}</span>${tx.h}</h4><p>${tx.p}</p>`;
+  }
+  _render() { this.o.draw(this.cur, this.k); this._ui(); }
+  goTo(k, opt = {}) {
+    k = clamp(Math.round(k), 0, this.n - 1);
+    if (this.o.beforeStep) this.o.beforeStep(k);
+    const from = this.cur, to = this.o.state(k);
+    this.k = k; this._ui();
+    if (this.raf) cancelAnimationFrame(this.raf), (this.raf = null);
+    const dur = (opt.dur !== undefined ? opt.dur : this.o.dur) / this.speed;
+    if (REDUCED || opt.animate === false || dur <= 0) { this.cur = to; this.o.draw(to, k); return; }
+    const t0 = performance.now();
+    const tick = now => {
+      const p = clamp((now - t0) / dur, 0, 1);
+      this.cur = p >= 1 ? to : lerpState(from, to, ease(p));
+      this.o.draw(this.cur, k);
+      this.raf = p < 1 ? requestAnimationFrame(tick) : null;
+    };
+    this.raf = requestAnimationFrame(tick);
+  }
+  _schedule() {
+    clearTimeout(this.timer);
+    const wait = (this.o.dur + this.o.dwell) / this.speed;
+    this.timer = setTimeout(() => {
+      if (!this.playing) return;
+      if (this.k >= this.n - 1) { this.pause(); return; }
+      this.goTo(this.k + 1); this._schedule();
+    }, wait);
+  }
+  play() {
+    if (this.playing) return;
+    if (this.k >= this.n - 1) this.goTo(0, { animate: false });
+    this.playing = true; this._ui();
+    if (REDUCED) { this.pause(); this.goTo(this.n - 1, { animate: false }); return; }
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { if (!this.playing) return; if (this.k < this.n - 1) this.goTo(this.k + 1); this._schedule(); }, 250);
+  }
+  pause() { this.playing = false; clearTimeout(this.timer); this.timer = null; this._ui(); }
+  replay() { this.pause(); this.goTo(0, { animate: false }); this.play(); }
+  reset() { this.pause(); if (this.o.onReset) this.o.onReset(); this.cur = this.o.state(0); this.k = 0; this.goTo(0, { animate: false }); }
+  refresh(dur = 220) { this.k = clamp(this.k, 0, this.n - 1); this.goTo(this.k, { dur }); }
+}
+
+/* ============================ Parameters ============================ */
+function bindParams(fig, fmts, onChange) {
+  const P = {}, defaults = {}, inputs = {};
+  const read = inp => inp.type === 'checkbox' ? inp.checked : (inp.type === 'range' || inp.type === 'number') ? parseFloat(inp.value) : inp.value;
+  const show = (key) => {
+    const inp = inputs[key], out = inp.parentElement.querySelector('output');
+    if (out) out.textContent = fmts[key] ? fmts[key](P[key]) : String(P[key]);
+  };
+  fig.querySelectorAll('[data-p]').forEach(inp => {
+    const key = inp.dataset.p; inputs[key] = inp; P[key] = read(inp); defaults[key] = P[key]; show(key);
+    const ev = (inp.type === 'range' || inp.type === 'text') ? 'input' : 'change';
+    inp.addEventListener(ev, () => {
+      let v = read(inp);
+      if (inp.type === 'number') { const mn = +inp.min, mx = +inp.max; if (!isFinite(v)) v = defaults[key]; v = clamp(Math.round(v), mn, mx); inp.value = v; }
+      P[key] = v; show(key); onChange(key);
+    });
+  });
+  return {
+    P,
+    set(key, v) { P[key] = v; const inp = inputs[key]; if (inp.type === 'checkbox') inp.checked = v; else inp.value = v; show(key); },
+    reset() { for (const k in defaults) this.set(k, defaults[k]); }
+  };
+}
+
+/* ============================ Export & toolbar ============================ */
+const STYLE_PROPS = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'dominant-baseline', 'visibility', 'display', 'paint-order', 'stroke-linejoin', 'image-rendering'];
+function serializeSVG(svg) {
+  const clone = svg.cloneNode(true);
+  const src = svg.querySelectorAll('*'), dst = clone.querySelectorAll('*');
+  src.forEach((n, i) => {
+    const cs = getComputedStyle(n); let st = '';
+    for (const p of STYLE_PROPS) { const v = cs.getPropertyValue(p); if (v) st += `${p}:${v};`; }
+    dst[i].setAttribute('style', st); dst[i].removeAttribute('class');
+  });
+  const vb = svg.viewBox.baseVal;
+  clone.setAttribute('xmlns', NS); clone.setAttribute('width', vb.width); clone.setAttribute('height', vb.height);
+  const bg = document.createElementNS(NS, 'rect');
+  bg.setAttribute('x', vb.x - 10); bg.setAttribute('y', vb.y - 10); bg.setAttribute('width', vb.width + 20); bg.setAttribute('height', vb.height + 20);
+  bg.setAttribute('fill', getComputedStyle(document.body).backgroundColor);
+  clone.insertBefore(bg, clone.firstChild);
+  clone.setAttribute('viewBox', `${vb.x - 10} ${vb.y - 10} ${vb.width + 20} ${vb.height + 20}`);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+}
+function exportPNG(svg, name) {
+  const str = serializeSVG(svg), vb = svg.viewBox.baseVal, scale = 2;
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement('canvas'); cv.width = (vb.width + 20) * scale; cv.height = (vb.height + 20) * scale;
+    const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, cv.width, cv.height);
+    cv.toBlob(b => { if (b) download(name, b); else toast('PNG export failed'); }, 'image/png');
+  };
+  img.onerror = () => toast('PNG export failed in this browser');
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(str);
+}
+const CSV = {};
+function initToolbars() {
+  document.querySelectorAll('figure.fig').forEach(fig => {
+    const tools = fig.querySelector('.tools'), id = fig.id, svg = fig.querySelector('.viz svg');
+    const mk = (label, aria, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = label; b.title = aria; b.setAttribute('aria-label', aria); b.addEventListener('click', fn); tools.appendChild(b); };
+    if (document.fullscreenEnabled) mk('⛶ Full screen', 'Toggle full-screen view of this figure', () => { if (document.fullscreenElement) document.exitFullscreen(); else fig.requestFullscreen().catch(() => toast('Full screen not available')); });
+    mk('SVG', 'Download this figure as SVG', () => download(`periodic-${id}.svg`, new Blob([serializeSVG(svg)], { type: 'image/svg+xml' })));
+    mk('PNG', 'Download this figure as PNG', () => exportPNG(svg, `periodic-${id}.png`));
+    if (CSV[id]) mk('CSV', 'Download the simulation data as CSV', () => download(`periodic-${id}-data.csv`, new Blob([CSV[id]()], { type: 'text/csv' })));
+  });
+}
+
+/* ============================ Page chrome ============================ */
+function initChrome() {
+  // theme
+  const btn = document.getElementById('themeBtn'), root = document.documentElement;
+  let saved = null; try { saved = localStorage.getItem('rnn-theme'); } catch (e) {}
+  const apply = th => { root.dataset.theme = th; btn.setAttribute('aria-pressed', th === 'dark'); btn.textContent = th === 'dark' ? '◑ Light' : '◐ Dark'; };
+  apply(saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  btn.addEventListener('click', () => { const th = root.dataset.theme === 'dark' ? 'light' : 'dark'; apply(th); try { localStorage.setItem('rnn-theme', th); } catch (e) {} });
+  document.getElementById('printBtn').addEventListener('click', () => window.print());
+  // toc
+  const heads = [...document.querySelectorAll('main h2[id]')].filter(h => h.id !== 'abs-h');
+  for (const ol of [document.getElementById('tocSide'), document.getElementById('tocInline')]) {
+    const add = (id, label) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = '#' + id; a.textContent = label; a.dataset.t = id; li.appendChild(a); ol.appendChild(li); };
+    add('abstract', 'Abstract');
+    heads.forEach(h => add(h.id, h.textContent.replace(/^(\d+)/, '$1 ')));
+  }
+  const links = [...document.querySelectorAll('nav.toc a')], prog = document.getElementById('progress'), side = document.querySelector('.toc-side'), hero = document.querySelector('header.hero');
+  let ticking = false;
+  const onScroll = () => {
+    ticking = false;
+    const de = document.documentElement, max = de.scrollHeight - de.clientHeight, f = max > 0 ? de.scrollTop / max : 0;
+    prog.style.width = (f * 100).toFixed(2) + '%'; prog.setAttribute('aria-valuenow', Math.round(f * 100));
+    let cur = 'abstract';
+    for (const h of heads) if (h.getBoundingClientRect().top < 120) cur = h.id;
+    links.forEach(a => a.classList.toggle('active', a.dataset.t === cur));
+    side.classList.toggle('show', hero.getBoundingClientRect().bottom < 90);
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
+  // copyable equations
+  document.querySelectorAll('.eq[data-tex]').forEach(eq => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'copy'; b.textContent = 'copy TeX'; b.setAttribute('aria-label', 'Copy equation as LaTeX');
+    b.addEventListener('click', () => {
+      const tex = eq.dataset.tex;
+      const done = () => toast('LaTeX copied to clipboard');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(tex).then(done, () => fallback());
+      else fallback();
+      function fallback() { const ta = document.createElement('textarea'); ta.value = tex; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Copy failed'); } ta.remove(); }
+    });
+    eq.appendChild(b);
+    eq.setAttribute('role', 'math'); eq.setAttribute('aria-label', eq.textContent.replace('copy TeX', '').trim());
+  });
+}
+/* ============================ Plot helpers ============================ */
+let CLIPN = 0;
+function plotAxes(g, o) {
+  const px = v => o.x0 + (v - o.xr[0]) / (o.xr[1] - o.xr[0]) * o.w, py = v => o.y0 + o.h - (v - o.yr[0]) / (o.yr[1] - o.yr[0]) * o.h;
+  (o.xt || []).forEach(v => { S(g, 'line', { x1: px(v), x2: px(v), y1: o.y0, y2: o.y0 + o.h, class: 'grid' }); T(g, px(v), o.y0 + o.h + 17, (o.xf || String)(v), 'tm ts', { 'text-anchor': 'middle' }); });
+  (o.yt || []).forEach(v => { S(g, 'line', { x1: o.x0, x2: o.x0 + o.w, y1: py(v), y2: py(v), class: 'grid' }); T(g, o.x0 - 7, py(v) + 4, (o.yf || String)(v), 'tm ts', { 'text-anchor': 'end' }); });
+  S(g, 'rect', { x: o.x0, y: o.y0, width: o.w, height: o.h, class: 'nofill sm' });
+  if (o.xl) T(g, o.x0 + o.w, o.y0 + o.h + 36, o.xl, 'tm ts', { 'text-anchor': 'end' });
+  if (o.yl) T(g, o.x0, o.y0 - 10, o.yl, 'tm ts');
+  const id = 'clp' + (++CLIPN), defs = S(g, 'defs'), cp = S(defs, 'clipPath', { id }); S(cp, 'rect', { x: o.x0, y: o.y0, width: o.w, height: o.h });
+  return { px, py, clip: `url(#${id})`, inv: (X, Y) => [o.xr[0] + (X - o.x0) / o.w * (o.xr[1] - o.xr[0]), o.yr[0] + (o.y0 + o.h - Y) / o.h * (o.yr[1] - o.yr[0])], o };
+}
+function svgPt(svg, e) { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+function curvePath(f, px, py, x0, x1, n = 160) { let d = ''; for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = f(x); if (!isFinite(y)) continue; d += (d ? 'L' : 'M') + px(x).toFixed(1) + ',' + clamp(py(y), -4000, 4000).toFixed(1); } return d; }
+function clearG(g) { while (g.firstChild) g.removeChild(g.firstChild); }
+function dragify(el, svg, onMove, onEnd) {
+  el.style.cursor = 'grab'; el.style.touchAction = 'none';
+  let on = false;
+  el.addEventListener('pointerdown', e => { on = true; el.setPointerCapture(e.pointerId); e.preventDefault(); });
+  el.addEventListener('pointermove', e => { if (!on) return; const p = svgPt(svg, e); onMove(p.x, p.y); });
+  const end = () => { if (on && onEnd) onEnd(); on = false; };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+/* ---------- pixel images drawn through a canvas into an SVG <image> ---------- */
+const PAL = { orange: [232, 122, 20], blue: [45, 110, 225], green: [30, 160, 95], red: [215, 50, 70], purple: [135, 85, 205], yellow: [240, 190, 40], teal: [20, 160, 170], pink: [220, 90, 170], grey: [140, 140, 140] };
+const PAL_LIST = [PAL.orange, PAL.blue, PAL.green, PAL.red, PAL.purple, PAL.yellow, PAL.teal, PAL.pink, [120, 170, 60], [200, 120, 80], [90, 90, 200], [180, 60, 120]];
+const rgbStr = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+function pixImage(parent, x, y, w, h) {
+  const im = S(parent, 'image', { x, y, width: w, height: h, preserveAspectRatio: 'none', style: 'image-rendering:pixelated' });
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d');
+  return {
+    el: im,
+    set(W, H, fn) {
+      cv.width = W; cv.height = H; const d = cx.createImageData(W, H);
+      for (let i = 0; i < W * H; i++) { const c = fn(i); if (!c) continue; d.data[i * 4] = c[0]; d.data[i * 4 + 1] = c[1]; d.data[i * 4 + 2] = c[2]; d.data[i * 4 + 3] = c.length > 3 ? c[3] : 255; }
+      cx.putImageData(d, 0, 0); im.setAttribute('href', cv.toDataURL());
+    },
+    show(on) { im.setAttribute('display', on ? null : 'none'); }
+  };
+}
+const grayC = v => { const g = Math.max(0, Math.min(255, Math.round(v))); return [g, g, g]; };
+function panelTitle(svg, x, y, t) { return T(svg, x, y, t, 't', { 'font-weight': 700, 'font-size': 14 }); }
+/* ============================ Helpers for Gestalt figures ============================ */
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+const rng = seed => Train.rngFrom(seed);
+const gauss = r => { let u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+const C3 = [PAL.blue, PAL.orange, PAL.green, PAL.purple, PAL.red, PAL.teal];
+const col = c => rgbStr(c);
+function panelLines(g, x, y, rows, lh = 19) { rows.forEach((r, i) => { if (!r) return; const t = T(g, x, y + i * lh, r[0], r[1] || 't ts'); if (r[2]) t.setAttribute('font-weight', r[2]); if (r[3]) { t.setAttribute('fill', r[3]); t.style.fill = r[3]; } }); }
+function wrapText(g, x, y, str, maxChars, cls = 't ts', lh = 17) { const words = str.split(' '); let line = '', k = 0; for (const w of words) { if ((line + ' ' + w).trim().length > maxChars) { T(g, x, y + k * lh, line.trim(), cls); k++; line = w; } else line += ' ' + w; } if (line.trim()) { T(g, x, y + k * lh, line.trim(), cls); k++; } return k; }
+const title = (g, x, y, s, o = {}) => T(g, x, y, s, 't', Object.assign({ 'font-weight': 700 }, o));
+const sub = (g, x, y, s, o = {}) => T(g, x, y, s, 'tm ts', o);
+/* a marker of a given shape */
+function mark(g, kind, x, y, s, fill, o = {}) {
+  const a = Object.assign({ fill }, o);
+  if (kind === 'circle') return S(g, 'circle', Object.assign({ cx: x, cy: y, r: s }, a));
+  if (kind === 'square') return S(g, 'rect', Object.assign({ x: x - s * 0.9, y: y - s * 0.9, width: s * 1.8, height: s * 1.8 }, a));
+  if (kind === 'triangle') return S(g, 'path', Object.assign({ d: `M${x},${y - s * 1.15}L${x + s * 1.05},${y + s * 0.8}L${x - s * 1.05},${y + s * 0.8}Z` }, a));
+  if (kind === 'diamond') return S(g, 'path', Object.assign({ d: `M${x},${y - s * 1.2}L${x + s * 1.2},${y}L${x},${y + s * 1.2}L${x - s * 1.2},${y}Z` }, a));
+  if (kind === 'cross') return S(g, 'path', Object.assign({ d: `M${x - s},${y - s}L${x + s},${y + s}M${x - s},${y + s}L${x + s},${y - s}`, stroke: fill, 'stroke-width': 2.2, fill: 'none' }, o));
+  return null;
+}
+const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'cross'];
+const mean = a => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
+const sum = a => a.reduce((s, v) => s + v, 0);
+/* a light frame for a sub-panel */
+const frame = (g, x, y, w, h) => S(g, 'rect', { x, y, width: w, height: h, class: 'fp', rx: 6 });
+/* ============================ Helpers for the antipattern figures: colour science, statistics ============================ */
+// MATLAB-style "jet" rainbow
+function jet(t) { t = clamp(t, 0, 1); const r = clamp(1.5 - Math.abs(4 * t - 3), 0, 1), g = clamp(1.5 - Math.abs(4 * t - 2), 0, 1), b = clamp(1.5 - Math.abs(4 * t - 1), 0, 1); return [Math.round(255 * r), Math.round(255 * g), Math.round(255 * b)]; }
+const greyMap = t => { const v = Math.round(20 + 225 * clamp(t, 0, 1)); return [v, v, v]; };
+const CMAPS = { jet, viridis: t => BM.cmap('viridis', clamp(t, 0, 1)), grey: greyMap, rdbu: t => BM.cmap('rdbu', clamp(t, 0, 1)) };
+const toLin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+const toSrgb = c => { c = clamp(c, 0, 1); return Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)); };
+// CIE L*a*b* (D65) of an sRGB colour
+function lab(rgb) {
+  const [r, g, b] = rgb.map(toLin), X = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, Y = 0.2126 * r + 0.7152 * g + 0.0722 * b, Z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
+  const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  return [116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z))];
+}
+const dE = (a, b) => { const p = lab(a), q = lab(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+// colour-vision-deficiency simulation, Machado, Oliveira & Fernandes (2009), severity 1.0, applied in linear RGB
+const CVD = { deutan: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]], protan: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]] };
+function simCVD(rgb, type) { if (!type || type === 'none') return rgb; const M = CVD[type], l = rgb.map(toLin); return M.map(row => toSrgb(row[0] * l[0] + row[1] * l[1] + row[2] * l[2])); }
+const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+const OKABE = ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7'].map(hex);
+// statistics
+const sd = a => { const m = mean(a); return Math.sqrt(sum(a.map(v => (v - m) ** 2)) / (a.length - 1)); };
+function linfit(x, y) { const mx = mean(x), my = mean(y); let sxy = 0, sxx = 0; x.forEach((v, i) => { sxy += (v - mx) * (y[i] - my); sxx += (v - mx) ** 2; }); const b = sxy / sxx; return { b, a: my - b * mx }; }
+function corr(x, y) { const mx = mean(x), my = mean(y); let sxy = 0, sxx = 0, syy = 0; x.forEach((v, i) => { sxy += (v - mx) * (y[i] - my); sxx += (v - mx) ** 2; syy += (y[i] - my) ** 2; }); return sxy / Math.sqrt(sxx * syy); }
+const T975 = n => { const df = n - 1, t = [0, 12.71, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086]; return df < t.length ? t[df] : 1.96 + 2.4 / df; };
+const BADGE = (g, x, y, ok, txt) => { S(g, 'rect', { x, y: y - 15, width: txt.length * 7.4 + 22, height: 22, rx: 11, fill: ok ? col(PAL.green) : col(PAL.red), 'fill-opacity': 0.15, stroke: ok ? col(PAL.green) : col(PAL.red) }); T(g, x + 11, y + 1, (ok ? '✓ ' : '✗ ') + txt, 't ts', { fill: ok ? col(PAL.green) : col(PAL.red), 'font-weight': 700 }); };
+/* ============================ cyclic-data helpers ============================ */
+const wrapP = (t, P) => ((t % P) + P) % P;
+/* share of variance explained by the phase-binned mean profile when folding at period P */
+function foldR2(T, Y, P, nb) { const s = new Float64Array(nb), n = new Float64Array(nb); let m = 0; for (let i = 0; i < T.length; i++) { const b = Math.min(nb - 1, Math.floor(wrapP(T[i], P) / P * nb)); s[b] += Y[i]; n[b]++; m += Y[i]; } m /= T.length; let tot = 0, wit = 0; for (let i = 0; i < T.length; i++) { const b = Math.min(nb - 1, Math.floor(wrapP(T[i], P) / P * nb)); tot += (Y[i] - m) ** 2; wit += (Y[i] - s[b] / n[b]) ** 2; } return { r2: 1 - wit / tot, prof: Array.from(s, (v, b) => n[b] ? v / n[b] : NaN) }; }
+/* Lomb-Scargle periodogram (normalised, Scargle 1982 form) */
+function lombScargle(T, Y, freqs) { const m = mean(Y); let v = 0; Y.forEach(y => v += (y - m) ** 2); v /= (Y.length - 1); return freqs.map(f => { const w = 2 * Math.PI * f; let s2 = 0, c2 = 0; for (let i = 0; i < T.length; i++) { s2 += Math.sin(2 * w * T[i]); c2 += Math.cos(2 * w * T[i]); } const tau = Math.atan2(s2, c2) / (2 * w); let yc = 0, ys = 0, cc = 0, ss = 0; for (let i = 0; i < T.length; i++) { const a = w * (T[i] - tau), c = Math.cos(a), s = Math.sin(a), d = Y[i] - m; yc += d * c; ys += d * s; cc += c * c; ss += s * s; } return 0.5 * (yc * yc / cc + ys * ys / ss) / v; }); }
+/* circular statistics on angles in radians */
+function circMean(A) { let s = 0, c = 0; A.forEach(a => { s += Math.sin(a); c += Math.cos(a); }); const R = Math.hypot(s, c) / A.length; return { mean: wrapP(Math.atan2(s, c), 2 * Math.PI), R }; }
+function vonMises(r, mu, k) { /* Best & Fisher 1979 */ const a = 1 + Math.sqrt(1 + 4 * k * k), b = (a - Math.sqrt(2 * a)) / (2 * k), rr = (1 + b * b) / (2 * b); for (;;) { const u1 = r(), z = Math.cos(Math.PI * u1), f = (1 + rr * z) / (rr + z), c = k * (rr - f), u2 = r(); if (c * (2 - c) - u2 > 0 || Math.log(c / u2) + 1 - c >= 0) { const u3 = r(); return wrapP(mu + (u3 > 0.5 ? 1 : -1) * Math.acos(f), 2 * Math.PI); } } }
+function lab2rgb(L, a, b) { const fy = (L + 16) / 116, fx = fy + a / 500, fz = fy - b / 200, f = t => t ** 3 > 0.008856 ? t ** 3 : (t - 16 / 116) / 7.787; const X = 0.95047 * f(fx), Y = f(fy), Z = 1.08883 * f(fz); const rl = 3.2406 * X - 1.5372 * Y - 0.4986 * Z, gl = -0.9689 * X + 1.8758 * Y + 0.0415 * Z, bl = 0.0557 * X - 0.204 * Y + 1.057 * Z; const g2 = v => 255 * clamp(v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055, 0, 1); return [g2(rl), g2(gl), g2(bl)].map(Math.round); }
+function hsv2rgb(h) { const i = Math.floor(h * 6) % 6, f = h * 6 - Math.floor(h * 6), q = 1 - f; return [[1, f, 0], [q, 1, 0], [0, 1, f], [0, q, 1], [f, 0, 1], [1, 0, q]][i].map(v => Math.round(255 * v)); }
+const sampleIdx = (N, n, r) => { const a = Array.from({ length: N }, (_, i) => i); for (let i = 0; i < n; i++) { const j = i + Math.floor(r() * (N - i)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
+/* least-squares fit of a K-harmonic Fourier series with period P; returns R2 and an evaluator */
+function harmFit(Tt, Y, P, K) {
+  const m = 2 * K + 1, A = Array.from({ length: m }, () => new Float64Array(m + 1));
+  const feat = t => { const f = [1], w = 2 * Math.PI * t / P; for (let k = 1; k <= K; k++) f.push(Math.cos(k * w), Math.sin(k * w)); return f; };
+  for (let i = 0; i < Tt.length; i++) { const f = feat(Tt[i]); for (let p = 0; p < m; p++) { A[p][m] += f[p] * Y[i]; for (let q = 0; q < m; q++) A[p][q] += f[p] * f[q]; } }
+  for (let c = 0; c < m; c++) { let pv = c; for (let r = c + 1; r < m; r++) if (Math.abs(A[r][c]) > Math.abs(A[pv][c])) pv = r; [A[c], A[pv]] = [A[pv], A[c]]; for (let r = 0; r < m; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let j = c; j <= m; j++) A[r][j] -= f * A[c][j]; } }
+  const b = A.map((row, i) => row[m] / row[i]), ev = t => feat(t).reduce((s, v, i) => s + v * b[i], 0);
+  const mu = mean(Y); let tot = 0, res = 0; for (let i = 0; i < Tt.length; i++) { tot += (Y[i] - mu) ** 2; res += (Y[i] - ev(Tt[i])) ** 2; }
+  return { r2: 1 - res / tot, ev };
+}
+/* ============================ Figure 1: folding a series at its period ============================ */
+function initFig1() {
+  const fig = document.getElementById('fig1'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { P: v => fmt(v, 2) + ' h' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const ND = 60, N = ND * 24, NB = 48;
+  const TT = Array.from({ length: N }, (_, i) => i), Y = [];
+  const cd = (h, c) => { const d = Math.abs(h - c) % 24; return Math.min(d, 24 - d); };
+  (() => { const r = rng(1101); let e = 0, amp = 1; for (let i = 0; i < N; i++) { if (i % 24 === 0) amp = 1 + 0.15 * gauss(r); const h = i % 24; e = 0.7 * e + 1.1 * gauss(r); Y.push(10 + amp * (8 * Math.exp(-(cd(h, 8) ** 2) / 2) + 5 * Math.exp(-(cd(h, 19) ** 2) / 6)) + 0.02 * i / 24 * 3 + e); } })();
+  const K = 4, HF = P => harmFit(TT, Y, P, K); const SCAN = []; for (let P = 6; P <= 52.0001; P += 0.05) SCAN.push({ P, r2: HF(P).r2 });
+  const best = SCAN.reduce((a, b) => b.r2 > a.r2 ? b : a), at = P => SCAN.reduce((a, b) => Math.abs(b.P - P) < Math.abs(a.P - P) ? b : a).r2;
+  const state = k => ({ k });
+  const X0 = 60, Y0 = 50, W = 520, H = 300;
+  function fold(P, showDays) {
+    const A = plotAxes(g, { x0: X0, y0: Y0, w: W, h: H, xr: [0, P], yr: [0, 32], xt: Array.from({ length: Math.floor(P / 6) + 1 }, (_, i) => i * 6), yt: [0, 8, 16, 24, 32], xl: `time within the period of ${fmt(P, 2)} h`, yl: 'value' });
+    const cl = S(g, 'g', { 'clip-path': A.clip });
+    if (showDays) { let d = ''; for (let i = 0; i < N; i++) { const ph = wrapP(TT[i], P), prev = i ? wrapP(TT[i - 1], P) : -1; d += (i && ph > prev ? 'L' : 'M') + A.px(ph).toFixed(1) + ',' + A.py(Y[i]).toFixed(1); } S(cl, 'path', { d, fill: 'none', stroke: col(PAL.blue), 'stroke-width': 0.8, 'stroke-opacity': 0.25 }); }
+    const H2 = HF(P); S(cl, 'path', { d: Array.from({ length: 121 }, (_, i) => { const t = i / 120 * P; return (i ? 'L' : 'M') + A.px(t).toFixed(1) + ',' + A.py(H2.ev(t)).toFixed(1); }).join(''), fill: 'none', stroke: col(PAL.red), 'stroke-width': 3 });
+    return H2;
+  }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, `${ND} days of hourly measurements`);
+      const A = plotAxes(g, { x0: X0, y0: Y0, w: W, h: H, xr: [0, N], yr: [0, 32], xt: [0, 240, 480, 720, 960, 1200, 1440], xf: v => 'day ' + v / 24, yt: [0, 8, 16, 24, 32], xl: 'time', yl: 'value' });
+      S(g, 'path', { d: Y.map((y, i) => (i ? 'L' : 'M') + A.px(i).toFixed(1) + ',' + A.py(y).toFixed(1)).join(''), fill: 'none', stroke: col(PAL.blue), 'stroke-width': 0.8 });
+      panelLines(panel, 640, 70, [['A long linear time axis', 't', 700], [`${N.toLocaleString('en-US')} hours in ${W} pixels`, 'tm ts'], [`${fmt(N / W, 1)} hours per pixel`, 'tm ts'], null, ['Visible: something repeats', 'tm ts'], ['Hidden: the shape of one cycle', 'tm ts', 700, col(PAL.red)]]);
+    }
+    if (k === 1 || k === 2 || k === 4) {
+      const P = k === 1 ? 24 : k === 2 ? 25 : prm.P.P, F = fold(P, true);
+      title(g, 40, 22, `Folded at ${fmt(P, 2)} hours: all cycles on top of each other`);
+      panelLines(panel, 640, 70, [['Folding', 't', 700], ['phase = time mod period', 'tm ts'], ['blue: individual cycles', 'tm ts', null, col(PAL.blue)], [`red: mean profile (${K}-harmonic fit)`, 'tm ts', null, col(PAL.red)], null, ['Variance explained by the profile', 't', 700], [`R² = ${fmt(F.r2, 3)}`, 'tm ts', 700, F.r2 > 0.6 ? col(PAL.green) : col(PAL.red)]]);
+    }
+    if (k === 3) {
+      title(g, 40, 22, 'Variance explained against the trial period');
+      const A = plotAxes(g, { x0: 70, y0: 50, w: 480, h: 300, xr: [6, 52], yr: [0, 1], xt: [6, 12, 18, 24, 30, 36, 42, 48], yt: [0, 0.25, 0.5, 0.75, 1], xl: 'trial period (hours)', yl: 'R² of the folded profile' });
+      S(g, 'path', { d: SCAN.map((q, i) => (i ? 'L' : 'M') + A.px(q.P).toFixed(1) + ',' + A.py(q.r2).toFixed(1)).join(''), fill: 'none', stroke: col(PAL.purple), 'stroke-width': 1.8 });
+      [24, 48, 12].forEach(P => { S(g, 'circle', { cx: A.px(P), cy: A.py(at(P)), r: 5, fill: 'none', stroke: col(PAL.red), 'stroke-width': 2 }); T(g, A.px(P) + 7, A.py(at(P)) - 6, `${P} h: ${fmt(at(P), 2)}`, 'tm ts', { fill: col(PAL.red), 'font-weight': 700 }); });
+      panelLines(panel, 640, 70, [['Searching for the period', 't', 700], [`highest R²: ${fmt(best.r2, 3)} at ${fmt(best.P, 2)} h`, 'tm ts'], [`24 h: ${fmt(at(24), 3)}`, 'tm ts', 700, col(PAL.green)], [`48 h: ${fmt(at(48), 3)} (two cycles)`, 'tm ts'], [`12 h: ${fmt(at(12), 3)} (half)`, 'tm ts'], [`25 h: ${fmt(at(25), 3)}`, 'tm ts'], null, ['Multiples of the true period fit', 'tm ts'], ['as well: choose the shortest.', 'tm ts']]);
+    }
+  }
+  function text(k) {
+    return ([
+      { h: 'Cycles hide on a long time axis', p: `Two months of hourly values (${N.toLocaleString('en-US')} points) in a ${W}-pixel chart show that something repeats, but not what one cycle looks like: ${fmt(N / W, 1)} hours fall into every pixel column.` },
+      { h: 'Fold at the period', p: `Plotting each value at its phase, the time modulo 24 hours, puts all ${ND} days on top of each other. The mean profile reveals a sharp morning peak at 08:00 and a broader evening peak around 19:00, and explains ${fmt(100 * at(24), 0)} % of the variance.` },
+      { h: 'A wrong period smears the pattern', p: `Folding at 25 hours shifts every day by one more hour: the peaks spread over the whole axis and the mean profile is nearly flat (R² = ${fmt(at(25), 2)}). Folding is a test: only the right period gives a sharp profile.` },
+      { h: 'Scan the trial period', p: `Computing R² for every trial period gives a curve that peaks at 24 h (R² = ${fmt(at(24), 2)}) and again at 48 h (R² = ${fmt(at(48), 2)}). Multiples of the true period explain the variance just as well, because they fold two days into one cycle, and half the period (12 h) partly aligns the two peaks. The shortest period with a top score is the one to report.` },
+      { h: 'Your turn', p: `Period ${fmt(prm.P.P, 2)} h: R² = ${fmt(HF(prm.P.P).r2, 3)}.` }
+    ])[k];
+  }
+  CSV.fig1 = () => 'hour,value,phase_24h\n' + Y.map((y, i) => `${i},${y.toFixed(3)},${i % 24}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 2: calendar heatmaps and weekday cycle plots ============================ */
+function initFig2() {
+  const fig = document.getElementById('fig2'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { z: v => '|z| > ' + fmt(v, 1) }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const ND = 731, D0 = Date.UTC(2024, 0, 1), DAY = 86400000, WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const DAYS = Array.from({ length: ND }, (_, i) => { const d = new Date(D0 + i * DAY); return { i, y: d.getUTCFullYear(), m: d.getUTCMonth(), dd: d.getUTCDate(), wd: (d.getUTCDay() + 6) % 7, doy: Math.floor((D0 + i * DAY - Date.UTC(d.getUTCFullYear(), 0, 1)) / DAY) }; });
+  const HOL = new Set(['0-1', '4-1', '11-25', '11-26', '0-6', '10-1']);
+  const OUT = [Date.UTC(2025, 2, 10), Date.UTC(2025, 2, 23)].map(t => (t - D0) / DAY);
+  (() => { const r = rng(2202); DAYS.forEach(d => { const season = 2000 + 1100 * Math.sin(2 * Math.PI * (d.doy - 110) / 365.25), wk = d.wd >= 5 ? 0.55 : 1, hol = HOL.has(d.m + '-' + d.dd) ? 0.35 : 1, rain = Math.exp(0.18 * gauss(r)) * (r() < 0.08 ? 0.6 : 1); d.v = d.i >= OUT[0] && d.i <= OUT[1] ? 0 : Math.round(season * wk * hol * rain); d.hol = hol < 1; d.out = d.i >= OUT[0] && d.i <= OUT[1]; }); })();
+  /* expected value: weekday factor x month-of-year level (multiplicative), robust z of log ratio */
+  const MODEL = (() => { const ok = DAYS.filter(d => d.v > 0), ln = v => Math.log(v); const wdf = WD.map((_, w) => { const a = ok.filter(d => d.wd === w).map(d => ln(d.v)); return mean(a); }), gm = mean(wdf); const mf = {}; ok.forEach(d => { const key = d.y + '-' + d.m; (mf[key] = mf[key] || []).push(ln(d.v) - (wdf[d.wd] - gm)); }); Object.keys(mf).forEach(k => mf[k] = mean(mf[k])); const res = DAYS.map(d => d.v > 0 ? ln(d.v) - mf[d.y + '-' + d.m] - (wdf[d.wd] - gm) : -9); const rs = res.filter(v => v > -9).map(Math.abs).sort((a, b) => a - b), mad = 1.4826 * rs[Math.floor(rs.length / 2)]; return { z: res.map(v => v / mad), wdf: wdf.map(v => Math.exp(v - gm)) }; })();
+  const flags = th => DAYS.filter((d, i) => d.v > 0 && Math.abs(MODEL.z[i]) > th);
+  const VMAX = Math.max(...DAYS.map(d => d.v));
+  const state = k => ({ k });
+  const cmap = v => BM.cmap('viridis', clamp(v / VMAX, 0, 1));
+  const ds = d => `${d.dd} ${MON[d.m]} ${d.y}`;
+  function calendar(th) {
+    const CS = 9.4, x0 = 80;
+    [2024, 2025].forEach((yr, q) => { const y0 = 62 + q * 100, jan1 = DAYS.find(d => d.y === yr), off = jan1.wd; T(g, 36, y0 - 4, String(yr), 't', { 'font-weight': 700 }); WD.forEach((w, j) => { if (j % 2 === 0) T(g, x0 - 4, y0 + j * CS + 8, w, 'tm ts', { 'text-anchor': 'end', 'font-size': 9 }); });
+      DAYS.filter(d => d.y === yr).forEach(d => { const wk = Math.floor((d.doy + off) / 7), x = x0 + wk * CS, y = y0 + d.wd * CS; S(g, 'rect', { x, y, width: CS - 1, height: CS - 1, fill: d.v ? rgbStr(cmap(d.v)) : 'var(--fg)', 'fill-opacity': d.v ? 1 : 0.75 }); if (th !== null && d.v > 0 && Math.abs(MODEL.z[d.i]) > th) S(g, 'rect', { x: x - 0.8, y: y - 0.8, width: CS + 0.6, height: CS + 0.6, fill: 'none', stroke: col(PAL.red), 'stroke-width': 1.8 }); if (d.dd === 1) T(g, x, y0 - 4, MON[d.m], 'tm ts', { 'font-size': 9 }); }); });
+    for (let i = 0; i < 100; i++) S(g, 'rect', { x: 80 + i * 2.6, y: 280, width: 2.7, height: 10, fill: rgbStr(cmap(i / 99 * VMAX)) }); T(g, 80, 304, '0', 'tm ts'); T(g, 340, 304, VMAX.toLocaleString('en-US') + ' cyclists/day', 'tm ts', { 'text-anchor': 'end' }); S(g, 'rect', { x: 360, y: 280, width: 10, height: 10, fill: 'var(--fg)', 'fill-opacity': 0.75 }); T(g, 375, 289, 'no data (counter failure)', 'tm ts');
+  }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, 'Daily counts at a cycle counter, 2024–2025');
+      const A = plotAxes(g, { x0: 60, y0: 50, w: 520, h: 300, xr: [0, ND], yr: [0, VMAX * 1.05], xt: [0, 182, 366, 547, 730], xf: v => { const d = DAYS[Math.min(ND - 1, v)]; return MON[d.m] + ' ' + d.y; }, yt: [0, 1000, 2000, 3000], xl: 'date', yl: 'cyclists per day' });
+      S(g, 'path', { d: DAYS.map((d, i) => (i ? 'L' : 'M') + A.px(i).toFixed(1) + ',' + A.py(d.v).toFixed(1)).join(''), fill: 'none', stroke: col(PAL.blue), 'stroke-width': 1 });
+      panelLines(panel, 640, 70, [['Line chart', 't', 700], [`${ND} days in ${520} pixels`, 'tm ts'], ['Visible: seasons, a gap in March 2025', 'tm ts'], ['Hidden: which weekdays, which', 'tm ts', 700, col(PAL.red)], ['dates, whether holidays matter', 'tm ts', 700, col(PAL.red)]]);
+    }
+    if (k === 1 || k === 3 || k === 4) {
+      const th = k === 1 ? null : k === 3 ? 3.5 : prm.P.z;
+      title(g, 40, 22, k === 1 ? 'Calendar heatmap: weeks across, weekdays down' : `Days far from their expected value (|z| > ${fmt(th, 1)})`);
+      calendar(th);
+      if (k === 1) panelLines(panel, 640, 70, [['Two cycles at once', 't', 700], ['across: the year (seasons)', 'tm ts'], ['down: the week (Sat, Sun dark)', 'tm ts'], null, ['Visible now:', 't', 700], ['• weekends every week', 'tm ts', null, col(PAL.green)], ['• holidays as dark weekdays', 'tm ts', null, col(PAL.green)], ['• the two-week counter failure', 'tm ts', null, col(PAL.green)]]);
+      else { const F = flags(th).sort((a, b) => Math.abs(MODEL.z[b.i]) - Math.abs(MODEL.z[a.i])); panelLines(panel, 640, 70, [['Flagged days', 't', 700], [`${F.length} days (red outline)`, 'tm ts', 700, col(PAL.red)], [`of which holidays: ${F.filter(d => d.hol).length}`, 'tm ts'], ['(days without data not scored)', 'tm ts'], null, ['Strongest deviations:', 'tm ts', 700], ...F.slice(0, 7).map(d => [`${ds(d)} (${WD[d.wd]}): z = ${fmt(MODEL.z[d.i], 1)}${d.hol ? ', holiday' : ''}`, 'tm ts'])]); }
+    }
+    if (k === 2) {
+      title(g, 40, 22, 'Cycle plot: one panel per weekday, weeks in time order');
+      const pw = 70, gap = 4, x0 = 60, A0 = plotAxes(g, { x0, y0: 50, w: 7 * pw + 6 * gap, h: 290, xr: [0, 7], yr: [0, VMAX * 1.05], xt: [], yt: [0, 1000, 2000, 3000], yl: 'cyclists per day' });
+      WD.forEach((w, j) => { const px = x0 + j * (pw + gap), dd = DAYS.filter(d => d.wd === j && d.v > 0), n = dd.length, m = mean(dd.map(d => d.v)); if (j) S(g, 'line', { x1: px - gap / 2, x2: px - gap / 2, y1: 50, y2: 340, stroke: 'var(--fg)', 'stroke-opacity': 0.3 }); S(g, 'path', { d: dd.map((d, q) => (q ? 'L' : 'M') + (px + 3 + q / (n - 1) * (pw - 6)).toFixed(1) + ',' + A0.py(d.v).toFixed(1)).join(''), fill: 'none', stroke: j >= 5 ? col(PAL.orange) : col(PAL.blue), 'stroke-width': 0.9 }); S(g, 'line', { x1: px + 2, x2: px + pw - 2, y1: A0.py(m), y2: A0.py(m), stroke: col(PAL.red), 'stroke-width': 2.5 }); T(g, px + pw / 2, 356, w, 'tm ts', { 'text-anchor': 'middle', 'font-weight': 700 }); });
+      panelLines(panel, 640, 70, [['Weekday factor (geometric mean)', 't', 700], ...WD.map((w, j) => [`${w}: ${fmt(MODEL.wdf[j], 2)}`, 'tm ts', null, j >= 5 ? col(PAL.orange) : null]), null, ['red: mean of each weekday', 'tm ts', null, col(PAL.red)]]);
+    }
+  }
+  function text(k) {
+    const F = flags(3.5), Fu = flags(prm.P.z);
+    return ([
+      { h: 'Daily data contain several cycles', p: `Two years of daily counts at a cycle counter (${ND} days) show the seasons and a gap in March 2025. The weekly rhythm makes the line jagged but cannot be read, and single days such as holidays are invisible.` },
+      { h: 'Calendar heatmap', p: 'Arranging days as in a calendar, with weeks across and weekdays down, shows two cycles at once: the year from left to right and the week from top to bottom. Weekends form dark rows, holidays appear as dark cells among weekdays, and the two-week counter failure is obvious. Van Wijk and van Selow (1999) linked such calendar views with clusters of daily patterns.' },
+      { h: 'Cycle plot', p: `A cycle plot (seasonal subseries plot) draws one panel per weekday, with that weekday’s values in time order and their mean. Weekend counts are about ${fmt(100 * (1 - (MODEL.wdf[5] + MODEL.wdf[6]) / 2 / mean(MODEL.wdf.slice(0, 5))), 0)} % lower than weekday counts, and the seasonal wave within each panel shows that the yearly cycle applies to every weekday.` },
+      { h: 'Remove the cycles, find exceptions', p: `Dividing each day by its expected value (weekday factor × monthly level) and standardising gives a z-score. ${F.length} days have |z| > 3.5, ${F.filter(d => d.hol).length} of them public holidays. The calendar places every flagged day in its week and season, which makes explanations quick to find.` },
+      { h: 'Your turn', p: `Threshold |z| > ${fmt(prm.P.z, 1)}: ${Fu.length} flagged days, ${Fu.filter(d => d.hol).length} of them holidays.` }
+    ])[k];
+  }
+  CSV.fig2 = () => 'date,weekday,count,z\n' + DAYS.map((d, i) => `${d.y}-${String(d.m + 1).padStart(2, '0')}-${String(d.dd).padStart(2, '0')},${WD[d.wd]},${d.out ? '' : d.v},${d.v ? MODEL.z[i].toFixed(3) : ''}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 3: linear vs circular axes for the annual cycle ============================ */
+function initFig3() {
+  const fig = document.getElementById('fig3'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { start: v => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][v] }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], MSTART = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365];
+  const NDY = 365, TEMP = Array.from({ length: NDY }, (_, d) => 8.5 - 11 * Math.cos(2 * Math.PI * (d - 18) / 365) + 1.2 * Math.sin(4 * Math.PI * (d - 40) / 365) + 0.5 * Math.sin(6 * Math.PI * (d - 10) / 365));
+  const PREC = [62, 48, 41, 33, 52, 71, 88, 79, 58, 66, 74, 70];
+  const minDay = TEMP.indexOf(Math.min(...TEMP)), maxDay = TEMP.indexOf(Math.max(...TEMP));
+  const coldIdx = TEMP.map((t, d) => t < 0 ? d : -1).filter(d => d >= 0);
+  const state = k => ({ k });
+  const dayLab = d => { let m = 0; while (MSTART[m + 1] <= d) m++; return `${d - MSTART[m] + 1} ${MON[m]}`; };
+  function linear(start, wrapExtra) {
+    const sd = MSTART[start], X0 = 60, W = 520, ext = wrapExtra ? 61 : 0, xr = [-ext, NDY + ext];
+    const A = plotAxes(g, { x0: X0, y0: 50, w: W, h: 290, xr, yr: [-8, 24], xt: [], yt: [-5, 0, 5, 10, 15, 20], yl: 'daily mean temperature (°C)' });
+    for (let m = 0; m < 12; m++) { const d = wrapP(MSTART[(start + m) % 12] - sd, NDY); T(g, A.px(d + 15), 356, MON[(start + m) % 12], 'tm ts', { 'text-anchor': 'middle' }); S(g, 'line', { x1: A.px(d), x2: A.px(d), y1: 340, y2: 345, stroke: 'var(--fg)' }); }
+    if (ext) { S(g, 'rect', { x: A.px(-ext), y: 50, width: A.px(0) - A.px(-ext), height: 290, fill: 'var(--fg)', 'fill-opacity': 0.06 }); S(g, 'rect', { x: A.px(NDY), y: 50, width: A.px(NDY + ext) - A.px(NDY), height: 290, fill: 'var(--fg)', 'fill-opacity': 0.06 }); T(g, A.px(-ext) + 4, 64, 'repeated', 'tm ts'); T(g, A.px(NDY) + 4, 64, 'repeated', 'tm ts'); }
+    S(g, 'line', { x1: X0, x2: X0 + W, y1: A.py(0), y2: A.py(0), stroke: col(PAL.blue), 'stroke-dasharray': '4 4' });
+    const pts = []; for (let x = -ext; x < NDY + ext; x++) { const d = wrapP(x + sd, NDY); pts.push([A.px(x), A.py(TEMP[d]), TEMP[d] < 0]); }
+    S(g, 'path', { d: pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(''), fill: 'none', stroke: col(PAL.red), 'stroke-width': 1.8 });
+    pts.forEach(p => { if (p[2]) S(g, 'circle', { cx: p[0], cy: p[1], r: 1.6, fill: col(PAL.blue) }); });
+    /* frost runs: count contiguous runs of below-zero days on this axis (without the repeated parts) */
+    let runs = 0; for (let x = 0; x < NDY; x++) { const d = wrapP(x + sd, NDY), p = wrapP(x - 1 + sd, NDY); if (TEMP[d] < 0 && (x === 0 || TEMP[p] >= 0)) runs++; }
+    return { runs, A };
+  }
+  function polar(cx, cy, R0, scale, values, lab) {
+    S(g, 'circle', { cx, cy, r: R0 + scale * 0 + 0, fill: 'none', stroke: col(PAL.blue), 'stroke-dasharray': '4 3' });
+    [-5, 5, 10, 15, 20].forEach(v => S(g, 'circle', { cx, cy, r: R0 + scale * v, fill: 'none', stroke: 'var(--fg)', 'stroke-opacity': 0.15 }));
+    for (let m = 0; m < 12; m++) { const a = 2 * Math.PI * MSTART[m] / NDY - Math.PI / 2, a2 = 2 * Math.PI * (MSTART[m] + 15) / NDY - Math.PI / 2, rr = R0 + scale * 24; S(g, 'line', { x1: cx, y1: cy, x2: cx + rr * Math.cos(a), y2: cy + rr * Math.sin(a), stroke: 'var(--fg)', 'stroke-opacity': 0.12 }); T(g, cx + (rr + 10) * Math.cos(a2), cy + (rr + 10) * Math.sin(a2) + 4, MON[m], 'tm ts', { 'text-anchor': 'middle', 'font-size': 10 }); }
+    const P2 = values.map((v, d) => { const a = 2 * Math.PI * d / NDY - Math.PI / 2, r = R0 + scale * v; return [cx + r * Math.cos(a), cy + r * Math.sin(a), v < 0]; });
+    S(g, 'path', { d: 'M' + P2.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L') + 'Z', fill: 'none', stroke: col(PAL.red), 'stroke-width': 1.8 });
+    P2.forEach(p => { if (p[2]) S(g, 'circle', { cx: p[0], cy: p[1], r: 1.4, fill: col(PAL.blue) }); });
+    if (lab) T(g, cx, cy + R0 + scale * 24 + 30, lab, 'tm ts', { 'text-anchor': 'middle', 'font-weight': 700 });
+  }
+  function rose(cx, cy, Rmax, sqrtScale, lab) {
+    const mx = Math.max(...PREC); const radii = PREC.map(v => Rmax * (sqrtScale ? Math.sqrt(v / mx) : v / mx));
+    PREC.forEach((v, m) => { const a0 = 2 * Math.PI * m / 12 - Math.PI / 2, a1 = a0 + 2 * Math.PI / 12, r = radii[m]; S(g, 'path', { d: `M${cx},${cy}L${cx + r * Math.cos(a0)},${cy + r * Math.sin(a0)}A${r},${r} 0 0 1 ${cx + r * Math.cos(a1)},${cy + r * Math.sin(a1)}Z`, fill: col(PAL.blue), 'fill-opacity': 0.6, stroke: 'white', 'stroke-width': 1 }); const am = (a0 + a1) / 2; T(g, cx + (Rmax + 12) * Math.cos(am), cy + (Rmax + 12) * Math.sin(am) + 4, MON[m], 'tm ts', { 'text-anchor': 'middle', 'font-size': 10 }); });
+    T(g, cx, cy + Rmax + 34, lab, 'tm ts', { 'text-anchor': 'middle', 'font-weight': 700 });
+    const areas = radii.map(r => r * r), ar = Math.max(...areas) / Math.min(...areas);
+    return ar;
+  }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0 || k === 1 || k === 4) {
+      const start = k === 0 ? 0 : k === 1 ? 6 : prm.P.start, L = linear(start, k === 1);
+      title(g, 40, 22, k === 0 ? 'Daily mean temperature through the year, January to December' : k === 1 ? 'Start in July and repeat two months at each end' : `Axis starting in ${MON[start]}`);
+      panelLines(panel, 640, 70, [['A cut in a cycle', 't', 700], [`31 Dec and 1 Jan: ${start === 0 ? '520 pixels apart' : 'neighbours'}`, 'tm ts', 700, start === 0 ? col(PAL.red) : col(PAL.green)], [`coldest day: ${dayLab(minDay)}`, 'tm ts'], [`frost days (< 0 °C, blue): ${coldIdx.length}`, 'tm ts'], [`drawn as ${L.runs} separate run${L.runs > 1 ? 's' : ''} on this axis`, 'tm ts', 700, L.runs > 1 ? col(PAL.red) : col(PAL.green)], null, ['Wherever the cut is placed,', 'tm ts'], ['what crosses it is split in two.', 'tm ts']]);
+    }
+    if (k === 2) {
+      title(g, 40, 22, 'A circular time axis: no cut, but a new choice of origin');
+      polar(150, 200, 25, 4.0, TEMP, `A: centre at ${fmt(-25 / 4.0, 0)} °C`); polar(470, 200, 60, 2.7, TEMP, `B: centre at ${fmt(-60 / 2.7, 0)} °C`);
+      panelLines(panel, 640, 70, [['Polar line chart', 't', 700], ['angle: day of the year', 'tm ts'], ['radius: temperature (dashed: 0 °C)', 'tm ts'], ['31 Dec meets 1 Jan', 'tm ts', 700, col(PAL.green)], [`frost days form one arc`, 'tm ts', 700, col(PAL.green)], null, ['But the radius has an arbitrary', 'tm ts', 700, col(PAL.red)], ['origin: the same data look round', 'tm ts', null, col(PAL.red)], ['or star-shaped depending on it.', 'tm ts', null, col(PAL.red)]]);
+    }
+    if (k === 3) {
+      title(g, 40, 22, 'Rose (polar area) charts of monthly precipitation');
+      const a1 = rose(165, 200, 108, false, 'radius ∝ value'), a2 = rose(470, 200, 108, true, 'radius ∝ √value (area ∝ value)'), dr = Math.max(...PREC) / Math.min(...PREC);
+      panelLines(panel, 640, 70, [['Wettest / driest month', 't', 700], [`data ratio: ${fmt(dr, 2)}`, 'tm ts', 700], [`area ratio, radius ∝ value: ${fmt(a1, 2)}`, 'tm ts', 700, col(PAL.red)], [`area ratio, radius ∝ √value: ${fmt(a2, 2)}`, 'tm ts', 700, col(PAL.green)], null, ['Wedges are judged by area,', 'tm ts'], ['which grows with radius².', 'tm ts']]);
+    }
+  }
+  function text(k) {
+    const dr = Math.max(...PREC) / Math.min(...PREC);
+    return ([
+      { h: 'A linear axis cuts the cycle', p: `On a January-to-December axis, 31 December and 1 January are drawn at opposite ends of the chart although they are neighbours. The ${coldIdx.length} frost days of this synthetic climatology fall around the coldest day (${dayLab(minDay)}) and are split into two separate runs at both ends.` },
+      { h: 'Move the cut, or repeat', p: 'Starting the axis in July puts the winter in the middle and keeps the frost days together; the cut now falls in summer, where nothing of interest crosses it. Repeating a part of the cycle at both ends (shaded) shows continuity in every direction at the cost of drawing some data twice, which must be clearly marked.' },
+      { h: 'A circular axis has no ends', p: 'Mapping the day of the year to an angle closes the cycle: winter is one continuous arc. The radius, however, needs an origin, and the choice changes the shape: with a small offset the summer bulge dominates, with a large one the curve looks almost circular. Differences along the radius are harder to judge than positions on a common linear scale.' },
+      { h: 'Polar areas: scale the square root', p: `In a rose chart readers compare the areas of the wedges. If the radius is proportional to the value, the wettest month (${Math.max(...PREC)} mm) gets ${fmt(Math.pow(dr, 2), 1)} times the area of the driest (${Math.min(...PREC)} mm), although the data differ by a factor of ${fmt(dr, 2)}. Making the radius proportional to the square root of the value keeps areas proportional to the data.` },
+      { h: 'Your turn', p: `Axis starting in ${MON[prm.P.start]}: frost days appear as ${linear0runs(prm.P.start)} separate run${linear0runs(prm.P.start) > 1 ? 's' : ''}.` }
+    ])[k];
+  }
+  function linear0runs(start) { const sd = MSTART[start]; let runs = 0; for (let x = 0; x < NDY; x++) { const d = wrapP(x + sd, NDY), p = wrapP(x - 1 + sd, NDY); if (TEMP[d] < 0 && (x === 0 || TEMP[p] >= 0)) runs++; } return runs; }
+  CSV.fig3 = () => 'day_of_year,temperature_c\n' + TEMP.map((t, d) => `${d + 1},${t.toFixed(2)}`).join('\n') + '\n\nmonth,precipitation_mm\n' + PREC.map((p, m) => `${MON[m]},${p}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 4: spiral plots ============================ */
+function initFig4() {
+  const fig = document.getElementById('fig4'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { P: v => fmt(v, 1) + ' h per turn' }, () => { if (st.k !== 3) st.goTo(3, { animate: false }); else st.refresh(0); });
+  const ND = 42, N = ND * 24;
+  const cd = (h, c) => { const d = Math.abs(h - c) % 24; return Math.min(d, 24 - d); };
+  const Y = (() => { const r = rng(4404), out = []; let e = 0; for (let i = 0; i < N; i++) { const h = i % 24, wk = Math.floor(i / 24) % 7 >= 5; e = 0.6 * e + 0.08 * gauss(r); const v = wk ? 0.15 + 0.45 * Math.exp(-(cd(h, 14) ** 2) / 10) : 0.1 + 0.85 * Math.exp(-(cd(h, 8) ** 2) / 1.5) + 0.6 * Math.exp(-(cd(h, 17.5) ** 2) / 2); out.push(clamp(v + e, 0, 1)); } return out; })();
+  const TT = Array.from({ length: N }, (_, i) => i);
+  const state = k => ({ k });
+  function spiral(P) {
+    const cx = 300, cy = 228, r0 = 22, r1 = 166, turns = N / P, dr = (r1 - r0) / (turns + 1), step = 2 * Math.PI / P;
+    for (let i = 0; i < N; i++) { const a0 = i * step - Math.PI / 2, a1 = a0 + step * 1.02, ra = r0 + dr * (i / P), rb = ra + dr * 0.92, p = []; [[a0, ra], [a1, ra + dr / P], [a1, rb + dr / P], [a0, rb]].forEach(([a, r]) => p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)])); S(g, 'path', { d: 'M' + p.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join('L') + 'Z', fill: rgbStr(BM.cmap('viridis', Y[i])) }); }
+    if (Math.abs(P - 24) < 1e-9) ['00', '06', '12', '18'].forEach((lab, q) => { const a = q * Math.PI / 2 - Math.PI / 2; T(g, cx + (r1 + 16) * Math.cos(a), cy + (r1 + 16) * Math.sin(a) + 4, lab + ':00', 'tm ts', { 'text-anchor': 'middle' }); });
+    if (Math.abs(P - 168) < 1e-9) ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach((lab, q) => { const a = (q + 0.5) * 2 * Math.PI / 7 - Math.PI / 2; T(g, cx + (r1 + 18) * Math.cos(a), cy + (r1 + 18) * Math.sin(a) + 4, lab, 'tm ts', { 'text-anchor': 'middle', 'font-weight': 700 }); });
+    T(g, cx, cy + 4, 'start', 'tm ts', { 'text-anchor': 'middle', 'font-size': 9 });
+    for (let i = 0; i < 100; i++) S(g, 'rect', { x: 540, y: 330 - i * 2.4, width: 12, height: 2.5, fill: rgbStr(BM.cmap('viridis', i / 99)) }); T(g, 556, 333, 'low', 'tm ts'); T(g, 556, 96, 'high', 'tm ts');
+    return harmFit(TT, Y, P, Math.max(8, Math.round(P / 8))).r2;
+  }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const P = k === 3 ? prm.P.P : [24, 23, 168][k], r2 = spiral(P);
+    title(g, 40, 22, `${ND} days of hourly activity on a spiral, ${fmt(P, 1)} hours per turn`);
+    panelLines(panel, 640, 70, [['Spiral', 't', 700], [`${N.toLocaleString('en-US')} hours, ${fmt(N / P, 1)} turns`, 'tm ts'], ['time runs outwards, clockwise', 'tm ts'], null, ['Alignment with the cycle', 't', 700], [`R² of a Fourier fit: ${fmt(r2, 3)}`, 'tm ts', 700, r2 > 0.5 ? col(PAL.green) : col(PAL.red)], null, [r2 < 0.3 ? 'Period off: the pattern twists' : P === 168 ? 'One week per turn:' : 'Period fits: patterns line up', 'tm ts'], [r2 < 0.3 ? 'into a spiral of its own.' : P === 168 ? 'weekdays align radially.' : 'along the radius.', 'tm ts']]);
+  }
+  function text(k) {
+    const P = prm.P.P;
+    return ([
+      { h: 'One day per turn', p: `On a spiral (Weber, Alexa &amp; Müller, 2001) time runs along an Archimedean curve; with 24 hours per turn, the same hour of every day lies on the same radius. Morning and late-afternoon peaks form two spokes, and the sixth and seventh ring of every week (the weekend) is different, with a single midday maximum. The R² of the folded profile is ${fmt(harmFit(TT, Y, 24, 8).r2, 2)}.` },
+      { h: 'The wrong period twists the pattern', p: `With 23 hours per turn, each day starts one hour later on the spiral, and the peaks form a second spiral instead of spokes. Interactive spirals let users change the period until the pattern straightens, an intuitive way to find the period (R² here ${fmt(harmFit(TT, Y, 23, 8).r2, 2)}).` },
+      { h: 'One week per turn', p: `With 168 hours per turn, the spiral has ${fmt(N / 168, 0)} turns and each weekday occupies a fixed sector; the weekend sectors stand out at once. The same data can be wrapped at different periods to show different cycles.` },
+      { h: 'Your turn', p: `${fmt(P, 1)} hours per turn: R² = ${fmt(harmFit(TT, Y, P, Math.max(8, Math.round(P / 8))).r2, 3)}. Try 12, 24, 48 and 168 hours, and values just off them.` }
+    ])[k];
+  }
+  CSV.fig4 = () => 'hour,value,day,hour_of_day\n' + Y.map((v, i) => `${i},${v.toFixed(4)},${Math.floor(i / 24)},${i % 24}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 4, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 5: circular statistics and rose diagrams ============================ */
+function initFig5() {
+  const fig = document.getElementById('fig5'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { mu: v => v + '°' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const N = 400, D2R = Math.PI / 180;
+  const sample = (mu, k, seed, n = N) => { const r = rng(seed); return Array.from({ length: n }, () => vonMises(r, mu * D2R, k)); };
+  const WIND = sample(350, 4, 5505);
+  const BIMOD = sample(80, 6, 5506, 200).concat(sample(260, 6, 5507, 200));
+  const HOURS = sample(23.5 * 15, 3, 5508).map(a => a / (2 * Math.PI) * 24);
+  const lin = A => mean(A) / D2R, deg = a => a / D2R;
+  const angDiff = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
+  const state = k => ({ k });
+  function linHist(A) {
+    const nb = 24, h = new Array(nb).fill(0); A.forEach(a => h[Math.min(nb - 1, Math.floor(deg(a) / 15))]++);
+    const P = plotAxes(g, { x0: 60, y0: 50, w: 520, h: 290, xr: [0, 360], yr: [0, Math.max(...h) * 1.15], xt: [0, 90, 180, 270, 360], xf: v => v + '°', yt: [], xl: 'wind direction (degrees from north)', yl: 'observations' });
+    h.forEach((c, b) => S(g, 'rect', { x: P.px(b * 15) + 0.5, y: P.py(c), width: P.px(15) - P.px(0) - 1, height: P.py(0) - P.py(c), fill: col(PAL.blue), 'fill-opacity': 0.75 }));
+    return P;
+  }
+  function rose(A, cx, cy, Rm, nb, labels, unit) {
+    const h = new Array(nb).fill(0); A.forEach(a => h[Math.min(nb - 1, Math.floor(a / (2 * Math.PI) * nb))]++); const mx = Math.max(...h);
+    [0.25, 0.5, 0.75, 1].forEach(f => S(g, 'circle', { cx, cy, r: Rm * Math.sqrt(f), fill: 'none', stroke: 'var(--fg)', 'stroke-opacity': 0.15 }));
+    h.forEach((c, b) => { const a0 = 2 * Math.PI * b / nb - Math.PI / 2, a1 = a0 + 2 * Math.PI / nb, r = Rm * Math.sqrt(c / mx); if (!c) return; S(g, 'path', { d: `M${cx},${cy}L${cx + r * Math.cos(a0)},${cy + r * Math.sin(a0)}A${r},${r} 0 0 1 ${cx + r * Math.cos(a1)},${cy + r * Math.sin(a1)}Z`, fill: col(PAL.blue), 'fill-opacity': 0.6, stroke: 'white', 'stroke-width': 0.8 }); });
+    labels.forEach((l, q) => { const a = 2 * Math.PI * q / labels.length - Math.PI / 2; T(g, cx + (Rm + 14) * Math.cos(a), cy + (Rm + 14) * Math.sin(a) + 4, l, 'tm ts', { 'text-anchor': 'middle', 'font-weight': 700 }); });
+    const cm = circMean(A), a = cm.mean - Math.PI / 2, L = Rm * cm.R;
+    S(g, 'line', { x1: cx, y1: cy, x2: cx + L * Math.cos(a), y2: cy + L * Math.sin(a), stroke: col(PAL.red), 'stroke-width': 3.5 }); S(g, 'circle', { cx: cx + L * Math.cos(a), cy: cy + L * Math.sin(a), r: 4.5, fill: col(PAL.red) });
+    return cm;
+  }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, `${N} wind directions on a linear axis`);
+      const P = linHist(WIND), lm = lin(WIND), cm = deg(circMean(WIND).mean);
+      S(g, 'line', { x1: P.px(lm), x2: P.px(lm), y1: 50, y2: 340, stroke: col(PAL.red), 'stroke-width': 2.5, 'stroke-dasharray': '6 4' }); T(g, P.px(lm) + 5, 66, `arithmetic mean ${fmt(lm, 0)}°`, 'tm ts', { fill: col(PAL.red), 'font-weight': 700 });
+      panelLines(panel, 640, 70, [['A cut at north', 't', 700], ['0° and 360° are the same direction', 'tm ts'], ['but sit at opposite ends', 'tm ts'], null, [`arithmetic mean: ${fmt(lm, 0)}° (south!)`, 'tm ts', 700, col(PAL.red)], [`circular mean: ${fmt(cm, 0)}°`, 'tm ts', 700, col(PAL.green)], [`error: ${fmt(angDiff(lm, cm), 0)}°`, 'tm ts']]);
+    }
+    if (k === 1 || k === 3 || k === 4) {
+      const A = k === 1 ? WIND : k === 3 ? BIMOD : sample(prm.P.mu, 4, 5505), cm = rose(A, 300, 210, 150, 24, ['N', 'E', 'S', 'W'], '°');
+      title(g, 40, 22, k === 3 ? 'Two opposite modes: the mean direction means nothing' : 'Rose diagram with the mean resultant vector');
+      const lm = lin(A);
+      panelLines(panel, 640, 70, [['Circular summary', 't', 700], [`circular mean: ${fmt(deg(cm.mean), 0)}°`, 'tm ts', 700, col(PAL.red)], [`mean resultant length R: ${fmt(cm.R, 2)}`, 'tm ts', 700, col(PAL.red)], ['(1 = all identical, 0 = no direction)', 'tm ts'], null, [`arithmetic mean: ${fmt(lm, 0)}°`, 'tm ts'], [`error of arithmetic mean: ${fmt(angDiff(lm, deg(cm.mean)), 0)}°`, 'tm ts', 700, angDiff(lm, deg(cm.mean)) > 10 ? col(PAL.red) : null], null, ['wedge area ∝ count (radius ∝ √count)', 'tm ts']]);
+    }
+    if (k === 2) {
+      title(g, 40, 22, `Times of day: ${N} night-time hospital admissions`);
+      const A = HOURS.map(h => h / 24 * 2 * Math.PI), cm = rose(A, 300, 210, 150, 24, ['00:00', '06:00', '12:00', '18:00'], 'h'), lm = mean(HOURS), ch = cm.mean / (2 * Math.PI) * 24;
+      const a = lm / 24 * 2 * Math.PI - Math.PI / 2; S(g, 'line', { x1: 300, y1: 210, x2: 300 + 150 * Math.cos(a), y2: 210 + 150 * Math.sin(a), stroke: col(PAL.orange), 'stroke-width': 2.5, 'stroke-dasharray': '6 4' });
+      const hm = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+      panelLines(panel, 640, 70, [['Average admission time', 't', 700], [`arithmetic mean of hours: ${hm(lm)}`, 'tm ts', 700, col(PAL.orange)], [`circular mean: ${hm(ch)}`, 'tm ts', 700, col(PAL.red)], [`R = ${fmt(cm.R, 2)}`, 'tm ts'], null, ['23:00 and 01:00 average to 12:00', 'tm ts'], ['on a linear scale, and to 00:00', 'tm ts'], ['on the clock.', 'tm ts']]);
+    }
+  }
+  function text(k) {
+    const lm = lin(WIND), cm = circMean(WIND), cb = circMean(BIMOD), A = sample(prm.P.mu, 4, 5505), cu = circMean(A);
+    const ch = circMean(HOURS.map(h => h / 24 * 2 * Math.PI)).mean / (2 * Math.PI) * 24;
+    return ([
+      { h: 'Angles on a straight line', p: `Wind directions near north fall at both ends of a 0–360° axis, so a histogram shows two half-clusters, and the arithmetic mean of the angles is ${fmt(lm, 0)}°, pointing roughly south, away from almost every observation.` },
+      { h: 'Rose diagram and circular mean', p: `A rose diagram puts the directions back on a circle; with wedge areas proportional to counts the cluster is one shape. The circular mean is computed from the average of the unit vectors (cos θ, sin θ): ${fmt(deg(cm.mean), 0)}°. The length of the average vector, R = ${fmt(cm.R, 2)}, measures how concentrated the directions are (Fisher, 1993).` },
+      { h: 'Times of day are angles too', p: `For admissions clustered around midnight, the arithmetic mean of the hours is ${fmt(mean(HOURS), 1)} h, in the middle of the day when almost no admissions occur, while the circular mean is ${fmt(ch, 1)} h. Any variable on a clock (hours, months, phases of a cycle) needs circular statistics and circular displays.` },
+      { h: 'When the mean direction is meaningless', p: `With two opposite modes (east-north-east and west-south-west), the mean resultant length is only ${fmt(cb.R, 2)}: the vectors cancel, and the “mean direction” ${fmt(deg(cb.mean), 0)}° describes no observation. The rose diagram shows the two modes; a single summary number cannot.` },
+      { h: 'Your turn', p: `Cluster centred at ${prm.P.mu}°: circular mean ${fmt(deg(cu.mean), 0)}°, arithmetic mean ${fmt(lin(A), 0)}°, error ${fmt(angDiff(lin(A), deg(cu.mean)), 0)}°. The arithmetic mean fails only when the data straddle the cut at 0°/360°.` }
+    ])[k];
+  }
+  CSV.fig5 = () => 'set,angle_deg\n' + WIND.map(a => `wind,${deg(a).toFixed(2)}`).concat(BIMOD.map(a => `bimodal,${deg(a).toFixed(2)}`)).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 6: colour maps for phase and direction ============================ */
+function initFig6() {
+  const fig = document.getElementById('fig6'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { cmap: v => v, rot: v => v + '°' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const W = 330, H = 230;
+  /* co-tidal phase around two amphidromic points (degrees) */
+  const PH = (() => { const a = new Float32Array(W * H), A1 = [110, 95], A2 = [250, 150]; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const p = Math.atan2(y - A1[1], x - A1[0]) - Math.atan2(y - A2[1], x - A2[0]) + 0.6 * Math.sin(x / 60) + 0.3 * Math.cos(y / 45); a[y * W + x] = wrapP(p * 180 / Math.PI, 360); } return a; })();
+  const MAPS = {
+    linear: t => BM.cmap('viridis', t),
+    hsv: t => hsv2rgb(t),
+    cyclic: t => { const th = 2 * Math.PI * t; return lab2rgb(62 + 18 * Math.cos(th), 40 * Math.cos(th + 2.1), 40 * Math.sin(th + 2.1)); }
+  };
+  const NAMES = { linear: 'linear map (viridis)', hsv: 'HSV hue wheel', cyclic: 'perceptual cyclic map' };
+  const prof = name => { const f = MAPS[name], c = Array.from({ length: 361 }, (_, i) => f((i % 360) / 360)); const st2 = []; for (let i = 0; i < 355; i += 5) st2.push(dE(c[i], c[i + 5]) / 5); return { steps: st2, wrap: dE(f(355 / 360), f(0)) / 5, L: c.map(q => lab(q)[0]) }; };
+  const PR = { linear: prof('linear'), hsv: prof('hsv'), cyclic: prof('cyclic') };
+  const state = k => ({ k });
+  function field(name, rot, lines) {
+    const f = MAPS[name];
+    pixImage(g, 60, 50, W, H).set(W, H, j => { const ph = wrapP(PH[j] + rot, 360); if (lines) { const x = j % W, y = Math.floor(j / W); if (x > 0 && y > 0) { const p1 = wrapP(PH[j - 1] + rot, 360), p2 = wrapP(PH[j - W] + rot, 360); const crosses = (a, b) => Math.floor(a / 30) !== Math.floor(b / 30) && Math.abs(a - b) < 180; if (crosses(ph, p1) || crosses(ph, p2)) return [20, 20, 30]; } } return f(ph / 360); });
+    S(g, 'rect', { x: 60, y: 50, width: W, height: H, class: 'nofill sm' });
+    for (let i = 0; i < 360; i++) S(g, 'rect', { x: 60 + i * W / 360, y: 296, width: W / 360 + 0.4, height: 14, fill: rgbStr(f(i / 360)) });
+    T(g, 60, 324, '0°', 'tm ts'); T(g, 60 + W / 2, 324, '180°', 'tm ts', { 'text-anchor': 'middle' }); T(g, 60 + W, 324, '360° = 0°', 'tm ts', { 'text-anchor': 'end' });
+    /* perceptual step profile */
+    const P = PR[name], A = plotAxes(g, { x0: 430, y0: 60, w: 160, h: 110, xr: [0, 360], yr: [0, Math.max(6, ...P.steps.map(v => Math.min(v, 6))) ], xt: [0, 180, 360], yt: [0, 2, 4, 6], xl: 'position (°)', yl: 'ΔE per 1°' });
+    S(g, 'path', { d: P.steps.map((v, i) => (i ? 'L' : 'M') + A.px(5 * i + 2.5).toFixed(1) + ',' + A.py(Math.min(v, 6)).toFixed(1)).join(''), fill: 'none', stroke: col(PAL.purple), 'stroke-width': 1.6 });
+    const B = plotAxes(g, { x0: 430, y0: 210, w: 160, h: 100, xr: [0, 360], yr: [0, 100], xt: [0, 180, 360], yt: [0, 50, 100], xl: 'position (°)', yl: 'lightness L*' });
+    S(g, 'path', { d: P.L.map((v, i) => (i ? 'L' : 'M') + B.px(i).toFixed(1) + ',' + B.py(v).toFixed(1)).join(''), fill: 'none', stroke: 'var(--fg)', 'stroke-width': 1.6 });
+    return P;
+  }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const name = k === 4 ? prm.P.cmap : ['linear', 'hsv', 'cyclic', 'cyclic'][k], rot = k === 4 ? prm.P.rot : 0, P = field(name, rot, k === 3);
+    title(g, 40, 22, k === 3 ? 'Cyclic map with co-phase lines every 30°' : `Tidal phase with the ${NAMES[name]}`);
+    const sd = P.steps, mx = Math.max(...sd), mn = Math.min(...sd);
+    panelLines(panel, 640, 70, [[NAMES[name], 't', 700], [`step across 360° → 0°: ${fmt(P.wrap, 2)} per degree`, 'tm ts', 700, P.wrap > 3 * Math.max(...P.steps) ? col(PAL.red) : col(PAL.green)], [`largest step per degree: ${fmt(mx, 2)}`, 'tm ts'], [`smallest step per degree: ${fmt(mn, 2)}`, 'tm ts'], [`unevenness (max/min): ${fmt(mx / mn, 1)}×`, 'tm ts', 700, mx / mn > 3 ? col(PAL.red) : col(PAL.green)], null, ['Phase is periodic: 359° and 1°', 'tm ts'], ['must look almost identical.', 'tm ts']]);
+  }
+  function text(k) {
+    const L = PR.linear, Hs = PR.hsv, C = PR.cyclic, u = PR[prm.P.cmap];
+    const ue = p => Math.max(...p.steps) / Math.min(...p.steps);
+    return ([
+      { h: 'A linear colour map on periodic data', p: `The phase of the tide (0–360°) around two amphidromic points, where all phases meet, drawn with viridis. Where the phase passes 360° and starts again at 0°, the colour jumps from yellow to dark purple: ${fmt(L.wrap * 5, 0)} ΔE units across 5°, ${fmt(L.wrap / mean(L.steps), 0)} times the map’s average rate, drawing sharp false edges that look like fronts in the data.` },
+      { h: 'The HSV hue wheel', p: `The hue circle of HSV is cyclic, so there is no jump at 360°. But its perceptual steps are very uneven: a 1° change costs up to ${fmt(Math.max(...Hs.steps), 1)} ΔE in some places and ${fmt(Math.min(...Hs.steps), 2)} in others (${fmt(ue(Hs), 0)}× difference), and lightness jumps around the yellow and cyan bands, creating false structure.` },
+      { h: 'A perceptual cyclic map', p: `A loop through CIELAB space with smoothly varying lightness and hue closes without a jump and keeps the perceptual steps far more even (max/min ${fmt(ue(C), 1)}×). Kovesi (2015) designed cyclic maps on this principle and recommends recognisable colour regions for the main directions.` },
+      { h: 'Add co-phase lines', p: 'Lines of equal phase every 30° (co-tidal lines) make the rotation around the amphidromic points readable even without colour and survive greyscale printing; colour then only needs to show which part of the cycle each region is in.' },
+      { h: 'Your turn', p: `${NAMES[prm.P.cmap]}: ${fmt(u.wrap, 2)} ΔE per degree across the wrap, unevenness ${fmt(ue(u), 1)}×. Rotating a cyclic map changes nothing important; rotating a linear map only moves its false edge.` }
+    ])[k];
+  }
+  CSV.fig6 = () => 'colour_map,position_deg,delta_e_per_degree,lightness\n' + ['linear', 'hsv', 'cyclic'].map(n => PR[n].steps.map((v, i) => `${n},${5 * i},${v.toFixed(3)},${PR[n].L[5 * i].toFixed(2)}`).join('\n')).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 7: finding the period of irregularly sampled data ============================ */
+function initFig7() {
+  const fig = document.getElementById('fig7'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { P: v => fmt(v, 4) + ' d' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const P0 = 0.6131, NOBS = 150;
+  const shape = ph => ph < 0.15 ? 0.2 + 0.8 * ph / 0.15 : 1 - 0.8 * (ph - 0.15) / 0.85;
+  const TT = [], YY = [];
+  (() => { const r = rng(7707), nights = sampleIdx(160, 110, r).sort((a, b) => a - b); let n = 0; nights.forEach(d => { const k = r() < 0.36 ? 2 : 1; for (let q = 0; q < k && n < NOBS; q++, n++) { const t = d + 0.12 * gauss(r); TT.push(t); YY.push(shape(wrapP(t, P0) / P0) + 0.05 * gauss(r)); } }); const o = TT.map((_, i) => i).sort((a, b) => TT[a] - TT[b]); const t2 = o.map(i => TT[i]), y2 = o.map(i => YY[i]); TT.length = 0; YY.length = 0; t2.forEach(v => TT.push(v)); y2.forEach(v => YY.push(v)); })();
+  const FR = []; for (let f = 0.05; f <= 4.0; f += 0.0004) FR.push(f);
+  const PW = lombScargle(TT, YY, FR);
+  /* local maxima, top 4 */
+  const peaks = (() => { const pk = []; for (let i = 1; i < PW.length - 1; i++) if (PW[i] > PW[i - 1] && PW[i] >= PW[i + 1]) pk.push({ f: FR[i], p: PW[i] }); pk.sort((a, b) => b.p - a.p); const out = []; pk.forEach(q => { if (out.length < 4 && out.every(o => Math.abs(o.f - q.f) > 0.05)) out.push(q); }); return out; })();
+  const BEST = 1 / peaks[0].f, ALIAS = 1 / peaks[1].f;
+  const R2 = P => foldR2(TT, YY, P, 20).r2;
+  const state = k => ({ k });
+  function folded(P, c, x0, w, lab) {
+    const A = plotAxes(g, { x0, y0: 60, w, h: 270, xr: [0, 2], yr: [-0.1, 1.2], xt: [0, 0.5, 1, 1.5, 2], yt: [0, 0.5, 1], xl: 'phase (two cycles shown)', yl: x0 < 100 ? 'brightness' : '' });
+    TT.forEach((t, i) => { const ph = wrapP(t, P) / P; [ph, ph + 1].forEach(x => S(g, 'circle', { cx: A.px(x), cy: A.py(YY[i]), r: 2.6, fill: c, 'fill-opacity': 0.75 })); });
+    T(g, x0 + w, 52, lab, 'tm ts', { 'font-weight': 700, fill: c, 'text-anchor': 'end' });
+  }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, `${NOBS} brightness measurements of a variable star`);
+      const A = plotAxes(g, { x0: 60, y0: 50, w: 520, h: 290, xr: [0, 162], yr: [-0.1, 1.2], xt: [0, 40, 80, 120, 160], yt: [0, 0.5, 1], xl: 'time (days)', yl: 'brightness' });
+      TT.forEach((t, i) => S(g, 'circle', { cx: A.px(t), cy: A.py(YY[i]), r: 2.6, fill: col(PAL.blue), 'fill-opacity': 0.8 }));
+      panelLines(panel, 640, 70, [['Irregular sampling', 't', 700], [`${NOBS} observations in ${fmt(TT[TT.length - 1] - TT[0], 0)} days`, 'tm ts'], ['only at night, with gaps', 'tm ts'], null, ['The period (hours) is far', 'tm ts', 700, col(PAL.red)], ['shorter than the gaps (days).', 'tm ts', 700, col(PAL.red)]]);
+    }
+    if (k === 1) {
+      title(g, 40, 22, 'Lomb–Scargle periodogram');
+      const A = plotAxes(g, { x0: 60, y0: 50, w: 520, h: 290, xr: [0, 4], yr: [0, Math.max(...PW) * 1.12], xt: [0, 1, 2, 3, 4], yt: [], xl: 'frequency (cycles per day)', yl: 'power' });
+      S(g, 'path', { d: PW.map((p, i) => (i ? 'L' : 'M') + A.px(FR[i]).toFixed(1) + ',' + A.py(p).toFixed(1)).join(''), fill: 'none', stroke: col(PAL.purple), 'stroke-width': 1 });
+      peaks.slice(0, 3).forEach((q, j) => { S(g, 'circle', { cx: A.px(q.f), cy: A.py(q.p), r: 5, fill: 'none', stroke: j ? col(PAL.orange) : col(PAL.green), 'stroke-width': 2 }); T(g, A.px(q.f) + 7, A.py(q.p) - 4, `${fmt(q.f, 3)} c/d`, 'tm ts', { fill: j ? col(PAL.orange) : col(PAL.green), 'font-weight': 700 }); });
+      panelLines(panel, 640, 70, [['Highest peaks', 't', 700], ...peaks.slice(0, 3).map((q, j) => [`${fmt(q.f, 4)} c/d → P = ${fmt(1 / q.f, 4)} d`, 'tm ts', 700, j ? col(PAL.orange) : col(PAL.green)]), null, ['Peaks separated by ≈ 1 c/d are', 'tm ts'], ['aliases of the daily sampling.', 'tm ts']]);
+    }
+    if (k === 2 || k === 3 || k === 4) {
+      if (k === 3) { folded(BEST, col(PAL.green), 60, 240, `P = ${fmt(BEST, 4)} d`); folded(ALIAS, col(PAL.orange), 350, 240, `alias P = ${fmt(ALIAS, 4)} d`); }
+      else { const P = k === 2 ? BEST : prm.P.P; folded(P, col(PAL.green), 60, 520, `P = ${fmt(P, 4)} d`); }
+      title(g, 40, 22, k === 3 ? 'Best period vs the strongest alias' : 'Folded at the trial period');
+      const P = k === 4 ? prm.P.P : BEST;
+      panelLines(panel, 640, 70, [['Fold quality (R² of the', 't', 700], ['20-bin phase profile)', 't', 700], [`best period: ${fmt(R2(BEST), 3)}`, 'tm ts', 700, col(PAL.green)], [`alias: ${fmt(R2(ALIAS), 3)}`, 'tm ts', 700, col(PAL.orange)], k === 4 ? [`your period: ${fmt(R2(P), 3)}`, 'tm ts', 700] : null, null, [`true period used to simulate: ${P0} d`, 'tm ts']]);
+    }
+  }
+  function text(k) {
+    return ([
+      { h: 'Gaps longer than the cycle', p: `A variable star observed ${NOBS} times on clear nights over about five months: its brightness changes within hours, but the gaps between observations are a day or more, so the plot against time looks like noise.` },
+      { h: 'A periodogram for uneven sampling', p: `The Lomb–Scargle periodogram (Lomb, 1976; Scargle, 1982) fits a sine wave at each trial frequency to unevenly sampled data. Its highest peak is at ${fmt(peaks[0].f, 4)} cycles per day (P = ${fmt(BEST, 4)} d), and further peaks at ${peaks.slice(1, 3).map(q => fmt(q.f, 3)).join(' and ')} c/d are aliases: observing only at night adds false peaks one cycle per day apart (VanderPlas, 2018).` },
+      { h: 'Fold at the detected period', p: `Folding the observations at P = ${fmt(BEST, 4)} d turns the cloud into a clean light curve with a fast rise and a slow decline (R² = ${fmt(R2(BEST), 2)}). Showing two cycles side by side avoids cutting the shape at phase 0.` },
+      { h: 'Check the aliases visually', p: `Folding at the strongest alias (${fmt(ALIAS, 4)} d) gives a much noisier curve (R² = ${fmt(R2(ALIAS), 2)}). Comparing folded plots for the top peaks is a quick and essential check before reporting a period.` },
+      { h: 'Your turn', p: `Trial period ${fmt(prm.P.P, 4)} d: R² = ${fmt(R2(prm.P.P), 3)}. Small errors in the period accumulate over many cycles, so the fold is very sensitive to the fourth decimal.` }
+    ])[k];
+  }
+  CSV.fig7 = () => 'time_days,brightness\n' + TT.map((t, i) => `${t.toFixed(5)},${YY[i].toFixed(4)}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 8: several cycles at once — decomposition and cycle plots ============================ */
+function initFig8() {
+  const fig = document.getElementById('fig8'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const NY = 4, ND = 1461, MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], MSTART = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365];
+  const DAYS = Array.from({ length: ND }, (_, i) => { const yr = Math.min(NY - 1, Math.floor(i / 365.25)), doy = Math.min(364, Math.floor(i - yr * 365.25)); let m = 0; while (MSTART[m + 1] <= doy) m++; return { i, yr, doy, m, wd: i % 7 }; });
+  const Y = (() => { const r = rng(8808); let e = 0; return DAYS.map(d => { e = 0.6 * e + 2.2 * gauss(r); const amp = 9 + 3.5 * d.yr; return 40 + 0.006 * d.i + amp * Math.sin(2 * Math.PI * (d.doy - 105) / 365) + (d.wd >= 5 ? 6 : 0) + e; }); })();
+  /* additive decomposition: moving-average trend, day-of-year seasonal (smoothed), weekday effect, remainder */
+  const DEC = (() => {
+    const tr = Y.map((_, i) => { const a = Math.max(0, i - 182), b = Math.min(ND - 1, i + 182); let s = 0; for (let j = a; j <= b; j++) s += Y[j]; return s / (b - a + 1); });
+    const d1 = Y.map((y, i) => y - tr[i]), acc = new Array(365).fill(0), n = new Array(365).fill(0); DAYS.forEach(d => { acc[d.doy] += d1[d.i]; n[d.doy]++; });
+    const raw = acc.map((v, j) => v / n[j]), sa = raw.map((_, j) => { let s = 0; for (let q = -10; q <= 10; q++) s += raw[wrapP(j + q, 365)]; return s / 21; }), ma = mean(sa), san = sa.map(v => v - ma);
+    const wk = new Array(7).fill(0), wn = new Array(7).fill(0); DAYS.forEach(d => { wk[d.wd] += d1[d.i] - san[d.doy]; wn[d.wd]++; }); const wm = wk.map((v, j) => v / wn[j]), wmm = mean(wm), wkn = wm.map(v => v - wmm);
+    const seasA = DAYS.map(d => san[d.doy]), seasW = DAYS.map(d => wkn[d.wd]), rem = Y.map((y, i) => y - tr[i] - seasA[i] - seasW[i]);
+    const vr = a => { const m = mean(a); return mean(a.map(v => (v - m) ** 2)); }, vt = vr(Y);
+    return { tr, seasA, seasW, rem, wkn, share: [vr(tr), vr(seasA), vr(seasW), vr(rem)].map(v => v / vt) };
+  })();
+  const MM = Array.from({ length: NY }, (_, yr) => MON.map((_, m) => mean(DAYS.filter(d => d.yr === yr && d.m === m).map(d => Y[d.i]))));
+  const state = k => ({ k });
+  const YC = [PAL.blue, PAL.green, PAL.orange, PAL.red];
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, `Four years of daily values (${ND.toLocaleString('en-US')} days)`);
+      const A = plotAxes(g, { x0: 60, y0: 50, w: 520, h: 290, xr: [0, ND], yr: [10, 80], xt: [0, 365, 730, 1096, 1461], xf: v => 'year ' + Math.round(v / 365.25), yt: [20, 40, 60, 80], xl: 'time', yl: 'value' });
+      S(g, 'path', { d: Y.map((y, i) => (i ? 'L' : 'M') + A.px(i).toFixed(1) + ',' + A.py(y).toFixed(1)).join(''), fill: 'none', stroke: col(PAL.blue), 'stroke-width': 0.8 });
+      panelLines(panel, 640, 70, [['Several things at once', 't', 700], ['• a slow trend', 'tm ts'], ['• an annual cycle', 'tm ts'], ['• a weekly cycle', 'tm ts'], ['• noise', 'tm ts'], null, ['Their sizes cannot be read', 'tm ts', 700, col(PAL.red)], ['from the raw line.', 'tm ts', 700, col(PAL.red)]]);
+    }
+    if (k === 1) {
+      title(g, 40, 22, 'Additive decomposition: data = trend + annual + weekly + remainder');
+      const comps = [['trend', DEC.tr, PAL.purple], ['annual', DEC.seasA, PAL.orange], ['weekly', DEC.seasW, PAL.green], ['remainder', DEC.rem, PAL.blue]];
+      comps.forEach(([lab, a, c], q) => { const y0 = 46 + q * 82, lo = Math.min(...a), hi = Math.max(...a), pad = (hi - lo) * 0.1 || 1, A = plotAxes(g, { x0: 60, y0, w: 520, h: 66, xr: [0, q === 2 ? 56 : ND], yr: [lo - pad, hi + pad], xt: [], yt: [] }); const n = q === 2 ? 56 : ND; S(g, 'path', { d: Array.from({ length: n }, (_, i) => (i ? 'L' : 'M') + A.px(i).toFixed(1) + ',' + A.py(a[i]).toFixed(1)).join(''), fill: 'none', stroke: col(c), 'stroke-width': q === 3 ? 0.6 : 1.6 }); T(g, 66, y0 + 14, `${lab}${q === 2 ? ' (first 8 weeks)' : ''}: range ${fmt(hi - lo, 1)}`, 'tm ts', { 'font-weight': 700, fill: col(c) }); });
+      panelLines(panel, 640, 70, [['Share of variance', 't', 700], ...['trend', 'annual cycle', 'weekly cycle', 'remainder'].map((l, q) => [`${l}: ${fmt(100 * DEC.share[q], 1)} %`, 'tm ts', 700, col([PAL.purple, PAL.orange, PAL.green, PAL.blue][q])]), null, ['(shares need not sum to 100 %:', 'tm ts'], ['components are not exactly', 'tm ts'], ['uncorrelated)', 'tm ts']]);
+    }
+    if (k === 2) {
+      title(g, 40, 22, 'Cycle plot: monthly means, one panel per month, years in order');
+      const pw = 38, gap = 5, A = plotAxes(g, { x0: 60, y0: 50, w: 12 * pw + 11 * gap, h: 290, xr: [0, 12], yr: [20, 70], xt: [], yt: [20, 30, 40, 50, 60, 70], yl: 'monthly mean' });
+      MON.forEach((m, j) => { const px = 60 + j * (pw + gap), vals = MM.map(r2 => r2[j]), mm = mean(vals); if (j) S(g, 'line', { x1: px - gap / 2, x2: px - gap / 2, y1: 50, y2: 340, stroke: 'var(--fg)', 'stroke-opacity': 0.25 }); S(g, 'line', { x1: px + 2, x2: px + pw - 2, y1: A.py(mm), y2: A.py(mm), stroke: 'var(--fg)', 'stroke-width': 1.5, 'stroke-opacity': 0.6 }); S(g, 'path', { d: vals.map((v, q) => (q ? 'L' : 'M') + (px + 5 + q * (pw - 10) / (NY - 1)).toFixed(1) + ',' + A.py(v).toFixed(1)).join(''), fill: 'none', stroke: col(PAL.red), 'stroke-width': 2 }); vals.forEach((v, q) => S(g, 'circle', { cx: px + 5 + q * (pw - 10) / (NY - 1), cy: A.py(v), r: 2.8, fill: col(YC[q]) })); T(g, px + pw / 2, 356, m, 'tm ts', { 'text-anchor': 'middle', 'font-size': 10 }); });
+      const jul = MM.map(r2 => r2[6]), jan = MM.map(r2 => r2[0]);
+      panelLines(panel, 640, 70, [['Within each month: years 1–4', 't', 700], [`July: ${jul.map(v => fmt(v, 0)).join(' → ')}`, 'tm ts', 700, col(PAL.red)], [`January: ${jan.map(v => fmt(v, 0)).join(' → ')}`, 'tm ts', 700, col(PAL.blue)], null, ['Summers rise, winters fall:', 'tm ts'], ['the annual cycle is growing.', 'tm ts'], ['A fixed seasonal profile', 'tm ts'], ['would hide this.', 'tm ts']]);
+    }
+    if (k === 3) {
+      title(g, 40, 22, 'Monthly means of each year on a circular axis');
+      const cx = 300, cy = 228, r0 = 20, sc = 2.9;
+      [30, 40, 50, 60, 70].forEach(v => { S(g, 'circle', { cx, cy, r: r0 + sc * (v - 20), fill: 'none', stroke: 'var(--fg)', 'stroke-opacity': 0.15 }); T(g, cx + 3, cy - r0 - sc * (v - 20) + 12, String(v), 'tm ts', { 'font-size': 9 }); });
+      MON.forEach((m, j) => { const a = 2 * Math.PI * (j + 0.5) / 12 - Math.PI / 2, rr = r0 + sc * 52; T(g, cx + (rr + 12) * Math.cos(a), cy + (rr + 12) * Math.sin(a) + 4, m, 'tm ts', { 'text-anchor': 'middle', 'font-size': 10 }); });
+      MM.forEach((r2, q) => { const pts = r2.map((v, j) => { const a = 2 * Math.PI * (j + 0.5) / 12 - Math.PI / 2, rr = r0 + sc * (v - 20); return [cx + rr * Math.cos(a), cy + rr * Math.sin(a)]; }); S(g, 'path', { d: 'M' + pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L') + 'Z', fill: 'none', stroke: col(YC[q]), 'stroke-width': 2.2 }); });
+      panelLines(panel, 640, 70, [['One closed curve per year', 't', 700], ...MM.map((r2, q) => [`year ${q + 1}: range ${fmt(Math.max(...r2) - Math.min(...r2), 1)}`, 'tm ts', 700, col(YC[q])]), null, ['Dec connects to Jan; the curves', 'tm ts'], ['stretch along the summer–winter', 'tm ts'], ['axis as the cycle grows.', 'tm ts']]);
+    }
+  }
+  function text(k) {
+    const jul = MM.map(r2 => r2[6]);
+    return ([
+      { h: 'Cycles on top of cycles', p: `Four years of daily data mix a slow trend, an annual cycle, a weekly cycle and noise. The raw line shows the annual waves, but not the size of each component or whether the cycle is stable.` },
+      { h: 'Decompose before you display', p: `Separating the series into a moving-average trend, a day-of-year profile, a weekday profile and a remainder, in the spirit of STL (Cleveland et al., 1990), gives each part its own panel and scale. The annual cycle explains ${fmt(100 * DEC.share[1], 0)} % of the variance, the weekly cycle ${fmt(100 * DEC.share[2], 0)} %, the trend ${fmt(100 * DEC.share[0], 0)} %.` },
+      { h: 'Cycle plot: is the cycle changing?', p: `A cycle plot draws, for each month, that month’s values across the years. It shows what a fixed seasonal profile hides: July means rise from ${fmt(jul[0], 0)} to ${fmt(jul[NY - 1], 0)} while January means fall, so the amplitude of the annual cycle grows from year to year.` },
+      { h: 'Years as closed curves', p: 'On a circular axis each year becomes one closed curve with no break between December and January. The growing amplitude appears as curves stretching along the summer–winter direction. Overlaying a few years works well; for many years, the cycle plot or a calendar view scales better.' }
+    ])[k];
+  }
+  CSV.fig8 = () => 'day,value,trend,annual,weekly,remainder\n' + Y.map((y, i) => `${i},${y.toFixed(3)},${DEC.tr[i].toFixed(3)},${DEC.seasA[i].toFixed(3)},${DEC.seasW[i].toFixed(3)},${DEC.rem[i].toFixed(3)}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 4, state, draw, text, dwell: 5500, dur: 0 });
+  return st;
+}
+/* ============================ Quiz ============================ */
+function initQuiz() {
+  const Q = [
+{q:'What does folding a time series at a period P do?',o:['Smooths the series','Plots each value at its phase (time mod P), so all cycles overlap','Removes the trend','Doubles the resolution'],a:1,e:'A sharp folded profile means the period fits.'},
+{q:'Folding at 48 h explains the variance as well as at 24 h. Which period should be reported?',o:['48 h','24 h, the shortest period with a top score','Their mean, 36 h','Neither'],a:1,e:'Multiples of the true period also align the data.'},
+{q:'What does a calendar heatmap show that a line chart of daily values hides?',o:['The trend','The weekly and yearly position of every single day, e.g. holidays and weekends','The exact values','The noise level'],a:1,e:'Weeks run across, weekdays down: two cycles at once.'},
+{q:'On a January-to-December axis, a winter event spanning New Year…',o:['appears once in the middle','is split into two pieces at the ends','disappears','is doubled'],a:1,e:'Cut the axis where nothing happens, or repeat part of the cycle.'},
+{q:'In a rose chart, the radius of each wedge should be proportional to…',o:['the value','the square root of the value','the logarithm of the value','the square of the value'],a:1,e:'Readers compare areas, and area grows with radius².'},
+{q:'A spiral with 23 hours per turn shows daily data as twisted bands. Why?',o:['The data are wrong','The number of steps per turn differs from the period, so equal phases drift','Spirals always twist','The colour map is cyclic'],a:1,e:'At 24 hours per turn equal phases align along radii.'},
+{q:'Wind directions of 350° and 10° have an arithmetic mean of 180°. The circular mean is…',o:['180°','0° (north)','90°','undefined'],a:1,e:'Average the unit vectors, then take the angle.'},
+{q:'The mean resultant length R of a set of directions is close to 0. What does that mean?',o:['All directions are equal','There is no dominant direction (spread out or opposite modes)','The mean is north','The data are linear'],a:1,e:'Check the rose diagram for several modes.'},
+{q:'Why is a linear colour map such as viridis unsuitable for phase?',o:['It is not perceptually uniform','Its ends differ, so the 360°→0° wrap appears as a false sharp edge','It is too dark','It cannot be printed'],a:1,e:'Use a cyclic map whose last colour equals the first.'},
+{q:'A periodogram of nightly observations has peaks at 1.63, 0.63 and 2.63 cycles per day. The extra peaks are most likely…',o:['other stars','aliases created by sampling once per night','harmonics of noise','errors in the clock'],a:1,e:'Fold at each candidate period to see which gives a clean curve.'}
+];
+
+  const root = document.getElementById('quiz'); let answered = {}, score = 0;
+  const scoreEl = document.createElement('div'); scoreEl.className = 'quiz-score';
+  const upd = () => { scoreEl.innerHTML = `<span>Score: ${score} / ${Q.length} (answered ${Object.keys(answered).length})</span>`; scoreEl.appendChild(resetBtn); };
+  const resetBtn = document.createElement('button'); resetBtn.type = 'button'; resetBtn.className = 'btn'; resetBtn.textContent = 'Reset quiz';
+  resetBtn.addEventListener('click', () => { answered = {}; score = 0; root.querySelectorAll('input').forEach(i => { i.checked = false; i.disabled = false; }); root.querySelectorAll('label').forEach(l => l.classList.remove('right', 'wrong')); root.querySelectorAll('.fb').forEach(f => (f.innerHTML = '')); upd(); });
+  Q.forEach((it, qi) => {
+    const fs = document.createElement('fieldset'), lg = document.createElement('legend'); lg.textContent = `${qi + 1}. ${it.q}`; fs.appendChild(lg);
+    const fb = document.createElement('div'); fb.className = 'fb'; fb.setAttribute('aria-live', 'polite');
+    it.o.forEach((op, oi) => {
+      const lab = document.createElement('label'), inp = document.createElement('input');
+      inp.type = 'radio'; inp.name = 'q' + qi; inp.value = oi;
+      inp.addEventListener('change', () => {
+        if (answered[qi] !== undefined) return;
+        answered[qi] = oi; const ok = oi === it.a; if (ok) score++;
+        fs.querySelectorAll('input').forEach(x => (x.disabled = true));
+        fs.querySelectorAll('label')[it.a].classList.add('right'); if (!ok) lab.classList.add('wrong');
+        fb.innerHTML = `<b>${ok ? 'Correct!' : 'Not quite.'}</b> ${it.e}`; upd();
+      });
+      lab.appendChild(inp); lab.appendChild(document.createTextNode(op)); fs.appendChild(lab);
+    });
+    fs.appendChild(fb); root.appendChild(fs);
+  });
+  root.appendChild(scoreEl); upd();
+}
+/* ============================ Boot ============================ */
+(function boot() {
+  initChrome();
+  const steppers = {};
+  [['fig1', initFig1], ['fig2', initFig2], ['fig3', initFig3], ['fig4', initFig4], ['fig5', initFig5], ['fig6', initFig6], ['fig7', initFig7], ['fig8', initFig8]].forEach(([id, f]) => {
+    try { steppers[id] = f(); } catch (e) { console.error('Figure init failed:', id, e); }
+  });
+  try { initQuiz(); } catch (e) { console.error('Quiz init failed', e); }
+  initToolbars();
+  document.getElementById('themeBtn').addEventListener('click', () => setTimeout(() => Object.values(steppers).forEach(st => st.refresh(0)), 30));
+  window.__RNN = steppers;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Visualization of Multidimensional Data</title>
+<style>
+:root{
+  --bg:#07090c; --ink:#eef1f5; --mute:#9aa6b6; --blue:#1a86d6; --blue-d:#0f6fbd;
+  --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
+  box-sizing:border-box; padding-top:var(--sat); padding-bottom:var(--sab);
+}
+:root:not([data-theme="light"]){color-scheme:dark}
+*,*::before,*::after{box-sizing:inherit}
+html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;
+  font-family:Inter,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;color:var(--ink)}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+#ui{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#start{pointer-events:auto;max-width:min(680px,88vw);text-align:left;padding:34px 38px 30px;border-radius:18px;
+  background:rgba(8,11,16,.82);border:1px solid rgba(255,255,255,.10);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#start .k{margin:0 0 10px;font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--mute)}
+#start h1{margin:0 0 10px;font-size:clamp(26px,4.6vw,44px);line-height:1.08;font-weight:800;letter-spacing:-.015em}
+#start .s{margin:0 0 24px;font-size:clamp(14px,1.8vw,17px);line-height:1.5;color:#c3ccd9}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;color:#fff;background:var(--blue-d);
+  padding:13px 22px;font-weight:700;font-size:16px;pointer-events:auto}
+button:hover{background:var(--blue)}
+button:focus-visible{outline:3px solid #9fd0ff;outline-offset:3px}
+#start .h{margin:16px 0 0;font-size:12.5px;color:var(--mute)}
+#replay{position:fixed;left:50%;bottom:calc(28px + var(--sab));transform:translateX(-50%)}
+#paused{position:fixed;left:50%;top:calc(18px + var(--sat));transform:translateX(-50%);padding:8px 16px;border-radius:999px;
+  background:rgba(8,11,16,.78);font-size:13px;font-weight:600;color:#dbe4ef;border:1px solid rgba(255,255,255,.12)}
+#nogl{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:18px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Animated film on visualizing multidimensional data with the wine dataset: data matrices, scatterplot matrices, bubble charts, parallel coordinates, star glyphs, PCA and clustering"></canvas>
+<div id="ui">
+  <div id="start">
+    <p class="k">Many variables, one screen · 90-second film</p>
+    <h1>Visualization of Multidimensional Data</h1>
+    <p class="s">178 wines, 13 measurements, one flat screen: data matrices, scatterplot matrices, bubbles and facets, parallel coordinates, star glyphs, PCA and clustering. Rendered live in WebGL2 with a generated score.</p>
+    <button id="play" type="button">Play with sound</button>
+    <p class="h">Click or Space to pause · R to replay · F for fullscreen</p>
+  </div>
+  <button id="replay" type="button" hidden>Replay</button>
+  <div id="paused" hidden>Paused — click or press Space to resume</div>
+</div>
+<div id="nogl" hidden>This film needs a browser with WebGL2 support.</div>
+
+<script>
+(()=>{'use strict';
+const W=1600,H=900,DUR=90;
+const $=id=>document.getElementById(id);
+const cv=$('c');
+const gl=cv.getContext('webgl2',{antialias:true,alpha:false});
+if(!gl){$('nogl').hidden=false;$('start').hidden=true;return;}
+
+/* ============================== math helpers ============================== */
+const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t, ramp=(t,a,b)=>clamp((t-a)/(b-a));
+const ss=x=>x*x*(3-2*x), eo3=x=>1-Math.pow(1-x,3);
+const eob=x=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+function rnd(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
+const hs=n=>{const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s)};
+
+/* ============================== palette ============================== */
+const C={ink:[.11,.12,.14,1],blue:[.055,.435,.74,1],blueD:[.03,.29,.52,1],gray:[.62,.63,.64,1],grayL:[.85,.85,.83,1],
+  grayD:[.38,.39,.41,1],red:[.78,.27,.2,1],card:[.985,.983,.97,1],white:[1,1,1,1],ice:[.78,.84,.92,1],blueL:[.5,.72,.9,1]};
+const al=(c,a)=>[c[0],c[1],c[2],(c[3]===undefined?1:c[3])*a];
+const mix=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t),lerp(a[3]===undefined?1:a[3],b[3]===undefined?1:b[3],t)];
+
+/* ============================== WebGL2 batch renderer ============================== */
+const VS=`#version 300 es
+layout(location=0) in vec2 a_pos;
+layout(location=1) in vec2 a_uv;
+layout(location=2) in vec4 a_col;
+layout(location=3) in vec4 a_p;
+uniform vec2 u_res;
+out vec2 v_uv; out vec4 v_col; flat out vec4 v_p;
+void main(){
+  vec2 c=a_pos/u_res*2.0-1.0; c.y=-c.y;
+  gl_Position=vec4(c,0.0,1.0);
+  v_uv=a_uv; v_col=a_col; v_p=a_p;
+}`;
+const FS=`#version 300 es
+precision highp float;
+in vec2 v_uv; in vec4 v_col; flat in vec4 v_p;
+uniform sampler2D u_tex;
+out vec4 o;
+void main(){
+  float m=v_p.x; float a=1.0;
+  if(m>0.5&&m<1.5){ a=texture(u_tex,v_uv).a; }
+  else if(m>1.5){
+    float d;
+    if(m<2.5) d=length(v_uv)-v_p.y;
+    else if(m<3.5) d=abs(length(v_uv)-(v_p.y-v_p.z*0.5))-v_p.z*0.5;
+    else { vec2 q=abs(v_uv)-vec2(v_p.y,v_p.z)+v_p.w; d=length(max(q,0.0))+min(max(q.x,q.y),0.0)-v_p.w; }
+    float aa=max(fwidth(d),1e-4)*0.75;
+    a=1.0-smoothstep(-aa,aa,d);
+  }
+  o=vec4(v_col.rgb,v_col.a*a);
+}`;
+const BGVS=`#version 300 es
+out vec2 v_uv;
+void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); v_uv=p; gl_Position=vec4(p*2.0-1.0,0.0,1.0); }`;
+const BGFS=`#version 300 es
+precision highp float;
+in vec2 v_uv; out vec4 o;
+uniform vec3 u_c0; uniform vec3 u_c1; uniform float u_time;
+float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+void main(){
+  vec2 q=v_uv-0.5; q.x*=1.7778; float r=length(q);
+  vec3 c=mix(u_c1,u_c0,clamp(v_uv.y,0.0,1.0));
+  c*=1.0-0.20*smoothstep(0.25,1.05,r);
+  vec2 g=floor(gl_FragCoord.xy/3.0);
+  c+=(h(g)-0.5)*0.024+(h(gl_FragCoord.xy+floor(u_time*20.0)*13.0)-0.5)*0.012;
+  o=vec4(c,1.0);
+}`;
+function compile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;}
+function program(vs,fs){const p=gl.createProgram();gl.attachShader(p,compile(gl.VERTEX_SHADER,vs));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));return p;}
+const PR=program(VS,FS), BG=program(BGVS,BGFS);
+const uRes=gl.getUniformLocation(PR,'u_res'), uTex=gl.getUniformLocation(PR,'u_tex');
+const uC0=gl.getUniformLocation(BG,'u_c0'), uC1=gl.getUniformLocation(BG,'u_c1'), uTime=gl.getUniformLocation(BG,'u_time');
+const MAXV=60000, buf=new Float32Array(MAXV*12);
+const vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+const vbo=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,vbo); gl.bufferData(gl.ARRAY_BUFFER,buf.byteLength,gl.DYNAMIC_DRAW);
+[[0,2,0],[1,2,8],[2,4,16],[3,4,32]].forEach(([l,n,o])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,48,o);});
+const emptyVao=gl.createVertexArray();
+const whiteTex=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,whiteTex);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+
+let nv=0, GA=1;
+const VP={x:0,y:0,w:1,h:1};
+const UV=new Float64Array(8);
+function flush(){
+  if(!nv) return;
+  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
+  gl.bufferSubData(gl.ARRAY_BUFFER,0,buf,0,nv*12);
+  gl.drawArrays(gl.TRIANGLES,0,nv); nv=0;
+}
+function V(x,y,u,v,r,g,b,a,m,p1,p2,p3){
+  const o=nv*12; buf[o]=x;buf[o+1]=y;buf[o+2]=u;buf[o+3]=v;buf[o+4]=r;buf[o+5]=g;buf[o+6]=b;buf[o+7]=a;buf[o+8]=m;buf[o+9]=p1;buf[o+10]=p2;buf[o+11]=p3; nv++;
+}
+function Q(ax,ay,bx,by,cx,cy,dx,dy,r,g,b,a,m,p1,p2,p3){
+  if(a<.003) return;
+  if(nv+6>MAXV) flush();
+  V(ax,ay,UV[0],UV[1],r,g,b,a,m,p1,p2,p3); V(bx,by,UV[2],UV[3],r,g,b,a,m,p1,p2,p3); V(cx,cy,UV[4],UV[5],r,g,b,a,m,p1,p2,p3);
+  V(ax,ay,UV[0],UV[1],r,g,b,a,m,p1,p2,p3); V(cx,cy,UV[4],UV[5],r,g,b,a,m,p1,p2,p3); V(dx,dy,UV[6],UV[7],r,g,b,a,m,p1,p2,p3);
+}
+const A_=c=>(c[3]===undefined?1:c[3])*GA;
+function setUV(a,b,c,d,e,f,g,h){UV[0]=a;UV[1]=b;UV[2]=c;UV[3]=d;UV[4]=e;UV[5]=f;UV[6]=g;UV[7]=h;}
+function rect(x,y,w,h,c){ if(w<=0||h<=0) return; Q(x,y,x+w,y,x+w,y+h,x,y+h,c[0],c[1],c[2],A_(c),0,0,0,0); }
+function circle(x,y,r,c){ if(r<=0) return; const e=r+2; setUV(-e,-e,e,-e,e,e,-e,e); Q(x-e,y-e,x+e,y-e,x+e,y+e,x-e,y+e,c[0],c[1],c[2],A_(c),2,r,0,0); }
+function ring(x,y,r,t,c){ if(r<=0) return; const e=r+2; setUV(-e,-e,e,-e,e,e,-e,e); Q(x-e,y-e,x+e,y-e,x+e,y+e,x-e,y+e,c[0],c[1],c[2],A_(c),3,r,t,0); }
+function rrect(x,y,w,h,rad,c){ if(w<=0||h<=0) return; const hw=w/2,hh=h/2,ex=hw+2,ey=hh+2,cx=x+hw,cy=y+hh; setUV(-ex,-ey,ex,-ey,ex,ey,-ex,ey);
+  Q(cx-ex,cy-ey,cx+ex,cy-ey,cx+ex,cy+ey,cx-ex,cy+ey,c[0],c[1],c[2],A_(c),4,hw,hh,Math.min(rad,hw,hh)); }
+function line(x1,y1,x2,y2,w,c){ const dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy); if(l<1e-4) return; const nx=-dy/l*w/2,ny=dx/l*w/2;
+  Q(x1+nx,y1+ny,x2+nx,y2+ny,x2-nx,y2-ny,x1-nx,y1-ny,c[0],c[1],c[2],A_(c),0,0,0,0); }
+function tri(ax,ay,bx,by,cx,cy,c){ Q(ax,ay,bx,by,cx,cy,cx,cy,c[0],c[1],c[2],A_(c),0,0,0,0); }
+function poly(p,w,c,round){ for(let i=0;i+3<p.length;i+=2) line(p[i],p[i+1],p[i+2],p[i+3],w,c);
+  if(round!==false&&A_(c)>.98&&w>2) for(let i=0;i<p.length;i+=2) circle(p[i],p[i+1],w/2,c); }
+function dashed(x1,y1,x2,y2,w,c,dash,gap,off){ const dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy); if(l<1) return; const ux=dx/l,uy=dy/l,pd=dash+gap;
+  for(let s=-(off%pd);s<l;s+=pd){const a=Math.max(0,s),b=Math.min(l,s+dash); if(b>a) line(x1+ux*a,y1+uy*a,x1+ux*b,y1+uy*b,w,c);} }
+function clip(x,y,w,h){ flush(); gl.enable(gl.SCISSOR_TEST); const sx=VP.w/W,sy=VP.h/H;
+  gl.scissor(Math.round(VP.x+x*sx),Math.round(VP.y+(H-(y+h))*sy),Math.max(0,Math.round(w*sx)),Math.max(0,Math.round(h*sy))); }
+function unclip(){ flush(); gl.disable(gl.SCISSOR_TEST); }
+
+/* ---- text: 2D-canvas glyph rasterisation (system fonts) uploaded as WebGL textures ---- */
+const FONT='Inter,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif';
+const SERIF='Georgia,"Times New Roman",Times,serif';
+const mctx=document.createElement('canvas').getContext('2d');
+const tcache=new Map();
+function tex(str,size,weight,font){
+  const key=weight+'|'+size+'|'+font+'|'+str; let t=tcache.get(key); if(t) return t;
+  const S=2,pad=8, c=document.createElement('canvas'), x=c.getContext('2d'), fs=weight+' '+(size*S)+'px '+font;
+  x.font=fs; const w=x.measureText(str).width;
+  c.width=Math.max(4,Math.ceil(w+pad*2*S)); c.height=Math.ceil(size*S*1.75);
+  x.font=fs; x.textBaseline='alphabetic'; x.fillStyle='#fff'; x.fillText(str,pad*S,size*S*1.3);
+  const tx=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,tx);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  t={tx,w:c.width/S,h:c.height/S,tw:w/S,pad,base:size*1.3}; tcache.set(key,t); return t;
+}
+function tw(str,size,weight,font){ mctx.font=(weight||500)+' '+size+'px '+(font||FONT); return mctx.measureText(str).width; }
+const wcache=new Map();
+function wrap(str,size,weight,maxW,font){
+  const key=size+'|'+weight+'|'+maxW+'|'+str; let r=wcache.get(key); if(r) return r;
+  mctx.font=weight+' '+size+'px '+(font||FONT); const words=str.split(' '); r=[]; let cur='';
+  for(const w of words){const t=cur?cur+' '+w:w; if(mctx.measureText(t).width>maxW&&cur){r.push(cur);cur=w;}else cur=t;}
+  if(cur) r.push(cur); wcache.set(key,r); return r;
+}
+function text(str,x,y,size,c,o){
+  o=o||{}; const al_=(c[3]===undefined?1:c[3])*GA; if(al_<.004) return;
+  const rev=o.rev===undefined?1:o.rev; if(rev<=0) return;
+  const T=tex(str,size,o.w||500,o.f||FONT), sc=o.sc||1;
+  const ox=o.a==='c'?-T.tw/2:o.a==='r'?-T.tw:0;
+  const x0=(ox-T.pad)*sc, x1=x0+T.w*sc*rev, y0=-T.base*sc, y1=y0+T.h*sc;
+  const cs=Math.cos(o.rot||0), sn=Math.sin(o.rot||0);
+  flush(); gl.bindTexture(gl.TEXTURE_2D,T.tx);
+  setUV(0,0,rev,0,rev,1,0,1);
+  Q(x+x0*cs-y0*sn,y+x0*sn+y0*cs, x+x1*cs-y0*sn,y+x1*sn+y0*cs, x+x1*cs-y1*sn,y+x1*sn+y1*cs, x+x0*cs-y1*sn,y+x0*sn+y1*cs, c[0],c[1],c[2],al_,1,0,0,0);
+  flush();
+}
+
+
+/* ============================== palette + era theme ============================== */
+const OCH=[.88,.48,.14,1], RUST=[.7,.26,.14,1], IND=[.2,.32,.62,1], TEA=[.13,.55,.5,1], PINK=[.88,.45,.48,1], YEL=[.94,.77,.28,1], SKY=[.34,.58,.84,1], BRN=[.36,.24,.14,1], REDC=[.8,.2,.18,1], CHAR=[.1,.08,.07,1];
+const RED=[.86,.2,.16,1], BLUE=[.1,.32,.72,1], GRN=[.1,.55,.38,1], ORG=[.95,.5,.1,1], PUR=[.5,.22,.6,1];
+const DATA=[.16,.42,.86,1], SIG=[.62,.1,.28,1], TEAL2=[.1,.62,.6,1], VIO=[.52,.34,.86,1], GOLD=[.96,.76,.22,1], GRY=[.55,.6,.68,1];
+const INK_D=[.95,.96,.98,1], MUT_D=[.62,.7,.8,1], INK_L=[.07,.1,.17,1], MUT_L=[.4,.45,.52,1];
+const TH={ink:INK_D,mute:MUT_D,axis:[1,1,1,.5],grid:[1,1,1,.1],card:[1,1,1,.07],edge:[1,1,1,.14],lum:0,dk:1,c0:[0,0,0],c1:[0,0,0]};
+const LB0=[.965,.955,.94], LB1=[.905,.89,.865], DB0=[.035,.045,.075], DB1=[.075,.09,.14];
+const ERAS=[[0,LB0,LB1]];
+const m3=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)];
+function themeAt(t){
+  let i=ERAS.length-1; while(i>0&&t<ERAS[i][0]-.4) i--;
+  let c0=ERAS[i][1], c1=ERAS[i][2];
+  if(i>0){ const b=ss(ramp(t,ERAS[i][0]-.4,ERAS[i][0]+.8)); c0=m3(ERAS[i-1][1],c0,b); c1=m3(ERAS[i-1][2],c1,b); }
+  const l=(c0[0]+c1[0])*.15+(c0[1]+c1[1])*.295+(c0[2]+c1[2])*.055, k=ss(ramp(l,.3,.5));
+  TH.c0=c0; TH.c1=c1; TH.lum=l; TH.dk=1-k;
+  TH.ink=mix(INK_D,INK_L,k); TH.mute=mix(MUT_D,MUT_L,k);
+  TH.axis=mix([1,1,1,.5],[.1,.1,.12,.7],k); TH.grid=mix([1,1,1,.1],[0,0,0,.09],k);
+  TH.card=mix([1,1,1,.06],[1,1,1,.75],k); TH.edge=mix([1,1,1,.12],[0,0,0,.13],k);
+}
+
+/* ============================== helpers ============================== */
+const MONO='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace';
+const IT='italic 500';
+const fade=(lt,D)=>ramp(lt,.15,.6)*ramp(D-lt,0,.45);
+const VIR=[[.267,.005,.329],[.231,.318,.545],[.128,.567,.551],[.369,.789,.383],[.993,.906,.144]];
+function vir(v,a){ v=clamp(v)*4; const i=Math.min(3,Math.floor(v)), t=v-i, p=VIR[i], q=VIR[i+1]; return [lerp(p[0],q[0],t),lerp(p[1],q[1],t),lerp(p[2],q[2],t),a===undefined?1:a]; }
+function head(lt,kick,h,d0){ d0=d0||.2; const e=eo3(ramp(lt,d0,d0+.6)), e2=eo3(ramp(lt,d0+.15,d0+.75));
+  circle(106,80,6,al(SIG,e)); text(kick,124,88,22,al(TH.mute,e),{w:700}); text(h,100,146+(1-e2)*22,54,al(TH.ink,e2),{w:800}); }
+function arc(cx,cy,r,a0,a1,w,c){ const n=Math.max(2,Math.ceil(Math.abs(a1-a0)*r/5)), p=[]; for(let i=0;i<=n;i++){const a=lerp(a0,a1,i/n); p.push(cx+r*Math.cos(a),cy+r*Math.sin(a));} poly(p,w,c); }
+function ell(cx,cy,rx,ry,w,c,n){ const p=[]; n=n||48; for(let i=0;i<=n;i++){const a=i/n*6.2832; p.push(cx+Math.cos(a)*rx,cy+Math.sin(a)*ry);} poly(p,w,c,false); }
+function fillArea(pts,base,c){ for(let i=0;i+3<pts.length;i+=2){ const x0=pts[i],y0=pts[i+1],x1=pts[i+2],y1=pts[i+3]; tri(x0,y0,x1,y1,x1,base,c); tri(x0,y0,x1,base,x0,base,c); } }
+function band(up,lo,c){ for(let i=0;i+3<up.length;i+=2){ tri(up[i],up[i+1],up[i+2],up[i+3],lo[i+2],lo[i+3],c); tri(up[i],up[i+1],lo[i+2],lo[i+3],lo[i],lo[i+1],c); } }
+function wedge(cx,cy,r,a0,a1,c){ if(r<=0.5) return; const n=Math.max(2,Math.ceil(Math.abs(a1-a0)/.12)); for(let i=0;i<n;i++){ const p=lerp(a0,a1,i/n), q=lerp(a0,a1,(i+1)/n); tri(cx,cy,cx+Math.cos(p)*r,cy+Math.sin(p)*r,cx+Math.cos(q)*r,cy+Math.sin(q)*r,c); } }
+function polyP(pts,p,w,c){ const n=pts.length/2-1; if(n<1||p<=0) return null; const L=[]; let tot=0; for(let i=0;i<n;i++){ const d=Math.hypot(pts[2*i+2]-pts[2*i],pts[2*i+3]-pts[2*i+1]); L.push(d); tot+=d; }
+  let rem=tot*clamp(p); const out=[pts[0],pts[1]]; for(let i=0;i<n&&rem>0;i++){ if(L[i]<1e-6) continue; const f=Math.min(1,rem/L[i]); out.push(lerp(pts[2*i],pts[2*i+2],f),lerp(pts[2*i+1],pts[2*i+3],f)); rem-=L[i]; }
+  if(out.length>=4) poly(out,w,c); return [out[out.length-2],out[out.length-1]]; }
+function ribbon(pts,ws,p,c){ const n=pts.length, lens=[0]; for(let i=1;i<n;i++) lens.push(lens[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+  const L=lens[n-1]*clamp(p); if(L<=0) return; const nor=pts.map((q,i)=>{ const a=pts[Math.max(0,i-1)], b=pts[Math.min(n-1,i+1)]; const dx=b[0]-a[0], dy=b[1]-a[1], l=Math.hypot(dx,dy)||1; return [-dy/l,dx/l]; });
+  for(let i=0;i<n-1&&lens[i]<L;i++){ const f=Math.min(1,(L-lens[i])/(lens[i+1]-lens[i])), x0=pts[i][0],y0=pts[i][1], x1=lerp(x0,pts[i+1][0],f), y1=lerp(y0,pts[i+1][1],f), w0=ws[i], w1=lerp(ws[i],ws[i+1],f);
+    const n0=nor[i], n1=[lerp(nor[i][0],nor[i+1][0],f),lerp(nor[i][1],nor[i+1][1],f)];
+    Q(x0+n0[0]*w0/2,y0+n0[1]*w0/2,x1+n1[0]*w1/2,y1+n1[1]*w1/2,x1-n1[0]*w1/2,y1-n1[1]*w1/2,x0-n0[0]*w0/2,y0-n0[1]*w0/2,c[0],c[1],c[2],A_(c),0,0,0,0); } }
+function chip(x,y,str,col,p,sz){ if(p<=0) return 0; sz=sz||22; const e=eo3(clamp(p)), w=tw(str,sz,700)+46, g0=GA, dy=(1-e)*10, h=sz+16; GA*=e;
+  rrect(x,y+dy,w,h,h/2,al(col,.2)); circle(x+21,y+h/2+dy,5,col); text(str,x+36,y+sz+3+dy,sz,TH.ink,{w:700}); GA=g0; return w; }
+let gaSave=1;
+function cardBegin(x,y,w,h,p){ const e=eo3(clamp(p)); gaSave=GA; GA*=e; if(e<=0) return 24; const dy=(1-e)*24;
+  rrect(x-2,y+dy+5,w+4,h,20,[0,0,0,TH.dk*.3+.05]); rrect(x,y+dy,w,h,18,TH.edge); rrect(x+1.5,y+dy+1.5,w-3,h-3,16.5,TH.card); return dy; }
+function cardEnd(){ GA=gaSave; }
+function ticks(arr,n,t0,dt,name,o){ for(let i=0;i<n;i++) arr.push([t0+i*dt,name,o]); return arr; }
+function wrapText(str,x,y,size,w,c,lh,o,p){ if(p!==undefined&&p<=0) return; const g0=GA; if(p!==undefined) GA*=eo3(clamp(p)); wrap(str,size,(o&&o.w)||500,w).forEach((l,k)=>text(l,x,y+k*(lh||size+8),size,c,o)); GA=g0; }
+function beat(lt,a,b){ return ramp(lt,a,a+.6)*(1-ramp(lt,b-.5,b+.3)); }
+
+
+/* ============================== path helpers ============================== */
+function pathLen(p){ let L=0; for(let i=0;i<p.length-2;i+=2) L+=Math.hypot(p[i+2]-p[i],p[i+3]-p[i+1]); return L; }
+function pathPt(p,u){ const n=p.length/2-1; let r=pathLen(p)*clamp(u); for(let i=0;i<n;i++){ const d=Math.hypot(p[2*i+2]-p[2*i],p[2*i+3]-p[2*i+1]); if(r<=d||i===n-1){ const f=d>0?Math.min(1,r/d):0; return [lerp(p[2*i],p[2*i+2],f),lerp(p[2*i+1],p[2*i+3],f),Math.atan2(p[2*i+3]-p[2*i+1],p[2*i+2]-p[2*i])]; } r-=d; } return [p[p.length-2],p[p.length-1],0]; }
+function arrow(p,pr,w,c){ polyP(p,pr,w,c); if(pr>.98){ const e=pathPt(p,1), a=e[2], s=w*3.4, co=Math.cos(a), si=Math.sin(a); tri(e[0],e[1],e[0]-co*s-si*s*.6,e[1]-si*s+co*s*.6,e[0]-co*s+si*s*.6,e[1]-si*s-co*s*.6,c); } }
+function pulse(p,u,c,r){ const q=pathPt(p,u); circle(q[0],q[1],r*2.2,al(c,.22)); circle(q[0],q[1],r,c); }
+
+/* ============================== color science helpers ============================== */
+const s2l=c=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4), l2s=c=>c<=.0031308?c*12.92:1.055*Math.pow(Math.max(0,c),1/2.4)-.055;
+const lumY=c=>.2126*s2l(c[0])+.7152*s2l(c[1])+.0722*s2l(c[2]);
+const Lst=c=>{ const Y=lumY(c); return (Y>.008856?116*Math.cbrt(Y)-16:903.3*Y)/100; };
+const toGray=c=>{ const g=l2s(lumY(c)); return [g,g,g,c[3]===undefined?1:c[3]]; };
+function deut(c){ const r=s2l(c[0]),g=s2l(c[1]),b=s2l(c[2]); return [l2s(clamp(.367322*r+.860646*g-.227968*b)),l2s(clamp(.280085*r+.672501*g+.047413*b)),l2s(clamp(-.01182*r+.04294*g+.968881*b)),c[3]===undefined?1:c[3]]; }
+function stops(S,t){ t=clamp(t)*(S.length-1); const i=Math.min(S.length-2,Math.floor(t)), f=t-i; return [lerp(S[i][0],S[i+1][0],f),lerp(S[i][1],S[i+1][1],f),lerp(S[i][2],S[i+1][2],f),1]; }
+const VIRS=[[.267,.005,.329],[.283,.141,.458],[.254,.265,.53],[.207,.372,.553],[.164,.471,.558],[.128,.567,.551],[.135,.659,.518],[.267,.749,.441],[.478,.821,.318],[.741,.873,.15],[.993,.906,.144]];
+const RDBU=[[.02,.19,.38],[.13,.4,.67],[.26,.58,.76],[.57,.77,.87],[.82,.9,.94],[.97,.97,.97],[.99,.86,.78],[.96,.65,.51],[.84,.38,.3],[.7,.09,.17],[.4,0,.12]];
+const BLUES=[[.97,.98,1],[.87,.92,.97],[.78,.86,.94],[.62,.79,.88],[.42,.68,.84],[.26,.57,.78],[.13,.44,.71],[.03,.32,.61],[.03,.19,.42]];
+const viridis=t=>stops(VIRS,t), jetc=t=>[clamp(1.5-Math.abs(4*t-3)),clamp(1.5-Math.abs(4*t-2)),clamp(1.5-Math.abs(4*t-1)),1], hotc=t=>[clamp(3*t),clamp(3*t-1),clamp(3*t-2),1];
+function hsv(h,s,v){ h=((h%1)+1)%1; const i=Math.floor(h*6)%6, f=h*6-Math.floor(h*6), p=v*(1-s), q=v*(1-f*s), t=v*(1-(1-f)*s); return [[v,t,p],[q,v,p],[p,v,t],[p,q,v],[t,p,v],[v,p,q]][i].concat(1); }
+function cbar(x,y,w,h,cm,n,tr){ n=n||60; for(let i=0;i<n;i++){ let c=cm((i+.5)/n); if(tr) c=tr(c); rect(x+i*w/n,y,w/n+.6,h,c); } }
+const OKI=[[.902,.624,0,1],[.337,.706,.914,1],[0,.62,.451,1],[.941,.894,.259,1],[0,.447,.698,1],[.835,.369,0,1],[.8,.475,.655,1],[0,0,0,1]];
+
+
+/* ============================== the wine data (simulated from UCI class statistics) ============================== */
+const WN=['Alcohol','Malic acid','Ash','Alkalinity','Magnesium','Phenols','Flavanoids','Nonflav. phenols','Proanthocyanins','Color intensity','Hue','OD280/OD315','Proline'];
+const WAB=['Alc','Mal','Ash','Alk','Mg','Phe','Fla','Nfl','Pro','Col','Hue','OD','Prl'];
+const WM=[[13.74,2.01,2.46,17.04,106.3,2.84,2.98,.29,1.9,5.53,1.06,3.16,1116],[12.28,1.93,2.24,20.24,94.5,2.26,2.08,.36,1.63,3.09,1.06,2.79,520],[13.15,3.33,2.44,21.42,99.3,1.68,.78,.45,1.15,7.4,.68,1.68,630]];
+const WS=[[.46,.69,.23,2.5,10.5,.34,.4,.07,.41,1.24,.12,.36,221],[.54,1.02,.32,3.3,16.8,.55,.71,.12,.6,.92,.2,.5,157],[.53,1.09,.18,2.3,10.9,.36,.29,.12,.41,2.31,.11,.27,115]];
+const WCOL=[[.72,.14,.3,1],[.9,.58,.1,1],[.16,.44,.74,1]], WLAB=['Winery 1','Winery 2','Winery 3'];
+const WINE=(()=>{ const r=rnd(178), g=()=>(r()+r()+r()+r()+r()+r()-3)*1.41, rows=[];
+  [59,71,48].forEach((n,c)=>{ for(let i=0;i<n;i++){ const f=g(), h=g(), v=WM[c].map((m,j)=>{ const ph=[5,6,8,11].includes(j), ap=[0,12].includes(j), e=g(); const z=ph?.72*f+.7*e:(ap?.45*h+.89*e:e); return Math.max(m*.25,m+WS[c][j]*z); }); rows.push({c,v}); } });
+  const n=rows.length, p=13, mu=[], sd=[], mn=[], mx=[]; for(let j=0;j<p;j++){ let s=0,s2=0,lo=1e9,hi=-1e9; rows.forEach(w=>{ s+=w.v[j]; s2+=w.v[j]*w.v[j]; lo=Math.min(lo,w.v[j]); hi=Math.max(hi,w.v[j]); }); mu.push(s/n); sd.push(Math.sqrt(s2/n-(s/n)*(s/n))); mn.push(lo); mx.push(hi); }
+  rows.forEach(w=>{ w.z=w.v.map((x,j)=>(x-mu[j])/sd[j]); w.u=w.v.map((x,j)=>(x-mn[j])/(mx[j]-mn[j])); });
+  const R=[]; for(let a=0;a<p;a++){ R.push([]); for(let b=0;b<p;b++){ let s=0; rows.forEach(w=>s+=w.z[a]*w.z[b]); R[a].push(s/n); } }
+  const eig=(M,prev)=>{ let v=new Array(p).fill(0).map((_,i)=>Math.sin(i+1)); for(let it=0;it<300;it++){ let w=M.map(row=>row.reduce((s,x,k)=>s+x*v[k],0)); prev.forEach(q=>{ const d=w.reduce((s,x,k)=>s+x*q[k],0); w=w.map((x,k)=>x-d*q[k]); }); const L=Math.hypot.apply(null,w); v=w.map(x=>x/L); } const Mv=M.map(row=>row.reduce((s,x,k)=>s+x*v[k],0)); return {v,l:Mv.reduce((s,x,k)=>s+x*v[k],0)}; };
+  const E=[]; for(let k=0;k<6;k++) E.push(eig(R,E.map(e=>e.v)));
+  E.forEach((e,k)=>{ const m1=rows.filter(w=>w.c===0).reduce((s,w)=>s+w.z.reduce((a,x,j)=>a+x*e.v[j],0),0); if((k===0&&m1<0)||(k===1&&m1<0)) e.v=e.v.map(x=>-x); });
+  rows.forEach(w=>{ w.pc=[0,1].map(k=>w.z.reduce((a,x,j)=>a+x*E[k].v[j],0)); });
+  return {rows,R,E,mn,mx}; })();
+
+/* ============================== 1. title ============================== */
+function sTitle(lt){
+  const D=6; GA=ramp(lt,0,.7)*ramp(D-lt,0,.45);
+  const e1=eo3(ramp(lt,.4,1.1)), e2=eo3(ramp(lt,.7,1.4)), e3=eo3(ramp(lt,1.4,2.1)), e4=eo3(ramp(lt,2,2.7));
+  text('Visualization of',100,330+(1-e1)*36,64,al(TH.ink,e1),{w:800}); text('Multidimensional',100,420+(1-e2)*36,76,al(SIG,e2),{w:800}); text('Data',100,506+(1-e2)*36,76,al(SIG,e2),{w:800});
+  rect(102,536,220*e3,6,SIG); text('178 wines, 13 measurements, one flat screen',104,598,28,al(TH.mute,e4),{w:500});
+  const cx=1150, cy=450, q=ss(ramp(lt,1.6,3.8)), sx=2.2;
+  WINE.rows.forEach((w,i)=>{ const row=i%26, col=Math.floor(i/26), tx=cx+w.pc[0]*sx*40, ty=cy-w.pc[1]*sx*40, gx=880+col*80, gy=160+row*22, e=ramp(lt,.2+i*.004,.6+i*.004);
+    if(e<=0) return; if(q<.35) text(w.v[12].toFixed(0),gx,gy,15,al(TH.mute,e*(1-q/.35)),{w:500,f:MONO}); circle(lerp(gx+14,tx,q),lerp(gy-5,ty,q),lerp(2,6,q),al(mix([.55,.52,.5,1],WCOL[w.c],q),e*Math.min(1,q*3)*.9)); });
+  chip(1010,780,'values',[.55,.52,.5,1],1-q,18); ['1','2','3'].forEach((s,i)=>chip(930+i*172,780,WLAB[i],WCOL[i],ramp(lt,3.6+i*.2,4.1+i*.2),18));
+}
+
+/* ============================== 2. data matrix ============================== */
+function sMatrix(lt){
+  const D=10; GA=fade(lt,D); head(lt,'Two forms of the data','A data matrix and an association matrix');
+  let p=ramp(lt,.3,.9); if(p>0){ const dy=cardBegin(100,210,740,590,p), y=210+dy, x0=130, mv=ss(ramp(lt,3.2,4.6));
+    text('Data matrix: n = 178 wines × p = 13 variables',124,y+46,24,TH.ink,{w:800}); text('UCI wine data (values simulated from the class statistics)',124,y+74,17,TH.mute,{w:500});
+    const cw=50, top=y+104; WAB.forEach((a,j)=>text(a,x0+48+j*cw+cw/2,top,15,TH.mute,{a:'c',w:700}));
+    if(mv<1){ const g=GA; GA*=1-mv; for(let i=0;i<9;i++){ const w=WINE.rows[i*20], yy=top+30+i*30; rect(x0+6,yy-16,18,18,WCOL[w.c]); w.v.forEach((x,j)=>text(x>=100?x.toFixed(0):x.toFixed(2),x0+48+j*cw+cw/2,yy,14,TH.ink,{a:'c',w:500,f:MONO})); } GA=g; }
+    if(mv>0){ const g=GA; GA*=mv; const rh=2.35; WINE.rows.forEach((w,i)=>{ const yy=top+14+i*rh; rect(x0+6,yy,18,rh+.3,WCOL[w.c]); w.z.forEach((z,j)=>rect(x0+48+j*cw,yy,cw-1.5,rh+.3,stops(RDBU,clamp(.5+z/5)))); }); GA=g;
+      const q=eo3(ramp(lt,5,5.6)); text('each pixel is one value',x0+48,top+14+178*rh+30,17,al(TH.mute,q),{w:600}); cbar(x0+300,top+178*rh+18,300,12,t=>stops(RDBU,t)); text('low',x0+292,top+178*rh+29,15,al(TH.mute,q),{a:'r',w:600}); text('high',x0+608,top+178*rh+29,15,al(TH.mute,q),{w:600}); }
+    cardEnd(); }
+  p=ramp(lt,.8,1.4); if(p>0){ const dy=cardBegin(880,210,620,590,p), y=210+dy, x0=950, y0=y+104, cs=36;
+    text('Association matrix: 13 × 13 correlations',904,y+46,24,TH.ink,{w:800}); text('symmetric: each pair of variables once',904,y+74,17,TH.mute,{w:500});
+    for(let a=0;a<13;a++){ text(WAB[a],x0-8,y0+a*cs+cs/2+5,14,TH.mute,{a:'r',w:700}); text(WAB[a],x0+a*cs+cs/2,y0-8,14,TH.mute,{a:'c',w:700});
+      for(let b=0;b<13;b++){ const e=ramp(lt,1.4+(a+b)*.05,1.8+(a+b)*.05); if(e<=0) continue; const r_=WINE.R[a][b], lo=b<=a; rect(x0+b*cs,y0+a*cs,cs-2,cs-2,al(stops(RDBU,.5+r_/2),e*(lo?1:.25))); } }
+    const q=eo3(ramp(lt,5.8,6.4)); if(q>0){ ring(x0+5*cs+cs/2-1,y0+6*cs+cs/2-1,24,3,al(TH.ink,q)); text('phenols and flavanoids rise together',x0+5*cs+36,y0+6*cs-10,17,al(TH.ink,q),{w:800}); }
+    cardEnd(); }
+}
+
+/* ============================== 3. 1-D and 2-D: histogram and SPLOM ============================== */
+function hist(x,y,w,h,j,nb,lt0,lt,axis){ const mn=WINE.mn[j], mx=WINE.mx[j], B=[[],[],[]].map(()=>new Array(nb).fill(0)); WINE.rows.forEach(r=>{ B[r.c][Math.min(nb-1,Math.floor((r.v[j]-mn)/(mx-mn)*nb))]++; });
+  let top=0; for(let b=0;b<nb;b++) top=Math.max(top,B[0][b]+B[1][b]+B[2][b]); for(let b=0;b<nb;b++){ let acc=0; for(let c=0;c<3;c++){ const e=eo3(ramp(lt,lt0+b*.03,lt0+.5+b*.03)), hh=B[c][b]/top*h*e; rect(x+b*w/nb,y+h-acc-hh,w/nb-1,hh,WCOL[c]); acc+=hh; } } if(axis) line(x,y+h,x+w,y+h,2,TH.axis); }
+const SV=[0,6,9,12];
+function sSplom(lt){
+  const D=11; GA=fade(lt,D); head(lt,'One and two dimensions','Histograms and the scatterplot matrix');
+  let p=ramp(lt,.3,.9); if(p>0){ const dy=cardBegin(100,210,660,590,p), y=210+dy, x0=180, y0=y+40, S=128;
+    for(let a=0;a<4;a++){ text(WN[SV[a]],x0+a*S+S/2,y0+4*S+30,15,TH.mute,{a:'c',w:700}); text(WN[SV[a]],x0-12,y0+a*S+S/2,15,TH.mute,{a:'c',w:700,rot:-Math.PI/2});
+      for(let b=0;b<4;b++){ const t0=2.6+(a*4+b)*.22, e=ramp(lt,t0,t0+.4); if(e<=0) continue; const px=x0+b*S, py=y0+a*S, g=GA; GA*=eo3(e); rect(px+2,py+2,S-4,S-4,[1,1,1,.55]);
+        if(a===b) hist(px+8,py+10,S-16,S-18,SV[a],10,t0,lt,true); else WINE.rows.forEach(r=>circle(px+8+r.u[SV[b]]*(S-16),py+S-8-r.u[SV[a]]*(S-16),2.4,al(WCOL[r.c],.75))); GA=g; } }
+    cardEnd(); }
+  p=ramp(lt,.5,1.1); if(p>0){ const dy=cardBegin(800,210,700,590,p), y=210+dy;
+    text('1-D: histogram of proline',830,y+48,24,TH.ink,{w:800}); hist(840,y+74,620,200,12,20,.8,lt,true); text(WINE.mn[12].toFixed(0),840,y+300,15,TH.mute,{w:600}); text(WINE.mx[12].toFixed(0)+' mg/L',1460,y+300,15,TH.mute,{a:'r',w:600});
+    WLAB.forEach((l,i)=>chip(840+i*170,y+324,l,WCOL[i],ramp(lt,1.6+i*.2,2.1+i*.2),17));
+    const q=ramp(lt,2.8,3.4); if(q>0){ const g=GA; GA*=eo3(q); text('2-D: scatterplot matrix',830,y+420,24,TH.ink,{w:800}); wrapText('Every pair of variables gets its own panel, with histograms on the diagonal. Easy to read, but patterns that need three or more variables stay hidden.',830,y+456,20,640,TH.mute,27,{w:500}); GA=g; }
+    cardEnd(); }
+}
+
+/* ============================== 4. adding dimensions: color, size, facets ============================== */
+function sEncode(lt){
+  const D=14; GA=fade(lt,D); head(lt,'Adding dimensions','Color, size and facets on a 2-D scatter plot');
+  const st=lt<3?0:(lt<5.6?1:(lt<8.6?2:3)), cq=ramp(lt,3,3.6), sq=ramp(lt,5.6,6.2), fq=ss(ramp(lt,8.6,9.8));
+  const dy=cardBegin(100,210,900,590,ramp(lt,.3,.9)), y=210+dy;
+  if(ramp(lt,.3,.9)>0){ const X0=160, Y0=y+60, WW=800, HH=450, GAP=40, pw=lerp(WW,(WW-GAP)/2,fq);
+    for(let f=0;f<2;f++){ if(f===1&&fq<=0) continue; const px=X0+f*(pw+GAP), ga=f===1?fq:1, g=GA; GA*=ga; line(px,Y0+HH,px+pw,Y0+HH,2,TH.axis); line(px,Y0,px,Y0+HH,2,TH.axis);
+      text('Flavanoids →',px+pw,Y0+HH+28,16,TH.mute,{a:'r',w:700}); if(f===0) text('Color intensity →',px-12,Y0,16,TH.mute,{a:'r',w:700,rot:-Math.PI/2});
+      if(fq>0) text(f===0?'Alcohol below 13%':'Alcohol 13% or more',px+pw/2,Y0-14,19,al(TH.ink,fq),{a:'c',w:800}); GA=g; }
+    WINE.rows.forEach((r,i)=>{ const e=ramp(lt,.5+i*.006,.9+i*.006); if(e<=0) return; const hi=r.v[0]>=13?1:0, f=fq*hi, px=X0+(f)*(pw+GAP), xx=lerp(X0+r.u[6]*WW,px+r.u[6]*pw,fq>0?1:0);
+      const xs=X0+r.u[6]*WW, xf=X0+hi*(pw+GAP)+r.u[6]*pw, X=lerp(xs,xf,fq), Y=Y0+HH-r.u[9]*HH, rad=lerp(4,4+Math.pow(r.u[12],1.2)*18,sq), col=mix([.5,.5,.52,1],WCOL[r.c],cq);
+      circle(X,Y,rad,al(col,lerp(.9,.45,sq)*e)); if(sq>0) ring(X,Y,rad,1.5,al(col,.9*sq*e)); });
+    if(sq>0){ const g=GA; GA*=eo3(sq); text('size = proline',X0+WW-10,Y0+18,17,TH.mute,{a:'r',w:700}); GA=g; }
+    if(cq>0) WLAB.forEach((l,i)=>chip(X0+i*160,y+548,l,WCOL[i],cq,16)); }
+  cardEnd();
+  const L=[['2-D','x and y: flavanoids and color intensity'],['3-D','+ color: winery (a category)'],['4-D','+ size: proline (bubble chart)'],['5-D','+ facets: alcohol level (small multiples)']];
+  text((st+2)+'-D',1270,300,120,SIG,{a:'c',w:800});
+  L.forEach(([a,b],i)=>{ const on=i===st, y2=380+i*92, p2=ramp(lt,[.5,3,5.6,8.6][i],[.9,3.4,6,9][i]); if(p2<=0) return; const g=GA; GA*=eo3(p2)*(on?1:.45);
+    rrect(1040,y2,460,78,14,on?al(SIG,.12):al(TH.ink,.05)); text(a,1064,y2+48,28,on?SIG:TH.ink,{w:800}); wrapText(b,1140,y2+34,19,340,TH.ink,24,{w:600}); GA=g; });
+  text('Too many channels at once overloads the eye: keep each one easy to untangle.',800,832,21,al(TH.mute,eo3(ramp(lt,11,11.6))),{a:'c',w:600});
+}
+
+/* ============================== 5. parallel coordinates ============================== */
+const PA=[0,1,6,9,10,11,12], PB=[12,0,9,10,1,6,11];
+function sParallel(lt){
+  const D=11; GA=fade(lt,D); head(lt,'Parallel coordinates','One vertical axis per variable, one line per wine');
+  const dy=cardBegin(100,210,1400,560,ramp(lt,.3,.9)), y=210+dy; if(ramp(lt,.3,.9)<=0){ cardEnd(); return; }
+  const x0=200, xw=1200, ay=y+80, ah=380, ro=ss(ramp(lt,4.6,6)), br=ramp(lt,7.4,8), posA={}, posB={}; PA.forEach((j,i)=>posA[j]=i); PB.forEach((j,i)=>posB[j]=i);
+  const AX=j=>x0+lerp(posA[j],posB[j],ro)/6*xw, blo=.7;
+  PA.forEach(j=>{ const xx=AX(j); line(xx,ay,xx,ay+ah,2.5,al(TH.ink,.7)); text(WN[j],xx,ay+ah+30,17,TH.ink,{a:'c',w:700}); text('high',xx,ay-10,13,TH.mute,{a:'c',w:600}); });
+  WINE.rows.forEach((r,i)=>{ const q=ramp(lt,.8+i*.012,1.6+i*.012); if(q<=0) return; const order=PA.slice().sort((a,b)=>AX(a)-AX(b)), pts=[]; order.forEach(j=>pts.push(AX(j),ay+(1-r.u[j])*ah));
+    const sel=r.u[6]>blo, a=br>0?(sel?lerp(.28,.8,br):lerp(.28,.05,br)):.28; polyP(pts,q,sel&&br>0?1.8:1.3,al(WCOL[r.c],a)); });
+  if(br>0){ const xx=AX(6); rect(xx-10,ay,20,(1-blo)*ah,al(SIG,.25*br)); polyP([xx-10,ay,xx+10,ay,xx+10,ay+(1-blo)*ah,xx-10,ay+(1-blo)*ah,xx-10,ay],br,2.5,SIG); text('brush: high flavanoids',xx+18,ay+20,17,al(SIG,br),{w:800}); }
+  WLAB.forEach((l,i)=>chip(124+i*160,y+514,l,WCOL[i],ramp(lt,1.4,2),16)); cardEnd();
+  const c1=eo3(ramp(lt,4.6,5.2))*(1-ramp(lt,7.2,7.6)), c2=eo3(ramp(lt,7.6,8.2));
+  text('Reordering the axes changes what you see: neighbours that correlate give parallel lines.',800,812,22,al(TH.ink,c1),{a:'c',w:700}); text('Brushing one axis highlights those wines on every axis: most come from Winery 1, none from Winery 3.',800,812,22,al(TH.ink,c2),{a:'c',w:700});
+}
+
+/* ============================== 6. star glyphs ============================== */
+const GV=[0,1,5,6,9,10,11,12];
+function star(cx,cy,R,u,col,p){ const n=GV.length, pts=[]; GV.forEach((j,k)=>{ const a=-Math.PI/2+k/n*6.2832, rr=R*(.15+.85*u[j])*p; pts.push([cx+Math.cos(a)*rr,cy+Math.sin(a)*rr]); line(cx,cy,cx+Math.cos(a)*R,cy+Math.sin(a)*R,1,al(TH.ink,.15)); });
+  for(let k=0;k<n;k++){ const a=pts[k], b=pts[(k+1)%n]; tri(cx,cy,a[0],a[1],b[0],b[1],al(col,.35)); } const fl=[]; pts.concat([pts[0]]).forEach(q=>fl.push(q[0],q[1])); poly(fl,2.5,col); }
+function sGlyph(lt){
+  const D=8; GA=fade(lt,D); head(lt,'Star glyphs','Each wine becomes a shape');
+  const pick=[[0,9,20,33,47],[70,85,100,115,125],[135,145,155,165,175]];
+  pick.forEach((row,c)=>{ text(WLAB[c],150,330+c*170,22,WCOL[c],{a:'c',w:800}); row.forEach((ix,k)=>{ const p=eob(ramp(lt,.5+c*.3+k*.12,1+c*.3+k*.12)); if(p>0) star(300+k*160,320+c*170,66,WINE.rows[ix].u,WCOL[c],p); }); });
+  const dy=cardBegin(1100,226,400,420,ramp(lt,.8,1.4)), y=226+dy; if(ramp(lt,.8,1.4)>0){ const cx=1300, cy=y+210, R=120; GV.forEach((j,k)=>{ const a=-Math.PI/2+k/GV.length*6.2832; line(cx,cy,cx+Math.cos(a)*R,cy+Math.sin(a)*R,2,al(TH.ink,.5)); text(WN[j],cx+Math.cos(a)*(R+18),cy+Math.sin(a)*(R+18)+6,15,TH.ink,{a:Math.abs(Math.cos(a))<.3?'c':(Math.cos(a)>0?'l':'r'),w:700}); });
+    text('Key: 8 variables, one spoke each',1300,y+400,17,TH.mute,{a:'c',w:600}); } cardEnd();
+  text('Similar shapes within each row: the eye compares whole profiles at once.',800,812,24,al(TH.ink,eo3(ramp(lt,4,4.6))),{a:'c',w:700});
+}
+
+/* ============================== 7. PCA ============================== */
+function sPCA(lt){
+  const D=11; GA=fade(lt,D); head(lt,'Beyond ten dimensions','PCA: 13 variables become 2');
+  const q=ss(ramp(lt,2.4,4.4)), ve=WINE.E.map(e=>e.l/13*100);
+  const dy=cardBegin(100,210,900,590,ramp(lt,.3,.9)), y=210+dy; if(ramp(lt,.3,.9)>0){ const cx=550, cy=y+300, S=62;
+    line(160,cy,940,cy,1.5,TH.grid); line(cx,y+50,cx,y+560,1.5,TH.grid);
+    const xl=q<.5?'Ash':'PC1 ('+ve[0].toFixed(0)+'% of variance)', yl=q<.5?'Magnesium':'PC2 ('+ve[1].toFixed(0)+'%)'; text(xl,940,cy+26,17,TH.mute,{a:'r',w:700}); text(yl,cx+10,y+66,17,TH.mute,{w:700});
+    WINE.rows.forEach((r,i)=>{ const e=ramp(lt,.5+i*.005,.9+i*.005); if(e<=0) return; const X=lerp(cx+r.z[2]*S*1.2,cx+r.pc[0]*S,q), Y=lerp(cy-r.z[4]*S*1.2,cy-r.pc[1]*S,q); circle(X,Y,4.2,al(WCOL[r.c],.8*e)); });
+    const ba=eo3(ramp(lt,5,5.8)); if(ba>0){ [6,9,12,0,10,1].forEach((j,k)=>{ const vx=WINE.E[0].v[j], vy=WINE.E[1].v[j], L=330, ex=cx+vx*L, ey=cy-vy*L, g=GA; GA*=ramp(lt,5+k*.15,5.6+k*.15);
+      line(cx,cy,ex,ey,3,al(TH.ink,.85)); const a=Math.atan2(ey-cy,ex-cx); tri(ex,ey,ex-Math.cos(a)*14-Math.sin(a)*7,ey-Math.sin(a)*14+Math.cos(a)*7,ex-Math.cos(a)*14+Math.sin(a)*7,ey-Math.sin(a)*14-Math.cos(a)*7,al(TH.ink,.85));
+      text(WN[j],ex+Math.cos(a)*16,ey+Math.sin(a)*16+6,17,TH.ink,{a:Math.cos(a)>0?'l':'r',w:800}); GA=g; }); }
+    WLAB.forEach((l,i)=>chip(124+i*160,y+548,l,WCOL[i],ramp(lt,1,1.6),16)); }
+  cardEnd();
+  const d2=cardBegin(1040,210,460,590,ramp(lt,.6,1.2)), y2=210+d2; if(ramp(lt,.6,1.2)>0){ text('Variance explained',1066,y2+46,24,TH.ink,{w:800}); const b=y2+330;
+    ve.forEach((v,k)=>{ const e=eo3(ramp(lt,1+k*.15,1.6+k*.15)), hh=v/40*240*e; rect(1080+k*66,b-hh,48,hh,k<2?SIG:al(TH.ink,.3)); text('PC'+(k+1),1104+k*66,b+24,15,TH.mute,{a:'c',w:700}); if(e>.9) text(v.toFixed(0)+'%',1104+k*66,b-hh-8,15,TH.ink,{a:'c',w:800}); });
+    line(1070,b,1470,b,2,TH.axis);
+    wrapText('Two components keep '+(ve[0]+ve[1]).toFixed(0)+'% of the variation. Arrows show how each original variable points in the new space (a biplot).',1066,y2+400,19,400,TH.mute,26,{w:500},ramp(lt,5.6,6.2)); }
+  cardEnd();
+}
+
+/* ============================== 8. clustering ============================== */
+const DG=(()=>{ const idx=[]; [0,1,2].forEach(c=>{ const rs=WINE.rows.map((r,i)=>i).filter(i=>WINE.rows[i].c===c); for(let k=0;k<8;k++) idx.push(rs[Math.floor(k*rs.length/8)]); });
+  const pts=idx.map(i=>WINE.rows[i].z), cl=idx.map((_,i)=>({id:i,m:[i],h:0,ch:null})), merges=[]; const dist=(a,b)=>{ let s=0; a.m.forEach(i=>b.m.forEach(j=>{ let d=0; for(let k=0;k<13;k++) d+=(pts[i][k]-pts[j][k])**2; s+=Math.sqrt(d); })); return s/(a.m.length*b.m.length); };
+  let act=cl.slice(), nid=idx.length; while(act.length>1){ let bi=0,bj=1,bd=1e9; for(let i=0;i<act.length;i++)for(let j=i+1;j<act.length;j++){ const d=dist(act[i],act[j]); if(d<bd){ bd=d; bi=i; bj=j; } }
+    const n={id:nid++,m:act[bi].m.concat(act[bj].m),h:bd,ch:[act[bi],act[bj]]}; merges.push(n); act=act.filter((_,k)=>k!==bi&&k!==bj); act.push(n); }
+  const order=[]; (function walk(n){ if(!n.ch){ order.push(n.id); return; } walk(n.ch[0]); walk(n.ch[1]); })(act[0]);
+  return {idx,merges,order,root:act[0],maxh:act[0].h}; })();
+function sDendro(lt){
+  const D=9; GA=fade(lt,D); head(lt,'Finding groups','Hierarchical clustering and the dendrogram');
+  const dy=cardBegin(100,210,1400,590,ramp(lt,.3,.9)), y=210+dy; if(ramp(lt,.3,.9)<=0){ cardEnd(); return; }
+  const x0=170, xw=1260, base=y+470, H_=380, X={}, Yh={}, nL=DG.idx.length; DG.order.forEach((id,k)=>X[id]=x0+k*xw/(nL-1)); const hy=h=>base-h/DG.maxh*H_;
+  DG.order.forEach((id,k)=>{ const e=eob(ramp(lt,.6+k*.03,1+k*.03)); circle(X[id],base+16,9*e,WCOL[WINE.rows[DG.idx[id]].c]); Yh[id]=base; });
+  DG.merges.forEach((n,k)=>{ const a=n.ch[0], b=n.ch[1]; X[n.id]=(X[a.id]+X[b.id])/2; Yh[n.id]=hy(n.h); const p=ramp(lt,1.4+k*.2,1.8+k*.2); if(p<=0) return;
+    polyP([X[a.id],Yh[a.id],X[a.id],Yh[n.id],X[b.id],Yh[n.id],X[b.id],Yh[b.id]],p,2.5,al(TH.ink,.75)); });
+  const cut=DG.merges[DG.merges.length-3], cq=eo3(ramp(lt,6.4,7)); if(cq>0){ const cy=(hy(cut.h)+hy(DG.merges[DG.merges.length-2].h))/2; dashed(x0-30,cy,x0+xw+30,cy,2.5,al(SIG,cq),12,8,0); text('cut here: three groups',x0+xw+30,cy-12,19,al(SIG,cq),{a:'r',w:800}); }
+  text('height = average distance between groups in 13-D',x0-10,y+60,17,TH.mute,{w:600}); WLAB.forEach((l,i)=>chip(170+i*160,y+522,l,WCOL[i],ramp(lt,1,1.6),16));
+  text('24 wines, average linkage on standardized data',1430,y+60,17,TH.mute,{a:'r',w:600}); cardEnd();
+}
+
+/* ============================== 9. summary ============================== */
+function sSum(lt){
+  const D=10; GA=ramp(lt,0,.6)*ramp(D-lt,0,.6); head(lt,'Choosing a technique','There is no universal mapping');
+  const L=[['1–2 variables','histograms, scatter plots'],['3–6 variables','color, size, shape and facets'],['Many variables','scatterplot matrix, parallel coordinates, glyphs'],['Beyond 10','PCA, multidimensional scaling, clustering']];
+  L.forEach(([a,b],i)=>{ const p=ramp(lt,.4+i*.35,1+i*.35); if(p<=0) return; const g=GA; GA*=eo3(p); const y=250+i*104; rrect(100,y,760,86,16,al(SIG,.08)); rect(100,y,8,86,SIG); text(a,132,y+38,26,TH.ink,{w:800}); text(b,132,y+68,20,TH.mute,{w:500}); GA=g; });
+  const tp=eo3(ramp(lt,2,2.8)); if(tp>0){ const g=GA; GA*=tp; const A_=[1190,280], B_=[1000,620], C_=[1380,620]; tri(A_[0],A_[1],B_[0],B_[1],C_[0],C_[1],al(SIG,.1)); polyP([A_[0],A_[1],B_[0],B_[1],C_[0],C_[1],A_[0],A_[1]],tp,3,SIG);
+    text('Amount of information',A_[0],A_[1]-20,21,TH.ink,{a:'c',w:800}); text('Simplicity',B_[0],B_[1]+34,21,TH.ink,{a:'c',w:800}); text('Accuracy',C_[0],C_[1]+34,21,TH.ink,{a:'c',w:800});
+    const u=(Math.sin(lt*1.2)+1)/2, v=(Math.cos(lt*.9)+1)/2*.6; circle(lerp(lerp(A_[0],B_[0],v),C_[0],u*.4),lerp(lerp(A_[1],B_[1],v),C_[1],u*.4),11,SIG); text('always a tradeoff',1190,510,19,TH.mute,{a:'c',w:700}); GA=g; }
+  const e=eo3(ramp(lt,4.2,5)); text('Pick the mapping that answers your question.',800,760,40,al(SIG,e),{a:'c',w:800});
+  text('Order the dimensions with care: a different arrangement can lead to a different conclusion.',800,808,21,al(TH.mute,eo3(ramp(lt,5.2,5.8))),{a:'c',w:500});
+}
+
+/* ============================== timeline + render ============================== */
+const scenes=[]; const sc=(s,e,draw,sfx)=>scenes.push({s,e,draw,sfx:sfx||[]});
+{ let a;
+a=[[.2,'whoosh'],[1.6,'sweep'],[1.7,'riser',{d:1.8}],[3.6,'chime'],[3.8,'pop'],[4,'pop'],[4.2,'pop']]; ticks(a,20,.3,.07,'tick'); sc(0,6,sTitle,a);
+a=[[0,'whoosh'],[.8,'pop'],[3.2,'sweep'],[3.4,'glitch'],[5.8,'ping',{f:1319}]]; ticks(a,14,1.4,.12,'tick'); sc(6,16,sMatrix,a);
+a=[[0,'whoosh'],[.8,'sweep'],[1.6,'pop'],[1.8,'pop'],[2,'pop'],[2.8,'chime']]; ticks(a,16,2.6,.22,'tick2'); sc(16,27,sSplom,a);
+a=[[0,'whoosh'],[.5,'sweep'],[3,'ping',{f:880}],[5.6,'ping',{f:1047}],[8.6,'ping',{f:1319}],[8.7,'whoosh',{d:.8}],[11,'chime']]; sc(27,41,sEncode,a);
+a=[[0,'whoosh'],[.8,'sweep'],[4.6,'whoosh',{d:1.2}],[7.4,'pop'],[7.6,'sweep'],[8.2,'chime']]; sc(41,52,sParallel,a);
+a=[[0,'whoosh']]; for(let i=0;i<15;i++) a.push([.5+Math.floor(i/5)*.3+(i%5)*.12,'tick2']); a.push([4,'chime']); sc(52,60,sGlyph,a);
+a=[[0,'whoosh'],[.5,'sweep'],[2.4,'riser',{d:1.8}],[4.4,'impact',{v:.35}],[4.5,'chime']]; for(let k=0;k<6;k++) a.push([5+k*.15,'tick2']); sc(60,71,sPCA,a);
+a=[[0,'whoosh']]; ticks(a,23,1.4,.2,'tick'); a.push([6.4,'chime'],[6.5,'sweep']); sc(71,80,sDendro,a);
+a=[[0,'crash'],[.1,'chime']]; for(let i=0;i<4;i++) a.push([.4+i*.35,'pop']); a.push([2,'sweep'],[4.2,'impact',{v:.35}],[4.3,'chime']); sc(80,90.0001,sSum,a); }
+function fit(){
+  const dpr=Math.min(window.devicePixelRatio||1,2), cw=Math.max(2,Math.floor(innerWidth*dpr)), ch=Math.max(2,Math.floor(innerHeight*dpr));
+  if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch;}
+  const s=Math.min(cw/W,ch/H); VP.w=Math.floor(W*s);VP.h=Math.floor(H*s);VP.x=Math.floor((cw-VP.w)/2);VP.y=Math.floor((ch-VP.h)/2);
+}
+function render(t){
+  fit(); themeAt(t);
+  gl.disable(gl.SCISSOR_TEST); gl.viewport(0,0,cv.width,cv.height); gl.clearColor(TH.c0[0]*.85,TH.c0[1]*.85,TH.c0[2]*.85,1); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.viewport(VP.x,VP.y,VP.w,VP.h); gl.disable(gl.BLEND);
+  gl.useProgram(BG); gl.uniform3f(uC0,TH.c0[0],TH.c0[1],TH.c0[2]); gl.uniform3f(uC1,TH.c1[0],TH.c1[1],TH.c1[2]); gl.uniform1f(uTime,t); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  gl.useProgram(PR); gl.uniform2f(uRes,W,H); gl.uniform1i(uTex,0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,whiteTex); gl.bindVertexArray(vao);
+  nv=0; GA=1;
+  let s=scenes[scenes.length-1]; for(const q of scenes) if(t<q.e){s=q;break;}
+  s.draw(t-s.s); flush(); GA=1; nv=0; rect(0,H-5,W*clamp(t/DUR),5,al(SIG,.95)); flush();
+}
+/* ============================== audio (Web Audio API) ============================== */
+let A=null;
+function mtof(m){return 440*Math.pow(2,(m-69)/12);}
+function initAudio(){
+  const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const comp=ctx.createDynamicsCompressor(); comp.threshold.value=-17; comp.knee.value=12; comp.ratio.value=3.2; comp.attack.value=.006; comp.release.value=.24;
+  const master=ctx.createGain(); master.gain.value=0; comp.connect(master); master.connect(ctx.destination);
+  const dry=ctx.createGain(); dry.connect(comp);
+  const revIn=ctx.createGain(), conv=ctx.createConvolver(), revOut=ctx.createGain(); revOut.gain.value=.55;
+  const len=Math.floor(ctx.sampleRate*2.8), ir=ctx.createBuffer(2,len,ctx.sampleRate);
+  for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.7);}
+  conv.buffer=ir; revIn.connect(conv); conv.connect(revOut); revOut.connect(comp);
+  const dlyIn=ctx.createGain(), dl=ctx.createDelay(1), fb=ctx.createGain(), dlp=ctx.createBiquadFilter(), dOut=ctx.createGain();
+  dl.delayTime.value=.375; fb.gain.value=.34; dlp.type='lowpass'; dlp.frequency.value=2600; dOut.gain.value=.45;
+  dlyIn.connect(dl); dl.connect(dlp); dlp.connect(fb); fb.connect(dl); dlp.connect(dOut); dOut.connect(comp); dOut.connect(revIn);
+  const nb=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate), nd=nb.getChannelData(0); for(let i=0;i<nd.length;i++) nd[i]=Math.random()*2-1;
+  return {ctx,dry,revIn,dlyIn,noise:nb,master,ev:[],i:0,t0:0,timer:0};
+}
+function env(g,T,a,hold,vol,r,pl){
+  g.gain.setValueAtTime(.0001,T); g.gain.linearRampToValueAtTime(vol,T+a);
+  if(pl) g.gain.exponentialRampToValueAtTime(.0001,T+Math.max(hold,a+.01));
+  else { g.gain.setValueAtTime(vol,T+Math.max(a,hold)); g.gain.exponentialRampToValueAtTime(.0001,T+Math.max(a,hold)+r); }
+}
+function send(g,rv,dl){
+  if(rv>0){const s=A.ctx.createGain(); s.gain.value=rv; g.connect(s); s.connect(A.revIn);}
+  if(dl>0){const s=A.ctx.createGain(); s.gain.value=dl; g.connect(s); s.connect(A.dlyIn);}
+}
+function voice(T,dur,f,o){
+  o=o||{}; const c=A.ctx, vol=o.vol===undefined?.1:o.vol, a=o.a||.01, r=o.r||.2, pl=!!o.pl;
+  const g=c.createGain(); env(g,T,a,dur,vol,r,pl); let head=g;
+  if(o.lp){const fl=c.createBiquadFilter(); fl.type='lowpass'; fl.Q.value=o.q||.7;
+    if(o.lpS){fl.frequency.setValueAtTime(o.lpS,T); fl.frequency.exponentialRampToValueAtTime(o.lp,T+(o.lpT||.2));} else fl.frequency.value=o.lp; fl.connect(g); head=fl;}
+  const end=T+(pl?dur:dur+r)+.08;
+  for(const d of (o.det?[-o.det,o.det]:[0])){const os=c.createOscillator(); os.type=o.type||'sine'; os.frequency.value=f; os.detune.value=d; os.connect(head); os.start(T); os.stop(end);}
+  g.connect(A.dry); send(g,o.rv||0,o.dl||0);
+}
+function glide(T,dur,f0,f1,o){
+  o=o||{}; const c=A.ctx, os=c.createOscillator(), g=c.createGain(), r=o.r||.05;
+  os.type=o.type||'sine'; os.frequency.setValueAtTime(f0,T); os.frequency.exponentialRampToValueAtTime(f1,T+dur);
+  env(g,T,o.a||.005,dur,o.vol===undefined?.2:o.vol,r,!o.hold); os.connect(g); g.connect(A.dry); send(g,o.rv||0,o.dl||0); os.start(T); os.stop(T+dur+r+.08);
+}
+function nz(T,total,o){
+  o=o||{}; const c=A.ctx, f0=o.f0||1000, f1=o.f1||f0, vol=o.vol===undefined?.2:o.vol, a=o.a||.005, r=o.r||.05;
+  const s=c.createBufferSource(); s.buffer=A.noise; s.loop=true;
+  const fl=c.createBiquadFilter(); fl.type=o.type||'bandpass'; fl.Q.value=o.q||1; fl.frequency.setValueAtTime(f0,T); if(f1!==f0) fl.frequency.exponentialRampToValueAtTime(f1,T+total);
+  const g=c.createGain(); env(g,T,a,Math.max(a,total-r),vol,r,false); s.connect(fl); fl.connect(g); g.connect(A.dry); send(g,o.rv||0,0);
+  s.start(T,Math.random()*1.5); s.stop(T+total+.08);
+}
+function bell(T,f,v,dur){
+  const c=A.ctx, car=c.createOscillator(), mod=c.createOscillator(), mg=c.createGain(), g=c.createGain();
+  car.frequency.value=f; mod.frequency.value=f*3.5; mg.gain.setValueAtTime(f*1.5,T); mg.gain.exponentialRampToValueAtTime(f*.02,T+dur*.6);
+  mod.connect(mg); mg.connect(car.frequency); car.connect(g);
+  g.gain.setValueAtTime(.0001,T); g.gain.linearRampToValueAtTime(v,T+.004); g.gain.exponentialRampToValueAtTime(.0001,T+dur);
+  g.connect(A.dry); send(g,.55,.4); car.start(T); mod.start(T); car.stop(T+dur+.08); mod.stop(T+dur+.08);
+}
+function kick(T,v){ glide(T,.4,140,44,{vol:v,r:.05}); nz(T,.02,{type:'highpass',f0:3000,vol:v*.12,a:.001,r:.015}); }
+function hat(T,v){ nz(T,.06,{type:'highpass',f0:7500,vol:v,a:.001,r:.045}); }
+function clap(T,v){ nz(T,.14,{type:'bandpass',f0:1700,q:.9,vol:v,a:.001,r:.12,rv:.35}); nz(T+.013,.1,{type:'bandpass',f0:2200,q:.9,vol:v*.7,a:.001,r:.08,rv:.35}); }
+function pad(T,len,notes,root,cut){
+  notes.forEach(n=>voice(T,len,mtof(n),{type:'sawtooth',vol:.022,a:.9,r:1.4,lp:cut,det:8,rv:.6}));
+  voice(T,len,mtof(root),{type:'sine',vol:.11,a:.5,r:.8}); voice(T,len,mtof(root+12),{type:'triangle',vol:.03,a:.6,r:.8,lp:900});
+}
+const SFX={
+ whoosh:(T,o)=>{const d=o.d||.7,up=o.up!==false; nz(T,d,{f0:up?250:5200,f1:up?5200:250,q:1.1,vol:o.v||.2,a:d*.6,r:d*.4,rv:.3});},
+ tick:T=>voice(T,.035,2400,{type:'square',vol:.026,a:.001,pl:true}),
+ tick2:T=>{voice(T,.07,1560,{type:'triangle',vol:.08,a:.002,pl:true,rv:.15}); voice(T+.045,.09,2340,{type:'sine',vol:.05,a:.002,pl:true,rv:.2});},
+ pop:T=>glide(T,.12,420,900,{vol:.12,rv:.15}),
+ thunk:T=>{glide(T,.26,190,58,{vol:.5}); nz(T,.12,{type:'lowpass',f0:500,vol:.14,a:.002,r:.1});},
+ chime:T=>{[1046.5,1318.5,1568,2093].forEach((f,i)=>bell(T+i*.07,f,.08,1.6));},
+ sweep:T=>{nz(T,.55,{f0:300,f1:3400,q:2,vol:.1,a:.35,r:.2,rv:.3}); glide(T,.5,330,1320,{vol:.05,rv:.3});},
+ impact:(T,o)=>{glide(T,.9,96,30,{vol:o.v||.7,r:.2}); nz(T,.9,{type:'lowpass',f0:1200,f1:120,vol:.3,a:.002,r:.6,rv:.5});},
+ riser:(T,o)=>{const d=o.d||1.5; nz(T,d,{f0:300,f1:9000,q:.9,vol:.15,a:d*.92,r:d*.08,rv:.3}); glide(T,d,180,1400,{type:'sawtooth',vol:.028,hold:true,a:d*.8,r:.05,rv:.3});},
+ buzz:(T,o)=>{const d=o.d||.5; voice(T,d,116,{type:'sawtooth',vol:.045,lp:1100,det:30,a:.02,r:.12}); voice(T,d,123.5,{type:'square',vol:.026,lp:800,a:.02,r:.1});},
+ clang:(T,o)=>{[1,2.76,5.4,8.93].forEach((r,i)=>voice(T,.9,(o.f||200)*r,{type:'sine',vol:.11/(i+1),pl:true,a:.002,rv:.3}));},
+ ping:(T,o)=>voice(T,.7,o.f||1760,{type:'sine',vol:.08,pl:true,a:.002,rv:.4,dl:.3}),
+ glitch:T=>{for(let i=0;i<7;i++) nz(T+i*.035,.03,{type:'bandpass',f0:900+hs(i)*5000,q:4,vol:.09,a:.001,r:.02});},
+ crash:T=>nz(T,3,{type:'highpass',f0:4500,vol:.11,a:.003,r:2.6,rv:.5}),
+ snare:(T,o)=>{nz(T,.16,{type:'bandpass',f0:1900,q:.7,vol:o.v||.1,a:.001,r:.13,rv:.2}); glide(T,.08,240,150,{vol:(o.v||.1)*.7});}
+};
+
+
+/* ---- extra instruments ---- */
+function marimba(T,f,v){ voice(T,.4,f,{type:'sine',vol:v,a:.002,pl:true,rv:.25,dl:.22}); voice(T,.12,f*4,{type:'sine',vol:v*.22,a:.001,pl:true}); }
+SFX.yes=T=>{ voice(T,.14,1318,{type:'sine',vol:.08,a:.002,pl:true,rv:.2}); voice(T+.07,.22,1760,{type:'sine',vol:.08,a:.002,pl:true,rv:.25}); };
+/* ---- score: 120 BPM grid; Am9 - Fmaj7 - Cmaj7 - G6 ---- */
+const CHD=[{r:34,p:[53,57,62],a:[65,69,70,74]},{r:31,p:[50,55,58],a:[62,65,67,70]},{r:39,p:[51,55,58],a:[63,67,70,75]},{r:41,p:[53,57,60],a:[65,69,72,77]}];
+const chordAt=t=>CHD[Math.floor(t/2)%4];
+function buildEvents(){
+  const ev=[], at=(t,f)=>ev.push([t,f]);
+  for(let b=0;b<44;b++){ const tb=b*2, c=chordAt(tb), cut=520+1500*ramp(tb,0,60); at(tb,T=>pad(T,2.35,c.p,c.r,cut)); }
+  at(88,T=>{ pad(T,5.6,[53,57,62,65],34,2400); [65,69,70,74,77].forEach((n,i)=>bell(T+i*.12,mtof(n),.08,3.6)); });
+  [1,2.5,4,5.5].forEach(t=>at(t,T=>bell(T,mtof(chordAt(t).a[Math.floor(t)%4]+12),.05,2.4)));
+  const PAT=[0,2,1,3,2,1,3,2];
+  for(let t=7;t<88;t+=.5){ const k=Math.round(t*2), c=chordAt(t), n=c.a[PAT[k%8]], vol=t<6?.04:(t>=80?.035:.05); at(t,T=>marimba(T,mtof(n),vol)); if(t>=6&&t<80&&k%4===1) at(t+.25,T=>marimba(T,mtof(c.a[(k+2)%4]+12),.035)); }
+  for(let b=8;b<42;b++){ const c=chordAt(b*2), tb=b*2; [[0,c.r],[.5,c.r+12],[1,c.r+7],[1.5,c.r+12]].forEach(([o,n])=>{ if(tb+o>=16&&tb+o<80) at(tb+o,T=>voice(T,.35,mtof(n),{type:'sawtooth',vol:.09,a:.005,r:.08,lp:430})); }); }
+  for(let k=12;k<166;k++){ const t=k*.5;
+    if(t>=6&&t<80) at(t+.25,T=>hat(T,t<16?.03:.06));
+    if(t>=16&&t<80) at(t,T=>kick(T,.42));
+    if(t>=27&&t<80&&k%2===1) at(t,T=>clap(T,.11)); }
+  [[5.5,4],[15.5,4],[26.5,4],[40.5,4],[51.5,4],[59.5,4],[70.5,4],[79.5,6]].forEach(([t0,n])=>{ for(let i=0;i<n;i++) at(t0+i*.125,T=>SFX.snare(T,{v:.04+.08*i/n})); });
+  for(let b=40;b<45;b++){ const c=chordAt(b*2); at(b*2,T=>bell(T,mtof(c.a[3]+12),.055,2)); at(b*2+1,T=>bell(T,mtof(c.a[1]+12),.045,1.6)); }
+  for(const s of scenes) for(const e of s.sfx) at(s.s+e[0],T=>SFX[e[1]](T,e[2]||{}));
+  ev.sort((a,b)=>a[0]-b[0]); return ev;
+}
+function sched(){
+  if(!A) return; const now=A.ctx.currentTime-A.t0;
+  while(A.i<A.ev.length&&A.ev[A.i][0]<now+2){ const e=A.ev[A.i++]; if(e[0]>=now-.3){ try{e[1](A.t0+e[0]);}catch(err){} } }
+}
+/* ============================== playback control ============================== */
+let state='idle', perfT0=0, perfPause=0, err=false;
+function nowT(){
+  if(state==='idle') return 3+((performance.now()/1000)%2.2);
+  if(A) return Math.max(0,A.ctx.currentTime-A.t0);
+  return state==='paused'?perfPause:Math.max(0,(performance.now()-perfT0)/1000);
+}
+function stopAudio(){ if(A){clearInterval(A.timer); try{A.ctx.close();}catch(e){} A=null;} }
+function start(){
+  stopAudio(); $('start').hidden=true; $('replay').hidden=true; $('paused').hidden=true;
+  try{
+    A=initAudio(); const c=A.ctx; if(c.state==='suspended') c.resume();
+    A.t0=c.currentTime+.2; A.ev=buildEvents(); A.i=0;
+    A.master.gain.setValueAtTime(0,A.t0); A.master.gain.linearRampToValueAtTime(.85,A.t0+1.2);
+    A.master.gain.setValueAtTime(.85,A.t0+87); A.master.gain.linearRampToValueAtTime(0,A.t0+93);
+    A.timer=setInterval(sched,100); sched();
+  }catch(e){ A=null; perfT0=performance.now(); }
+  if(!A) perfT0=performance.now();
+  state='play';
+}
+function togglePause(){
+  if(state==='play'){ if(A) A.ctx.suspend(); else perfPause=nowT(); state='paused'; $('paused').hidden=false; }
+  else if(state==='paused'){ if(A) A.ctx.resume(); else perfT0=performance.now()-perfPause*1000; state='play'; $('paused').hidden=true; }
+}
+$('play').addEventListener('click',start);
+$('replay').addEventListener('click',start);
+cv.addEventListener('click',()=>{ if(state==='play'||state==='paused') togglePause(); else if(state==='idle') start(); });
+addEventListener('keydown',e=>{
+  if(e.code==='Space'){ e.preventDefault(); if(state==='idle') start(); else togglePause(); }
+  else if(e.key==='r'||e.key==='R'){ if(state!=='idle') start(); }
+  else if(e.key==='f'||e.key==='F'){ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen(); }
+});
+function frame(){
+  requestAnimationFrame(frame);
+  const t=nowT();
+  if(state==='play'&&t>=DUR+.4){ state='end'; $('replay').hidden=false; }
+  try{ render(Math.min(t,DUR)); }catch(e){ if(!err){err=true; console.error(e);} }
+}
+requestAnimationFrame(frame);
+window.__film={render,scenes,DUR,setState:s=>{state=s;}};
+})();
+</script>
+</body>
+</html>

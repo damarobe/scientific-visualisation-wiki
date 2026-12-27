@@ -1,0 +1,77 @@
+Research communication and course design
+1–4|Start with the scientific question|A figure makes a specific reading task possible. Before choosing a chart, write the sentence a reader should be able to verify. “Compare the spread of measurement errors across instruments” requires information about distributions. A table of group means cannot answer that question. A reader who needs an individual measurement may instead need a table or a labelled point.
+5–6|Build an assessable argument|The report connects three pieces of evidence. Explain the visualization method and its assumptions, implement it on data, then evaluate what the result allows a reader to conclude. The seminar asks you to defend those choices. Choose a subject for which you can show how a plausible alternative encoding would change the reading task.
+7–11|Plan a design critique|Record units, observational scale, audience and expected comparisons before plotting. Ask a colleague to read an unfamiliar version without your caption, then compare their interpretation with your intended claim. Revise the caption or encoding where these differ. The lecture reading list offers starting points for the theoretical part of the report.
+Reading task|The operation a reader must perform to answer a question from a display.
+Visual hierarchy|Differences in prominence that guide attention among elements.
+1,2,8
+Compare precise values|Change the separation between two observations. Read the values and compare their distance on the common scale.|Which encoding supports a direct difference estimate?|Position on a shared axis|Unordered hue|Shared coordinates give both marks the same origin and unit.
+---
+Visual variables and perceptual grouping
+1–10|Move from observations to marks|Choose an entity, assign one mark to each observation and specify how attributes control visible properties. Two figures can contain identical measurements while supporting different inferences. Use the motivating examples to identify the comparison each design makes easy and the information it hides.
+11–31|Match the measurement scale|Hue and shape can distinguish groups. Lightness and size can express order, but estimating a numerical ratio from an area is demanding. For circular marks whose area represents v, use radius proportional to √v. Mapping the radius directly to v makes a doubling appear as a fourfold increase in area. Inspect the lecture’s encoding exercises before combining several channels.
+32–43|Predict grouping before adding labels|The visual system groups nearby marks and similar marks. A connecting line gives an even more explicit cue that observations belong together. In a repeated-measures experiment, connecting observations within a participant asserts an identity across conditions. Connecting different participants can suggest a trajectory that nobody followed.
+44–55|Balance emphasis and economy|Use a focal point to direct the reader toward the evidence for the claim. Consistent spacing and alignment make groups easier to compare. Remove detail only after checking whether it carries scale, uncertainty or identity. When proximity and colour imply conflicting groups, decide which relationship the reader needs first.
+Visual variable|A property of a mark, such as position, area or hue, controlled by an attribute.
+Proximity|The tendency to perceive nearby marks as belonging together.
+1,4,8
+Encode magnitude by area|Increase the value assigned to the right circle. Compare its radius and area with the reference circle.|A fourfold value requires which radius multiplier?|Two|Four|Area is πr², so doubling radius quadruples area.
+---
+Data types and analytical transformations
+1–13|Identify what was measured|A nominal label identifies a class, an ordinal value locates an observation in a ranking, and a quantitative measurement supports differences in a specified unit. A numerical identifier remains categorical. Record this distinction before calculating summaries or assigning positions on an axis.
+14–23|Respect the structure of the observations|A spatial data set contains location, a relational data set contains links, and a temporal data set contains an ordering in time. Flattening any of these into a list can discard the relationship of interest. For example, a histogram of daily temperatures describes their distribution but cannot locate a cold spell.
+24–38|Follow the transformation pipeline|Filtering restricts which records participate. Aggregation groups records and computes a statistic. Drilldown exposes finer groups, whereas rollup combines them. To compute a pooled mean from group means, weight each by its group count. Averaging the means equally answers a different question when group sizes differ.
+39–47|Choose a display after transformation|A time slice isolates an interval. Keep the same aggregation rule across slices before comparing them. Use a table for exact lookup and a chart when the reader must see a pattern across records. Document the subset, grouping keys and units in the caption so that another analyst can reproduce the view.
+Aggregation|Replacement of a group of records by one or more summaries.
+Drilldown|Navigation from a coarser summary to its finer constituent groups.
+1,5,7
+Follow a running mean|Add one observation at a time. Predict the next mean before advancing and compare it with the newest value.|Can the mean fall when the next observation is positive?|Yes|No|The mean falls whenever the new value lies below the previous mean.
+---
+Colour perception and colour mapping
+1–15|Distinguish stimulus from perception|RGB specifies display primaries. Equal numerical increments in RGB need not appear equally different. Surrounding colours also change the apparent contrast of a patch. When a distinction matters, provide another cue such as a label, line pattern or boundary and inspect the figure in grayscale.
+16–29|Use hue and lightness deliberately|Different hues help identify categories, while ordered lightness can communicate increasing magnitude. A palette that looks harmonious may still conceal the order of its values. Check the marks at their final print size and inspect pairs that touch or overlap.
+30–38|Define the mapping domain|A sequential scale orders values from one end to the other. A diverging scale gives visual prominence to a meaningful reference such as zero anomaly. A cyclic scale joins its ends, for example at midnight. For linear normalization use t=(x−a)/(b−a) with b>a. Specify the treatment of out-of-range values and missing data separately.
+39–51|Audit the legend|Pseudo-colour converts a scalar field into colour. Density slicing groups intervals into bands and can create artificial boundaries at thresholds. Compare the continuous field with its sliced representation. Preserve the legend and the normalization when comparing panels across experiments.
+Normalization|Transformation from a measurement domain to the coordinate used to sample a scale.
+Diverging scale|A colour mapping with two ordered directions around a meaningful reference.
+2,5,8
+Inspect density slicing|Increase the number of colour bands and follow the labelled ramp. Identify jumps that exist only in the colour encoding.|Does a band boundary prove a discontinuity in the field?|No|Yes|Quantization creates a boundary even on a continuously increasing ramp.
+---
+Large data and display resolution
+1–16|Identify the bottleneck|Data volume, diversity and rate of change create different demands. A faster renderer can draw many overlapping marks without revealing their multiplicity. First decide whether the task requires individual records, local density, rare events or a temporal trend.
+17–24|Reduce data with a stated invariant|Sampling retains individual records but can omit rare cases. Binning retains counts at a chosen resolution but loses within-bin locations. For counts c_j computed on a complete disjoint partition, the sum of c_j equals the number of included observations. Verify this invariant whenever changing the grid.
+25–32|Read dense displays|Jitter separates coincident marks by displacing them. It can imply spurious precision unless the displacement is explained. Transparency can reveal overlap until the display saturates. A density view instead measures how many observations fall in a region and needs a legend for that statistic.
+33–40|Scale computation and interaction together|A space–time cube aggregates events in both location and time. Dask partitions computation, while raster aggregation tools such as Datashader reduce many records to display pixels. Choose the grid from the question and viewing scale. When zooming, recompute or retrieve a finer level so that details can emerge.
+Binning|Assignment of observations to disjoint intervals or cells for summary.
+Level of detail|A representation whose resolution is chosen for the current scale or task.
+3,6,7
+Rebin a fixed sample|Change the number of bins. Look for an apparent peak that disappears at coarse resolution and verify that the total stays fixed.|Which quantity survives every rebinning here?|Total count|Tallest bin height|Every sample belongs to exactly one bin.
+---
+Animation and temporal correspondence
+1–8|Choose a temporal task|Animation is useful when motion or continuity is itself evidence. Comparing two distant states places demands on memory. A pair of aligned static views can help with that comparison. Let the reader pause, repeat and inspect individual states before interpreting a change.
+9–14|Preserve identity across frames|Morphing requires a correspondence between marks. Match by entity identity before interpolating position. Panning moves the viewing window and zooming changes scale. When camera motion and data motion occur together, give a stable reference so the viewer can distinguish them.
+15–30|Construct frames from data|A renderer needs an initial state, an update rule and a mapping from time to frame. For normalized time t, linear interpolation gives p(t)=(1−t)p₀+tp₁. Interpolated frames describe a design assumption between observations. They provide no independent evidence of the intervening trajectory.
+31–45|Evaluate playback|A transition can preserve object identity during reordering, but excessive speed can hide a crossing. Freeze before and after the crossing and compare values. A static companion view or frame-by-frame control lets the reader recover changes missed during playback.
+Interpolation|Estimation of intermediate values from specified endpoints and a rule.
+Object constancy|Perception of the same entity across changes in a display.
+2,5,7
+Trace a moving observation|Step through a linear transition and predict the horizontal coordinate halfway through.|What does the midpoint show?|An interpolated estimate|A newly observed measurement|Only the endpoints are observations in this example.
+---
+Multivariate observations and massive time series
+1–15|Coordinate multiple views|A scatterplot matrix shows pairs of variables. Each point can recur in several panels, so keep its identity available when interpreting clusters. Parallel coordinates instead map each observation to a polyline through attribute axes. Both axis order and scaling influence the visible patterns.
+16–32|Project and reduce dimensionality|Size, hue and position can encode additional variables, but readers cannot compare all channels with equal precision. PCA projects centred observations onto orthogonal directions of maximal variance. Standardization changes the relative weight of variables. Report preprocessing and retained variance before interpreting a two-dimensional view.
+33–40|Preserve events as resolution changes|A plot may contain many more samples than horizontal pixels. Uniform subsampling can miss a short excursion entirely. For each visible time interval, retain its minimum and maximum to preserve the observed range. An envelope loses the order of observations inside the interval.
+41–50|Interpret ensembles and anomalies|Differentiate variation across series from uncertainty about a single estimate. Interactive overview and detail views can connect an apparent anomaly to the records behind it. Keep scale, window width and units visible when selecting a time interval for closer inspection.
+Parallel coordinates|A multivariate display using an ordered set of axes joined by observation-specific polylines.
+Extrema envelope|The minimum and maximum observed in each display interval.
+3,5,6
+Find a short-lived spike|Change the aggregation window and compare the maximum with the mean. Identify which summary preserves the height of a one-sample event.|Does the envelope preserve event order within a bin?|No|Yes|Its two endpoints are values, without timestamps for their occurrence.
+---
+Visualization antipatterns and peer review
+1–11|Diagnose the failed task|Review a figure by attempting its intended reading task. In a spaghetti plot, following one trajectory through crossings may be impossible even if all observations are present. Highlight a selected series, facet by group or summarize the ensemble according to the question.
+12–27|Inspect geometry and colour|Perspective makes a two-dimensional comparison depend on depth and viewpoint. A rainbow map can suggest boundaries unrelated to the data. A truncated bar axis changes the apparent ratio of lengths. Locate the exact graphical mechanism before proposing an alternative.
+28–39|Make a critique reproducible|State the intended inference, point to the mark or scale that impedes it, and propose a concrete change. Keep the underlying values fixed while comparing designs. Finally, ask whether the replacement introduces a new loss, such as hiding individual variability behind a mean.
+Overplotting|Occlusion or saturation caused when many marks occupy the same region.
+Baseline|The reference coordinate from which a plotted extent is measured.
+2,4,7
+Audit a truncated bar axis|Raise the common baseline while keeping both measurements fixed. Compare the displayed length ratio with the value ratio.|Which operation changes as the baseline rises?|Ratio of bar lengths|Difference between the two data values|The displayed lengths subtract a common offset before taking their ratio.

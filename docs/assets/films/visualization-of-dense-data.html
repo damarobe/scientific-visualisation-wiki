@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Visualization of Dense Data</title>
+<style>
+:root{
+  --bg:#07090c; --ink:#eef1f5; --mute:#9aa6b6; --blue:#1a86d6; --blue-d:#0f6fbd;
+  --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
+  box-sizing:border-box; padding-top:var(--sat); padding-bottom:var(--sab);
+}
+:root:not([data-theme="light"]){color-scheme:dark}
+*,*::before,*::after{box-sizing:inherit}
+html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;
+  font-family:Inter,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;color:var(--ink)}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+#ui{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#start{pointer-events:auto;max-width:min(680px,88vw);text-align:left;padding:34px 38px 30px;border-radius:18px;
+  background:rgba(8,11,16,.82);border:1px solid rgba(255,255,255,.10);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#start .k{margin:0 0 10px;font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--mute)}
+#start h1{margin:0 0 10px;font-size:clamp(26px,4.6vw,44px);line-height:1.08;font-weight:800;letter-spacing:-.015em}
+#start .s{margin:0 0 24px;font-size:clamp(14px,1.8vw,17px);line-height:1.5;color:#c3ccd9}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;color:#fff;background:var(--blue-d);
+  padding:13px 22px;font-weight:700;font-size:16px;pointer-events:auto}
+button:hover{background:var(--blue)}
+button:focus-visible{outline:3px solid #9fd0ff;outline-offset:3px}
+#start .h{margin:16px 0 0;font-size:12.5px;color:var(--mute)}
+#replay{position:fixed;left:50%;bottom:calc(28px + var(--sab));transform:translateX(-50%)}
+#paused{position:fixed;left:50%;top:calc(18px + var(--sat));transform:translateX(-50%);padding:8px 16px;border-radius:999px;
+  background:rgba(8,11,16,.78);font-size:13px;font-weight:600;color:#dbe4ef;border:1px solid rgba(255,255,255,.12)}
+#nogl{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:18px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Animated film on visualizing dense data: overplotting, transparency, jitter, hexagonal binning, density curves and contours, density line charts and edge bundling"></canvas>
+<div id="ui">
+  <div id="start">
+    <p class="k">When points pile up · 90-second film</p>
+    <h1>Visualization of Dense Data</h1>
+    <p class="s">When points pile up: transparency, jitter, hexagonal bins, density curves and contours, density line charts and edge bundling, with real examples. Rendered live in WebGL2 with a generated score.</p>
+    <button id="play" type="button">Play with sound</button>
+    <p class="h">Click or Space to pause · R to replay · F for fullscreen</p>
+  </div>
+  <button id="replay" type="button" hidden>Replay</button>
+  <div id="paused" hidden>Paused — click or press Space to resume</div>
+</div>
+<div id="nogl" hidden>This film needs a browser with WebGL2 support.</div>
+
+<script>
+(()=>{'use strict';
+const W=1600,H=900,DUR=90;
+const $=id=>document.getElementById(id);
+const cv=$('c');
+const gl=cv.getContext('webgl2',{antialias:true,alpha:false});
+if(!gl){$('nogl').hidden=false;$('start').hidden=true;return;}
+
+/* ============================== math helpers ============================== */
+const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t, ramp=(t,a,b)=>clamp((t-a)/(b-a));
+const ss=x=>x*x*(3-2*x), eo3=x=>1-Math.pow(1-x,3);
+const eob=x=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+function rnd(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
+const hs=n=>{const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s)};
+
+/* ============================== palette ============================== */
+const C={ink:[.11,.12,.14,1],blue:[.055,.435,.74,1],blueD:[.03,.29,.52,1],gray:[.62,.63,.64,1],grayL:[.85,.85,.83,1],
+  grayD:[.38,.39,.41,1],red:[.78,.27,.2,1],card:[.985,.983,.97,1],white:[1,1,1,1],ice:[.78,.84,.92,1],blueL:[.5,.72,.9,1]};
+const al=(c,a)=>[c[0],c[1],c[2],(c[3]===undefined?1:c[3])*a];
+const mix=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t),lerp(a[3]===undefined?1:a[3],b[3]===undefined?1:b[3],t)];
+
+/* ============================== WebGL2 batch renderer ============================== */
+const VS=`#version 300 es
+layout(location=0) in vec2 a_pos;
+layout(location=1) in vec2 a_uv;
+layout(location=2) in vec4 a_col;
+layout(location=3) in vec4 a_p;
+uniform vec2 u_res;
+out vec2 v_uv; out vec4 v_col; flat out vec4 v_p;
+void main(){
+  vec2 c=a_pos/u_res*2.0-1.0; c.y=-c.y;
+  gl_Position=vec4(c,0.0,1.0);
+  v_uv=a_uv; v_col=a_col; v_p=a_p;
+}`;
+const FS=`#version 300 es
+precision highp float;
+in vec2 v_uv; in vec4 v_col; flat in vec4 v_p;
+uniform sampler2D u_tex;
+out vec4 o;
+void main(){
+  float m=v_p.x; float a=1.0;
+  if(m>0.5&&m<1.5){ a=texture(u_tex,v_uv).a; }
+  else if(m>1.5){
+    float d;
+    if(m<2.5) d=length(v_uv)-v_p.y;
+    else if(m<3.5) d=abs(length(v_uv)-(v_p.y-v_p.z*0.5))-v_p.z*0.5;
+    else { vec2 q=abs(v_uv)-vec2(v_p.y,v_p.z)+v_p.w; d=length(max(q,0.0))+min(max(q.x,q.y),0.0)-v_p.w; }
+    float aa=max(fwidth(d),1e-4)*0.75;
+    a=1.0-smoothstep(-aa,aa,d);
+  }
+  o=vec4(v_col.rgb,v_col.a*a);
+}`;
+const BGVS=`#version 300 es
+out vec2 v_uv;
+void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); v_uv=p; gl_Position=vec4(p*2.0-1.0,0.0,1.0); }`;
+const BGFS=`#version 300 es
+precision highp float;
+in vec2 v_uv; out vec4 o;
+uniform vec3 u_c0; uniform vec3 u_c1; uniform float u_time;
+float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+void main(){
+  vec2 q=v_uv-0.5; q.x*=1.7778; float r=length(q);
+  vec3 c=mix(u_c1,u_c0,clamp(v_uv.y,0.0,1.0));
+  c*=1.0-0.20*smoothstep(0.25,1.05,r);
+  vec2 g=floor(gl_FragCoord.xy/3.0);
+  c+=(h(g)-0.5)*0.024+(h(gl_FragCoord.xy+floor(u_time*20.0)*13.0)-0.5)*0.012;
+  o=vec4(c,1.0);
+}`;
+function compile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;}
+function program(vs,fs){const p=gl.createProgram();gl.attachShader(p,compile(gl.VERTEX_SHADER,vs));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));return p;}
+const PR=program(VS,FS), BG=program(BGVS,BGFS);
+const uRes=gl.getUniformLocation(PR,'u_res'), uTex=gl.getUniformLocation(PR,'u_tex');
+const uC0=gl.getUniformLocation(BG,'u_c0'), uC1=gl.getUniformLocation(BG,'u_c1'), uTime=gl.getUniformLocation(BG,'u_time');
+const MAXV=60000, buf=new Float32Array(MAXV*12);
+const vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+const vbo=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,vbo); gl.bufferData(gl.ARRAY_BUFFER,buf.byteLength,gl.DYNAMIC_DRAW);
+[[0,2,0],[1,2,8],[2,4,16],[3,4,32]].forEach(([l,n,o])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,48,o);});
+const emptyVao=gl.createVertexArray();
+const whiteTex=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,whiteTex);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+
+let nv=0, GA=1;
+const VP={x:0,y:0,w:1,h:1};
+const UV=new Float64Array(8);
+function flush(){
+  if(!nv) return;
+  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
+  gl.bufferSubData(gl.ARRAY_BUFFER,0,buf,0,nv*12);
+  gl.drawArrays(gl.TRIANGLES,0,nv); nv=0;
+}
+function V(x,y,u,v,r,g,b,a,m,p1,p2,p3){
+  const o=nv*12; buf[o]=x;buf[o+1]=y;buf[o+2]=u;buf[o+3]=v;buf[o+4]=r;buf[o+5]=g;buf[o+6]=b;buf[o+7]=a;buf[o+8]=m;buf[o+9]=p1;buf[o+10]=p2;buf[o+11]=p3; nv++;
+}
+function Q(ax,ay,bx,by,cx,cy,dx,dy,r,g,b,a,m,p1,p2,p3){
+  if(a<.003) return;
+  if(nv+6>MAXV) flush();
+  V(ax,ay,UV[0],UV[1],r,g,b,a,m,p1,p2,p3); V(bx,by,UV[2],UV[3],r,g,b,a,m,p1,p2,p3); V(cx,cy,UV[4],UV[5],r,g,b,a,m,p1,p2,p3);
+  V(ax,ay,UV[0],UV[1],r,g,b,a,m,p1,p2,p3); V(cx,cy,UV[4],UV[5],r,g,b,a,m,p1,p2,p3); V(dx,dy,UV[6],UV[7],r,g,b,a,m,p1,p2,p3);
+}
+const A_=c=>(c[3]===undefined?1:c[3])*GA;
+function setUV(a,b,c,d,e,f,g,h){UV[0]=a;UV[1]=b;UV[2]=c;UV[3]=d;UV[4]=e;UV[5]=f;UV[6]=g;UV[7]=h;}
+function rect(x,y,w,h,c){ if(w<=0||h<=0) return; Q(x,y,x+w,y,x+w,y+h,x,y+h,c[0],c[1],c[2],A_(c),0,0,0,0); }
+function circle(x,y,r,c){ if(r<=0) return; const e=r+2; setUV(-e,-e,e,-e,e,e,-e,e); Q(x-e,y-e,x+e,y-e,x+e,y+e,x-e,y+e,c[0],c[1],c[2],A_(c),2,r,0,0); }
+function ring(x,y,r,t,c){ if(r<=0) return; const e=r+2; setUV(-e,-e,e,-e,e,e,-e,e); Q(x-e,y-e,x+e,y-e,x+e,y+e,x-e,y+e,c[0],c[1],c[2],A_(c),3,r,t,0); }
+function rrect(x,y,w,h,rad,c){ if(w<=0||h<=0) return; const hw=w/2,hh=h/2,ex=hw+2,ey=hh+2,cx=x+hw,cy=y+hh; setUV(-ex,-ey,ex,-ey,ex,ey,-ex,ey);
+  Q(cx-ex,cy-ey,cx+ex,cy-ey,cx+ex,cy+ey,cx-ex,cy+ey,c[0],c[1],c[2],A_(c),4,hw,hh,Math.min(rad,hw,hh)); }
+function line(x1,y1,x2,y2,w,c){ const dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy); if(l<1e-4) return; const nx=-dy/l*w/2,ny=dx/l*w/2;
+  Q(x1+nx,y1+ny,x2+nx,y2+ny,x2-nx,y2-ny,x1-nx,y1-ny,c[0],c[1],c[2],A_(c),0,0,0,0); }
+function tri(ax,ay,bx,by,cx,cy,c){ Q(ax,ay,bx,by,cx,cy,cx,cy,c[0],c[1],c[2],A_(c),0,0,0,0); }
+function poly(p,w,c,round){ for(let i=0;i+3<p.length;i+=2) line(p[i],p[i+1],p[i+2],p[i+3],w,c);
+  if(round!==false&&A_(c)>.98&&w>2) for(let i=0;i<p.length;i+=2) circle(p[i],p[i+1],w/2,c); }
+function dashed(x1,y1,x2,y2,w,c,dash,gap,off){ const dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy); if(l<1) return; const ux=dx/l,uy=dy/l,pd=dash+gap;
+  for(let s=-(off%pd);s<l;s+=pd){const a=Math.max(0,s),b=Math.min(l,s+dash); if(b>a) line(x1+ux*a,y1+uy*a,x1+ux*b,y1+uy*b,w,c);} }
+function clip(x,y,w,h){ flush(); gl.enable(gl.SCISSOR_TEST); const sx=VP.w/W,sy=VP.h/H;
+  gl.scissor(Math.round(VP.x+x*sx),Math.round(VP.y+(H-(y+h))*sy),Math.max(0,Math.round(w*sx)),Math.max(0,Math.round(h*sy))); }
+function unclip(){ flush(); gl.disable(gl.SCISSOR_TEST); }
+
+/* ---- text: 2D-canvas glyph rasterisation (system fonts) uploaded as WebGL textures ---- */
+const FONT='Inter,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif';
+const SERIF='Georgia,"Times New Roman",Times,serif';
+const mctx=document.createElement('canvas').getContext('2d');
+const tcache=new Map();
+function tex(str,size,weight,font){
+  const key=weight+'|'+size+'|'+font+'|'+str; let t=tcache.get(key); if(t) return t;
+  const S=2,pad=8, c=document.createElement('canvas'), x=c.getContext('2d'), fs=weight+' '+(size*S)+'px '+font;
+  x.font=fs; const w=x.measureText(str).width;
+  c.width=Math.max(4,Math.ceil(w+pad*2*S)); c.height=Math.ceil(size*S*1.75);
+  x.font=fs; x.textBaseline='alphabetic'; x.fillStyle='#fff'; x.fillText(str,pad*S,size*S*1.3);
+  const tx=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,tx);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  t={tx,w:c.width/S,h:c.height/S,tw:w/S,pad,base:size*1.3}; tcache.set(key,t); return t;
+}
+function tw(str,size,weight,font){ mctx.font=(weight||500)+' '+size+'px '+(font||FONT); return mctx.measureText(str).width; }
+const wcache=new Map();
+function wrap(str,size,weight,maxW,font){
+  const key=size+'|'+weight+'|'+maxW+'|'+str; let r=wcache.get(key); if(r) return r;
+  mctx.font=weight+' '+size+'px '+(font||FONT); const words=str.split(' '); r=[]; let cur='';
+  for(const w of words){const t=cur?cur+' '+w:w; if(mctx.measureText(t).width>maxW&&cur){r.push(cur);cur=w;}else cur=t;}
+  if(cur) r.push(cur); wcache.set(key,r); return r;
+}
+function text(str,x,y,size,c,o){
+  o=o||{}; const al_=(c[3]===undefined?1:c[3])*GA; if(al_<.004) return;
+  const rev=o.rev===undefined?1:o.rev; if(rev<=0) return;
+  const T=tex(str,size,o.w||500,o.f||FONT), sc=o.sc||1;
+  const ox=o.a==='c'?-T.tw/2:o.a==='r'?-T.tw:0;
+  const x0=(ox-T.pad)*sc, x1=x0+T.w*sc*rev, y0=-T.base*sc, y1=y0+T.h*sc;
+  const cs=Math.cos(o.rot||0), sn=Math.sin(o.rot||0);
+  flush(); gl.bindTexture(gl.TEXTURE_2D,T.tx);
+  setUV(0,0,rev,0,rev,1,0,1);
+  Q(x+x0*cs-y0*sn,y+x0*sn+y0*cs, x+x1*cs-y0*sn,y+x1*sn+y0*cs, x+x1*cs-y1*sn,y+x1*sn+y1*cs, x+x0*cs-y1*sn,y+x0*sn+y1*cs, c[0],c[1],c[2],al_,1,0,0,0);
+  flush();
+}
+
+
+/* ============================== palette + era theme ============================== */
+const OCH=[.88,.48,.14,1], RUST=[.7,.26,.14,1], IND=[.2,.32,.62,1], TEA=[.13,.55,.5,1], PINK=[.88,.45,.48,1], YEL=[.94,.77,.28,1], SKY=[.34,.58,.84,1], BRN=[.36,.24,.14,1], REDC=[.8,.2,.18,1], CHAR=[.1,.08,.07,1];
+const RED=[.86,.2,.16,1], BLUE=[.1,.32,.72,1], GRN=[.1,.55,.38,1], ORG=[.95,.5,.1,1], PUR=[.5,.22,.6,1];
+const DATA=[.16,.42,.86,1], SIG=[.99,.76,.22,1], TEAL2=[.1,.62,.6,1], VIO=[.52,.34,.86,1], GOLD=[.96,.76,.22,1], GRY=[.55,.6,.68,1];
+const INK_D=[.95,.96,.98,1], MUT_D=[.62,.7,.8,1], INK_L=[.07,.1,.17,1], MUT_L=[.4,.45,.52,1];
+const TH={ink:INK_D,mute:MUT_D,axis:[1,1,1,.5],grid:[1,1,1,.1],card:[1,1,1,.07],edge:[1,1,1,.14],lum:0,dk:1,c0:[0,0,0],c1:[0,0,0]};
+const LB0=[.965,.955,.94], LB1=[.905,.89,.865], DB0=[.045,.05,.06], DB1=[.09,.1,.12];
+const ERAS=[[0,DB0,DB1]];
+const m3=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)];
+function themeAt(t){
+  let i=ERAS.length-1; while(i>0&&t<ERAS[i][0]-.4) i--;
+  let c0=ERAS[i][1], c1=ERAS[i][2];
+  if(i>0){ const b=ss(ramp(t,ERAS[i][0]-.4,ERAS[i][0]+.8)); c0=m3(ERAS[i-1][1],c0,b); c1=m3(ERAS[i-1][2],c1,b); }
+  const l=(c0[0]+c1[0])*.15+(c0[1]+c1[1])*.295+(c0[2]+c1[2])*.055, k=ss(ramp(l,.3,.5));
+  TH.c0=c0; TH.c1=c1; TH.lum=l; TH.dk=1-k;
+  TH.ink=mix(INK_D,INK_L,k); TH.mute=mix(MUT_D,MUT_L,k);
+  TH.axis=mix([1,1,1,.5],[.1,.1,.12,.7],k); TH.grid=mix([1,1,1,.1],[0,0,0,.09],k);
+  TH.card=mix([1,1,1,.06],[1,1,1,.75],k); TH.edge=mix([1,1,1,.12],[0,0,0,.13],k);
+}
+
+/* ============================== helpers ============================== */
+const MONO='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace';
+const IT='italic 500';
+const fade=(lt,D)=>ramp(lt,.15,.6)*ramp(D-lt,0,.45);
+const VIR=[[.267,.005,.329],[.231,.318,.545],[.128,.567,.551],[.369,.789,.383],[.993,.906,.144]];
+function vir(v,a){ v=clamp(v)*4; const i=Math.min(3,Math.floor(v)), t=v-i, p=VIR[i], q=VIR[i+1]; return [lerp(p[0],q[0],t),lerp(p[1],q[1],t),lerp(p[2],q[2],t),a===undefined?1:a]; }
+function head(lt,kick,h,d0){ d0=d0||.2; const e=eo3(ramp(lt,d0,d0+.6)), e2=eo3(ramp(lt,d0+.15,d0+.75));
+  circle(106,80,6,al(SIG,e)); text(kick,124,88,22,al(TH.mute,e),{w:700}); text(h,100,146+(1-e2)*22,54,al(TH.ink,e2),{w:800}); }
+function arc(cx,cy,r,a0,a1,w,c){ const n=Math.max(2,Math.ceil(Math.abs(a1-a0)*r/5)), p=[]; for(let i=0;i<=n;i++){const a=lerp(a0,a1,i/n); p.push(cx+r*Math.cos(a),cy+r*Math.sin(a));} poly(p,w,c); }
+function ell(cx,cy,rx,ry,w,c,n){ const p=[]; n=n||48; for(let i=0;i<=n;i++){const a=i/n*6.2832; p.push(cx+Math.cos(a)*rx,cy+Math.sin(a)*ry);} poly(p,w,c,false); }
+function fillArea(pts,base,c){ for(let i=0;i+3<pts.length;i+=2){ const x0=pts[i],y0=pts[i+1],x1=pts[i+2],y1=pts[i+3]; tri(x0,y0,x1,y1,x1,base,c); tri(x0,y0,x1,base,x0,base,c); } }
+function band(up,lo,c){ for(let i=0;i+3<up.length;i+=2){ tri(up[i],up[i+1],up[i+2],up[i+3],lo[i+2],lo[i+3],c); tri(up[i],up[i+1],lo[i+2],lo[i+3],lo[i],lo[i+1],c); } }
+function wedge(cx,cy,r,a0,a1,c){ if(r<=0.5) return; const n=Math.max(2,Math.ceil(Math.abs(a1-a0)/.12)); for(let i=0;i<n;i++){ const p=lerp(a0,a1,i/n), q=lerp(a0,a1,(i+1)/n); tri(cx,cy,cx+Math.cos(p)*r,cy+Math.sin(p)*r,cx+Math.cos(q)*r,cy+Math.sin(q)*r,c); } }
+function polyP(pts,p,w,c){ const n=pts.length/2-1; if(n<1||p<=0) return null; const L=[]; let tot=0; for(let i=0;i<n;i++){ const d=Math.hypot(pts[2*i+2]-pts[2*i],pts[2*i+3]-pts[2*i+1]); L.push(d); tot+=d; }
+  let rem=tot*clamp(p); const out=[pts[0],pts[1]]; for(let i=0;i<n&&rem>0;i++){ if(L[i]<1e-6) continue; const f=Math.min(1,rem/L[i]); out.push(lerp(pts[2*i],pts[2*i+2],f),lerp(pts[2*i+1],pts[2*i+3],f)); rem-=L[i]; }
+  if(out.length>=4) poly(out,w,c); return [out[out.length-2],out[out.length-1]]; }
+function ribbon(pts,ws,p,c){ const n=pts.length, lens=[0]; for(let i=1;i<n;i++) lens.push(lens[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+  const L=lens[n-1]*clamp(p); if(L<=0) return; const nor=pts.map((q,i)=>{ const a=pts[Math.max(0,i-1)], b=pts[Math.min(n-1,i+1)]; const dx=b[0]-a[0], dy=b[1]-a[1], l=Math.hypot(dx,dy)||1; return [-dy/l,dx/l]; });
+  for(let i=0;i<n-1&&lens[i]<L;i++){ const f=Math.min(1,(L-lens[i])/(lens[i+1]-lens[i])), x0=pts[i][0],y0=pts[i][1], x1=lerp(x0,pts[i+1][0],f), y1=lerp(y0,pts[i+1][1],f), w0=ws[i], w1=lerp(ws[i],ws[i+1],f);
+    const n0=nor[i], n1=[lerp(nor[i][0],nor[i+1][0],f),lerp(nor[i][1],nor[i+1][1],f)];
+    Q(x0+n0[0]*w0/2,y0+n0[1]*w0/2,x1+n1[0]*w1/2,y1+n1[1]*w1/2,x1-n1[0]*w1/2,y1-n1[1]*w1/2,x0-n0[0]*w0/2,y0-n0[1]*w0/2,c[0],c[1],c[2],A_(c),0,0,0,0); } }
+function chip(x,y,str,col,p,sz){ if(p<=0) return 0; sz=sz||22; const e=eo3(clamp(p)), w=tw(str,sz,700)+46, g0=GA, dy=(1-e)*10, h=sz+16; GA*=e;
+  rrect(x,y+dy,w,h,h/2,al(col,.2)); circle(x+21,y+h/2+dy,5,col); text(str,x+36,y+sz+3+dy,sz,TH.ink,{w:700}); GA=g0; return w; }
+let gaSave=1;
+function cardBegin(x,y,w,h,p){ const e=eo3(clamp(p)); gaSave=GA; GA*=e; if(e<=0) return 24; const dy=(1-e)*24;
+  rrect(x-2,y+dy+5,w+4,h,20,[0,0,0,TH.dk*.3+.05]); rrect(x,y+dy,w,h,18,TH.edge); rrect(x+1.5,y+dy+1.5,w-3,h-3,16.5,TH.card); return dy; }
+function cardEnd(){ GA=gaSave; }
+function ticks(arr,n,t0,dt,name,o){ for(let i=0;i<n;i++) arr.push([t0+i*dt,name,o]); return arr; }
+function wrapText(str,x,y,size,w,c,lh,o,p){ if(p!==undefined&&p<=0) return; const g0=GA; if(p!==undefined) GA*=eo3(clamp(p)); wrap(str,size,(o&&o.w)||500,w).forEach((l,k)=>text(l,x,y+k*(lh||size+8),size,c,o)); GA=g0; }
+function beat(lt,a,b){ return ramp(lt,a,a+.6)*(1-ramp(lt,b-.5,b+.3)); }
+
+
+/* ============================== path helpers ============================== */
+function pathLen(p){ let L=0; for(let i=0;i<p.length-2;i+=2) L+=Math.hypot(p[i+2]-p[i],p[i+3]-p[i+1]); return L; }
+function pathPt(p,u){ const n=p.length/2-1; let r=pathLen(p)*clamp(u); for(let i=0;i<n;i++){ const d=Math.hypot(p[2*i+2]-p[2*i],p[2*i+3]-p[2*i+1]); if(r<=d||i===n-1){ const f=d>0?Math.min(1,r/d):0; return [lerp(p[2*i],p[2*i+2],f),lerp(p[2*i+1],p[2*i+3],f),Math.atan2(p[2*i+3]-p[2*i+1],p[2*i+2]-p[2*i])]; } r-=d; } return [p[p.length-2],p[p.length-1],0]; }
+function arrow(p,pr,w,c){ polyP(p,pr,w,c); if(pr>.98){ const e=pathPt(p,1), a=e[2], s=w*3.4, co=Math.cos(a), si=Math.sin(a); tri(e[0],e[1],e[0]-co*s-si*s*.6,e[1]-si*s+co*s*.6,e[0]-co*s+si*s*.6,e[1]-si*s-co*s*.6,c); } }
+function pulse(p,u,c,r){ const q=pathPt(p,u); circle(q[0],q[1],r*2.2,al(c,.22)); circle(q[0],q[1],r,c); }
+
+/* ============================== color science helpers ============================== */
+const s2l=c=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4), l2s=c=>c<=.0031308?c*12.92:1.055*Math.pow(Math.max(0,c),1/2.4)-.055;
+const lumY=c=>.2126*s2l(c[0])+.7152*s2l(c[1])+.0722*s2l(c[2]);
+const Lst=c=>{ const Y=lumY(c); return (Y>.008856?116*Math.cbrt(Y)-16:903.3*Y)/100; };
+const toGray=c=>{ const g=l2s(lumY(c)); return [g,g,g,c[3]===undefined?1:c[3]]; };
+function deut(c){ const r=s2l(c[0]),g=s2l(c[1]),b=s2l(c[2]); return [l2s(clamp(.367322*r+.860646*g-.227968*b)),l2s(clamp(.280085*r+.672501*g+.047413*b)),l2s(clamp(-.01182*r+.04294*g+.968881*b)),c[3]===undefined?1:c[3]]; }
+function stops(S,t){ t=clamp(t)*(S.length-1); const i=Math.min(S.length-2,Math.floor(t)), f=t-i; return [lerp(S[i][0],S[i+1][0],f),lerp(S[i][1],S[i+1][1],f),lerp(S[i][2],S[i+1][2],f),1]; }
+const VIRS=[[.267,.005,.329],[.283,.141,.458],[.254,.265,.53],[.207,.372,.553],[.164,.471,.558],[.128,.567,.551],[.135,.659,.518],[.267,.749,.441],[.478,.821,.318],[.741,.873,.15],[.993,.906,.144]];
+const RDBU=[[.02,.19,.38],[.13,.4,.67],[.26,.58,.76],[.57,.77,.87],[.82,.9,.94],[.97,.97,.97],[.99,.86,.78],[.96,.65,.51],[.84,.38,.3],[.7,.09,.17],[.4,0,.12]];
+const BLUES=[[.97,.98,1],[.87,.92,.97],[.78,.86,.94],[.62,.79,.88],[.42,.68,.84],[.26,.57,.78],[.13,.44,.71],[.03,.32,.61],[.03,.19,.42]];
+const viridis=t=>stops(VIRS,t), jetc=t=>[clamp(1.5-Math.abs(4*t-3)),clamp(1.5-Math.abs(4*t-2)),clamp(1.5-Math.abs(4*t-1)),1], hotc=t=>[clamp(3*t),clamp(3*t-1),clamp(3*t-2),1];
+function hsv(h,s,v){ h=((h%1)+1)%1; const i=Math.floor(h*6)%6, f=h*6-Math.floor(h*6), p=v*(1-s), q=v*(1-f*s), t=v*(1-(1-f)*s); return [[v,t,p],[q,v,p],[p,v,t],[p,q,v],[t,p,v],[v,p,q]][i].concat(1); }
+function cbar(x,y,w,h,cm,n,tr){ n=n||60; for(let i=0;i<n;i++){ let c=cm((i+.5)/n); if(tr) c=tr(c); rect(x+i*w/n,y,w/n+.6,h,c); } }
+const OKI=[[.902,.624,0,1],[.337,.706,.914,1],[0,.62,.451,1],[.941,.894,.259,1],[0,.447,.698,1],[.835,.369,0,1],[.8,.475,.655,1],[0,0,0,1]];
+
+
+
+/* ============================== palettes ============================== */
+const MAGMA=[[0,0,.02],[.11,.07,.29],[.31,.07,.48],[.5,.15,.5],[.71,.21,.47],[.9,.32,.38],[.99,.52,.37],[1,.74,.5],[.99,.99,.75]];
+const magma=t=>stops(MAGMA,t);
+const PT=[.45,.75,1,1];
+const nrm=r=>(r()+r()+r()+r()+r()+r()-3)*1.41;
+function axes(x,y,w,h,xl,yl,ticksX,ticksY,X,Y){ line(x,y+h,x+w,y+h,3,TH.axis); line(x,y,x,y+h,3,TH.axis);
+  if(ticksX) ticksX.forEach(v=>{ line(X(v),y+h,X(v),y+h+8,3,TH.axis); text(''+v,X(v),y+h+32,20,TH.mute,{a:'c',w:700}); });
+  if(ticksY) ticksY.forEach(v=>{ line(x-8,Y(v),x,Y(v),3,TH.axis); text(v>=1000?(v/1000)+'k':''+v,x-14,Y(v)+7,20,TH.mute,{a:'r',w:700}); });
+  if(xl) text(xl,x+w,y+h+62,22,TH.ink,{a:'r',w:800}); if(yl) text(yl,x,y-16,22,TH.ink,{w:800}); }
+function steps(lt,S,x,y,w,hh){ S.forEach(([n,d,a0,b0],i)=>{ const yy=y+i*hh, on=lt>=a0&&lt<b0, p=ramp(lt,a0-.2,a0+.3); if(p<=0) return; const g=GA; GA*=eo3(p)*(on?1:.42);
+  rrect(x,yy,w,hh-14,16,on?al(SIG,.16):al(TH.ink,.05)); circle(x+36,yy+38,22,on?SIG:al(TH.ink,.2)); text(''+(i+1),x+36,yy+47,24,on?[.05,.05,.06,1]:TH.ink,{a:'c',w:800});
+  text(n,x+72,yy+46,26,TH.ink,{w:800}); wrapText(d,x+72,yy+78,19,w-92,TH.mute,24,{w:500}); GA=g; }); }
+
+/* ============================== data ============================== */
+const FAITH=(()=>{ const r=rnd(1872), a=[]; for(let i=0;i<272;i++){ const s=r()<.36; const d=s?2.04+nrm(r)*.27:4.29+nrm(r)*.41, w=s?54.5+nrm(r)*5.9:80+nrm(r)*5.9; a.push({d:clamp(d,1.5,5.2),w:Math.round(clamp(w,43,96)),j:r()-.5,jj:r()-.5}); } return a; })();
+const KDE=(()=>{ const NX=64, NY=48, G=new Float32Array(NX*NY); let mx=0; for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){ const d=1.4+i/(NX-1)*4.2, w=40+(1-j/(NY-1))*60; let s=0; FAITH.forEach(p=>{ const a=(p.d-d)/.28, b=(p.w-w)/4.2; s+=Math.exp(-.5*(a*a+b*b)); }); G[j*NX+i]=s; mx=Math.max(mx,s); }
+  const W1=new Float32Array(120); let m1=0; for(let k=0;k<120;k++){ const w=40+k/119*60; let s=0; FAITH.forEach(p=>{ const b=(p.w-w)/3.2; s+=Math.exp(-.5*b*b); }); W1[k]=s; m1=Math.max(m1,s); }
+  return {NX,NY,G,mx,W1,m1}; })();
+const DIA=(()=>{ const r=rnd(53940), sp=[[.3,.2],[.31,.06],[.4,.07],[.5,.08],[.7,.1],[.9,.06],[1,.1],[1.01,.05],[1.2,.04],[1.5,.05],[2,.04]], all=[];
+  const NXh=0; for(let i=0;i<53940;i++){ let c; const q=r(); let acc=0, hit=-1; for(let k=0;k<sp.length;k++){ acc+=sp[k][1]*.75; if(q<acc){ hit=k; break; } } c=hit>=0?sp[hit][0]+Math.abs(nrm(r))*.02:Math.exp(Math.log(.7)+nrm(r)*.5); c=clamp(c,.2,3);
+    let p=4300*Math.pow(c,1.72)*Math.exp(nrm(r)*.28); if(p>18823) p=18823-r()*r()*6000; all.push([c,Math.max(326,p)]); } return all; })();
+const DX=c=>140+(c-.2)/2.8*860, DY=p=>740-p/19000*460;
+const HEXR=13, HEX=(()=>{ const m=new Map(); const hw=HEXR*Math.sqrt(3); DIA.forEach(([c,p])=>{ const x=DX(c), y=DY(p), row=Math.round((y-280)/(HEXR*1.5)), off=(row&1)?hw/2:0, col=Math.round((x-140-off)/hw), k=row*1000+col; m.set(k,(m.get(k)||0)+1); });
+  const a=[]; let mx=0; m.forEach((n,k)=>{ const row=Math.round(k/1000), col=k-row*1000, off=(row&1)?hw/2:0; a.push([140+off+col*hw,280+row*HEXR*1.5,n]); mx=Math.max(mx,n); }); return {a,mx}; })();
+function hexagon(cx,cy,r,c){ for(let k=0;k<6;k++){ const a0=Math.PI/6+k*Math.PI/3, a1=a0+Math.PI/3; tri(cx,cy,cx+Math.cos(a0)*r,cy+Math.sin(a0)*r,cx+Math.cos(a1)*r,cy+Math.sin(a1)*r,c); } }
+
+/* ============================== 1. title ============================== */
+function sTitle(lt){
+  const D=6; GA=ramp(lt,0,.7)*ramp(D-lt,0,.45);
+  const x=860, y=170, w=620, h=560, X=d=>x+(d-1.4)/4.2*w, Y=wv=>y+(1-(wv-40)/60)*h, q=ss(ramp(lt,2.4,3.8));
+  FAITH.forEach((p,i)=>{ const e=eob(ramp(lt,.3+i*.004,.7+i*.004)); if(e>0) circle(X(p.d),Y(p.w),5*e,al(PT,.85*(1-q*.8))); });
+  if(q>0){ const {NX,NY,G,mx}=KDE, cw=w/NX, ch=h/NY; for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){ const v=G[j*NX+i]/mx; if(v>.02) rect(x+i*cw,y+j*ch,cw+.6,ch+.6,al(magma(Math.sqrt(v)),q*Math.min(1,v*6))); } }
+  const e1=eo3(ramp(lt,.4,1.1)), e2=eo3(ramp(lt,.7,1.4)), e3=eo3(ramp(lt,1.4,2.1)), e4=eo3(ramp(lt,2,2.7));
+  text('Visualization of',100,350+(1-e1)*36,72,al(TH.ink,e1),{w:800}); text('Dense Data',100,450+(1-e2)*36,96,al(SIG,e2),{w:800});
+  rect(102,484,240*e3,7,SIG); text('When points pile up',104,550,32,al(TH.mute,e4),{w:500});
+}
+
+/* ============================== 2. what is dense data ============================== */
+const SURV=(()=>{ const r=rnd(77), a=[]; for(let i=0;i<1000;i++){ const b=nrm(r); a.push([Math.round(clamp(6.6+b*1.6+nrm(r)*.9,1,10)),Math.round(clamp(6.2+b*1.5+nrm(r)*1.1,1,10)),r()-.5,r()-.5]); } return a; })();
+function sDense(lt){
+  const D=9; GA=fade(lt,D); head(lt,'Dense data','Many points share the same small space');
+  const P=[['Overlap hides counts','1,000 answers drawn as dots'],['Jitter and transparency','the same 1,000 answers']];
+  P.forEach(([t1,t2],k)=>{ const x=100+k*480, p=ramp(lt,.3+k*1.6,.9+k*1.6); if(p<=0) return; const dy=cardBegin(x,220,450,560,p), y=220+dy, ax=x+70, ay=y+140, aw=340, ah=320, X=v=>ax+(v-1)/9*aw, Y=v=>ay+ah-(v-1)/9*ah;
+    text(t1,x+26,y+48,26,TH.ink,{w:800}); text(t2,x+26,y+80,20,TH.mute,{w:500});
+    line(ax-10,ay+ah+10,ax+aw+10,ay+ah+10,3,TH.axis); line(ax-10,ay-10,ax-10,ay+ah+10,3,TH.axis); text('Question A: 1–10',ax+aw+10,ay+ah+42,18,TH.mute,{a:'r',w:700}); text('Question B',ax-10,ay-22,18,TH.mute,{w:700});
+    SURV.forEach((s,i)=>{ const e=ramp(lt,.6+k*1.6+i*.0015,1+k*1.6+i*.0015); if(e<=0) return; if(k===0) circle(X(s[0]),Y(s[1]),9,al(PT,e)); else circle(X(s[0])+s[2]*30,Y(s[1])+s[3]*30,4,al(PT,.35*e)); });
+    if(k===0){ const n=new Set(SURV.map(s=>s[0]*11+s[1])).size, q=eo3(ramp(lt,2.2,2.8)); text('looks like only '+n+' points',x+225,y+520,22,al(SIG,q),{a:'c',w:800}); }
+    else { const q=eo3(ramp(lt,4,4.6)); text('now the crowded answers stand out',x+225,y+520,22,al(SIG,q),{a:'c',w:800}); } cardEnd(); });
+  const B=[['High concentration','points pack into a few regions'],['Non-uniform','dense clusters next to sparse areas'],['Hidden counts','one dot can stand for hundreds']];
+  B.forEach(([a,b],i)=>{ const p=eo3(ramp(lt,4.8+i*.5,5.4+i*.5)); if(p<=0) return; const g=GA; GA*=p; const y=260+i*150; rect(1080,y,8,110,SIG); text(a,1110,y+42,30,TH.ink,{w:800}); wrapText(b,1110,y+80,22,380,TH.mute,28,{w:500}); GA=g; });
+}
+
+/* ============================== 3. diamonds: scatter fixes and hexbin ============================== */
+function sDiamonds(lt){
+  const D=18; GA=fade(lt,D); head(lt,'Overplotting','53,940 diamonds: price against carat');
+  const dy=cardBegin(100,210,960,620,ramp(lt,.3,.9)), y0=210+dy; if(ramp(lt,.3,.9)>0){ const X=DX, Y=DY;
+    axes(140,280,860,460,'Carat','Price (US$)',[.5,1,1.5,2,2.5,3],[5000,10000,15000],X,Y);
+    const a1=1-ramp(lt,3.6,4), a2=ramp(lt,3.6,4)*(1-ramp(lt,10.6,11.2)), rv=ramp(lt,.6,3);
+    if(a1>0){ const g=GA; GA*=a1; for(let i=0;i<9000*rv;i++){ const d=DIA[i*5]; circle(X(d[0]),Y(d[1]),5,PT); } GA=g; }
+    if(a2>0){ const g=GA; GA*=a2; for(let i=0;i<26970;i++){ const d=DIA[i*2]; circle(X(d[0]),Y(d[1]),1.6,al(PT,.12)); } GA=g;
+      const m=ramp(lt,7,7.6)*(1-ramp(lt,10.6,11.2)); if(m>0){ const B=new Array(140).fill(0); DIA.forEach(d=>{ B[Math.min(139,Math.floor((d[0]-.2)/2.8*140))]++; }); const mx=Math.max.apply(null,B);
+        B.forEach((n,i)=>rect(140+i*860/140,280+60-n/mx*58*m,860/140-1,n/mx*58*m,al(SIG,.9*m)));
+        [[.5,'0.5'],[1,'1.0'],[1.5,'1.5'],[2,'2.0']].forEach(([c,l])=>text(l,X(c),364,20,al(SIG,m),{a:'c',w:800})); } }
+    const hb=ramp(lt,10.6,11.6); if(hb>0){ const lm=Math.log(1+HEX.mx); HEX.a.forEach(([x,y,n])=>{ const t=Math.log(1+n)/lm; hexagon(x,y,HEXR*.98*eob(clamp(hb*1.3-(x-140)/2000)),al(magma(.15+.85*t),1)); });
+      cbar(700,640,280,14,t=>magma(.15+.85*t),40); text('1',700,676,17,TH.mute,{w:700}); text(HEX.mx.toLocaleString('en-US')+' per hexagon (log)',980,676,17,TH.mute,{a:'r',w:700}); } }
+  cardEnd();
+  steps(lt,[['Opaque markers','A solid blob: thousands of points hidden.',.6,3.6],['Small and transparent','α = 0.05 shows where points pile up.',3.6,7],['Marginal histogram','Spikes at 0.5, 1.0, 1.5 and 2 carats: people buy round weights.',7,10.6],['Hexagonal binning','Count points per hexagon, color by log count.',10.6,99]],1100,220,400,152);
+  text('Diamonds data: the classic ggplot2 example (values simulated to match its shape)',800,860,18,al(TH.mute,eo3(ramp(lt,1.4,2))),{a:'c',w:500});
+}
+
+/* ============================== 4. one dimension: Old Faithful waiting times ============================== */
+function sFaith1(lt){
+  const D=11; GA=fade(lt,D); head(lt,'Dense in one dimension','Old Faithful: minutes between 272 eruptions');
+  const dy=cardBegin(100,210,960,620,ramp(lt,.3,.9)), y0=210+dy; if(ramp(lt,.3,.9)>0){ const ax=150, aw=860, X=w=>ax+(w-40)/60*aw, base=y0+500;
+    axes(ax,y0+60,aw,440,'Waiting time (minutes)',null,[40,50,60,70,80,90,100],null,X,null);
+    const s1=1-ramp(lt,2.4,2.8), s2=ramp(lt,2.4,2.8)*(1-ramp(lt,4.4,4.8)), s3=ramp(lt,4.4,4.8)*(1-ramp(lt,8.4,8.8)), s4=ramp(lt,6.4,7)*(1-ramp(lt,8.4,8.8)), s5=ramp(lt,8.4,9);
+    if(s1>0){ const g=GA; GA*=s1; FAITH.forEach((p,i)=>{ if(ramp(lt,.6+i*.004,.8+i*.004)>0) line(X(p.w),base-70,X(p.w),base-10,4,al(PT,.9)); }); GA=g; }
+    if(s2>0){ const g=GA; GA*=s2; FAITH.forEach(p=>circle(X(p.w+p.j*.8),base-40+p.jj*150,5,al(PT,.6))); GA=g; }
+    if(s3>0){ const g=GA; GA*=s3; const B=new Array(30).fill(0); FAITH.forEach(p=>B[Math.min(29,Math.floor((p.w-40)/2))]++); const mx=Math.max.apply(null,B); B.forEach((n,i)=>{ const hh=n/mx*360*eo3(ramp(lt,4.4+i*.03,5+i*.03)); rect(X(40+i*2)+1,base-hh,aw/30-2,hh,al(PT,.75)); }); GA=g; }
+    if(s4>0){ const pts=[]; for(let k=0;k<120;k++) pts.push(X(40+k/119*60),base-KDE.W1[k]/KDE.m1*360); polyP(pts,s4,6,SIG); }
+    if(s5>0){ const g=GA; GA*=s5; const cy=base-200, up=[], lo=[]; for(let k=0;k<120;k++){ const v=KDE.W1[k]/KDE.m1*150; up.push(X(40+k/119*60),cy-v); lo.push(X(40+k/119*60),cy+v); } band(up,lo,al(SIG,.35)); poly(up,4,SIG); poly(lo,4,SIG);
+      const ws=FAITH.map(p=>p.w).sort((a,b)=>a-b), q=f=>ws[Math.floor(f*(ws.length-1))]; rect(X(q(.25)),cy-14,X(q(.75))-X(q(.25)),28,al(TH.ink,.9)); line(X(q(.05)),cy,X(q(.95)),cy,4,TH.ink); rect(X(q(.5))-3,cy-18,6,36,SIG);
+      text('two peaks: about 54 and 80 minutes',X(70),cy+190,24,al(TH.ink,eo3(ramp(lt,9.2,9.8))),{a:'c',w:800}); GA=g; } }
+  cardEnd();
+  steps(lt,[['Strip plot','Waiting times are whole minutes: many marks overlap.',.6,2.4],['Jitter','Random vertical offsets reveal each eruption.',2.4,4.4],['Histogram','Counts per 2-minute bin.',4.4,6.4],['Density curve','A smooth estimate of the same shape.',6.4,8.4],['Violin and box plot','Density, median and quartiles together.',8.4,99]],1100,220,400,122);
+}
+
+/* ============================== 5. two dimensions: density and contours ============================== */
+function contour(x,y,w,h,L,c,lw){ const {NX,NY,G,mx}=KDE, cw=w/(NX-1), ch=h/(NY-1), T=[[],[[2,3]],[[1,2]],[[1,3]],[[0,1]],[[0,3],[1,2]],[[0,2]],[[0,3]],[[0,3]],[[0,2]],[[0,1],[2,3]],[[0,1]],[[1,3]],[[1,2]],[[2,3]],[]];
+  for(let j=0;j<NY-1;j++)for(let i=0;i<NX-1;i++){ const a=G[j*NX+i]/mx, b=G[j*NX+i+1]/mx, cc=G[(j+1)*NX+i+1]/mx, d=G[(j+1)*NX+i]/mx, idx=(a>L)*8+(b>L)*4+(cc>L)*2+(d>L)*1; if(idx===0||idx===15) continue;
+    const x0=x+i*cw, y0=y+j*ch, x1=x0+cw, y1=y0+ch, E=e=>e===0?[lerp(x0,x1,(L-a)/(b-a)),y0]:e===1?[x1,lerp(y0,y1,(L-b)/(cc-b))]:e===2?[lerp(x0,x1,(L-d)/(cc-d)),y1]:[x0,lerp(y0,y1,(L-a)/(d-a))];
+    T[idx].forEach(([p,q])=>{ const P=E(p), Q=E(q); line(P[0],P[1],Q[0],Q[1],lw,c); }); } }
+function sFaith2(lt){
+  const D=11; GA=fade(lt,D); head(lt,'Dense in two dimensions','Eruption length against waiting time');
+  const dy=cardBegin(100,210,960,620,ramp(lt,.3,.9)), y0=210+dy; if(ramp(lt,.3,.9)>0){ const x=170, y=y0+60, w=820, h=440, X=d=>x+(d-1.4)/4.2*w, Y=wv=>y+(1-(wv-40)/60)*h;
+    axes(x,y,w,h,'Eruption length (minutes)','Waiting time (minutes)',[2,3,4,5],[50,60,70,80,90],X,Y);
+    const hm=ramp(lt,3.2,4.2), ct=ramp(lt,5.6,6.6), pt=1-.75*ramp(lt,3.2,4.2);
+    if(hm>0){ const {NX,NY,G,mx}=KDE, cw=w/NX, ch=h/NY; for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){ const v=G[j*NX+i]/mx; if(v>.02) rect(x+i*cw,y+j*ch,cw+.6,ch+.6,al(magma(Math.sqrt(v)),hm*Math.min(1,v*6)*(1-.55*ct))); } }
+    FAITH.forEach((p,i)=>{ const e=eob(ramp(lt,.6+i*.005,1+i*.005)); if(e>0) circle(X(p.d),Y(p.w),5*e,al(PT,.85*pt)); });
+    if(ct>0) [.1,.25,.45,.65,.85].forEach((L,k)=>{ const g=GA; GA*=ramp(lt,5.6+k*.2,6.2+k*.2); contour(x,y,w,h,L,al(k>2?SIG:C.white,.95),3.5); GA=g; });
+    const q=eo3(ramp(lt,7.4,8)); if(q>0){ text('short eruptions,',X(2.1),Y(72),22,al(TH.ink,q),{a:'c',w:800}); text('shorter waits',X(2.1),Y(68),22,al(TH.ink,q),{a:'c',w:800}); text('long eruptions, longer waits',X(4.3),Y(98),22,al(TH.ink,q),{a:'c',w:800}); } }
+  cardEnd();
+  steps(lt,[['Scatter plot','272 eruptions: two clouds that overlap at their cores.',.6,3.2],['Density heatmap','A smooth 2-D estimate fills the space.',3.2,5.6],['Contour lines','Lines of equal density, like a topographic map.',5.6,99]],1100,220,400,160);
+  text('Old Faithful geyser, Yellowstone (values simulated to match the classic dataset)',800,860,18,al(TH.mute,eo3(ramp(lt,1.4,2))),{a:'c',w:500});
+}
+
+/* ============================== 6. dense time series: density line chart ============================== */
+const TS=(()=>{ const r=rnd(1000), N=1000, T=49, S=[]; for(let s=0;s<N;s++){ const q=r(), k=q<.68?0:(q<.95?1:2), amp=.8+r()*.4, sh=(r()-.5)*2, v=[];
+    for(let t=0;t<T;t++){ const h=t/2; let y; if(k===0) y=12+60*amp*Math.exp(-((h-13.5-sh)**2)/18); else if(k===1) y=10+55*amp*Math.exp(-((h-3-sh)**2)/5); else y=20+30*r()+((t%9===0)?40*r():0);
+      v.push(clamp(y+nrm(r)*4,0,100)); } S.push(v); }
+  const NC=96, NR=60, G=new Float32Array(NC*NR); S.forEach(v=>{ for(let c=0;c<NC;c++){ const f=c/NC*(T-1), i=Math.floor(f), u=f-i, a=v[i]*(1-u)+v[Math.min(T-1,i+1)]*u, f2=(c+1)/NC*(T-1), i2=Math.floor(f2), u2=f2-i2, b=v[Math.min(T-1,i2)]*(1-u2)+v[Math.min(T-1,i2+1)]*u2;
+    const r0=Math.floor(Math.min(a,b)/100*(NR-1)), r1=Math.floor(Math.max(a,b)/100*(NR-1)), n=r1-r0+1; for(let rr=r0;rr<=r1;rr++) G[rr*NC+c]+=1/n; } });
+  let mx=0; for(const g of G) mx=Math.max(mx,g); return {S,T,NC,NR,G,mx}; })();
+function sLines(lt){
+  const D=12; GA=fade(lt,D); head(lt,'Dense time series','1,000 servers, CPU load over 24 hours');
+  const dy=cardBegin(100,210,1400,600,ramp(lt,.3,.9)), y0=210+dy; if(ramp(lt,.3,.9)>0){ const x=170, y=y0+60, w=1270, h=420, X=t=>x+t/(TS.T-1)*w, Y=v=>y+h-v/100*h;
+    axes(x,y,w,h,'Hour of the day','CPU load (%)',null,[25,50,75,100],X,Y); [0,6,12,18,24].forEach(hh=>text(hh+':00',x+hh/24*w,y+h+32,20,TH.mute,{a:'c',w:700}));
+    const sp=1-ramp(lt,4.4,5.4), dn=ramp(lt,4.4,5.4);
+    if(sp>0){ const g=GA; GA*=sp; const n=Math.floor(600*ramp(lt,.6,3)); for(let s=0;s<n;s++){ const v=TS.S[s], pts=[]; for(let t=0;t<TS.T;t+=2) pts.push(X(t),Y(v[t])); poly(pts,2,al(PT,.07)); } GA=g; }
+    if(dn>0){ const {NC,NR,G,mx}=TS, cw=w/NC, ch=h/NR, lm=Math.log(1+mx); for(let rr=0;rr<NR;rr++)for(let c=0;c<NC;c++){ const v=G[rr*NC+c]; if(v<=.05) continue; rect(x+c*cw,y+h-(rr+1)*ch,cw+.6,ch+.6,al(magma(.1+.9*Math.log(1+v)/lm),dn*eo3(ramp(lt,4.4+c*.012,5+c*.012)))); } }
+    const q=eo3(ramp(lt,6.4,7)); if(q>0){ text('most servers: busy in office hours',X(28),Y(84),24,al(C.white,q),{a:'c',w:800}); text('nightly batch jobs',X(6),Y(78),24,al(C.white,q),{a:'c',w:800}); text('a few erratic machines',X(40),Y(48),22,al(SIG,q),{a:'c',w:800}); } }
+  cardEnd();
+  const c1=eo3(ramp(lt,1,1.6))*(1-ramp(lt,4,4.4)), c2=eo3(ramp(lt,5,5.6));
+  text('Spaghetti plot: lines pile up into a tangle.',800,850,26,al(TH.ink,c1),{a:'c',w:800}); text('Density line chart: each line adds the same total weight, so steep lines do not dominate (Moritz and Fisher, 2018).',800,850,22,al(TH.ink,c2),{a:'c',w:700});
+}
+
+/* ============================== 7. dense networks: edge bundling ============================== */
+const APT=[['ATL',-84.4,33.6],['ORD',-87.9,42],['DFW',-97,32.9],['DEN',-104.7,39.9],['LAX',-118.4,33.9],['JFK',-73.8,40.6],['SFO',-122.4,37.6],['SEA',-122.3,47.4],['LAS',-115.2,36.1],['MCO',-81.3,28.4],['MIA',-80.3,25.8],['PHX',-112,33.4],['IAH',-95.3,30],['BOS',-71,42.4],['MSP',-93.2,44.9],['DTW',-83.4,42.2],['PHL',-75.2,39.9],['CLT',-80.9,35.2],['SLC',-112,40.8],['BWI',-76.7,39.2],['SAN',-117.2,32.7],['TPA',-82.5,28],['PDX',-122.6,45.6],['STL',-90.4,38.7],['MCI',-94.7,39.3],['BNA',-86.7,36.1],['AUS',-97.7,30.2],['MSY',-90.3,30],['RDU',-78.8,35.9],['CLE',-81.8,41.4],['PIT',-80.2,40.5],['IND',-86.3,39.7],['SAT',-98.5,29.5],['ABQ',-106.6,35],['OKC',-97.6,35.4],['BOI',-116.2,43.6],['MEM',-90,35],['BUF',-78.7,42.9],['SMF',-121.6,38.7],['JAX',-81.7,30.5]];
+const MX=lon=>150+(lon+125)/58*1180, MY=lat=>785-(lat-24)/25*500;
+const NET=(()=>{ const r=rnd(42), hubs=[0,1,2,3,4,5,6,17], E=[], seen=new Set(), add=(a,b)=>{ if(a===b) return; const k=Math.min(a,b)*100+Math.max(a,b); if(seen.has(k)) return; seen.add(k); E.push([a,b]); };
+  for(let i=0;i<hubs.length;i++)for(let j=i+1;j<hubs.length;j++) add(hubs[i],hubs[j]);
+  APT.forEach((_,i)=>{ hubs.forEach(h=>{ if(r()<.75) add(i,h); }); for(let k=0;k<2;k++) add(i,Math.floor(r()*APT.length)); });
+  const P=16, L=E.map(([a,b])=>{ const ax=MX(APT[a][1]),ay=MY(APT[a][2]),bx=MX(APT[b][1]),by=MY(APT[b][2]), pts=[]; for(let k=0;k<=P;k++) pts.push([lerp(ax,bx,k/P),lerp(ay,by,k/P)]); return pts; });
+  const S=L.map(pts=>pts.map(p=>p.slice())), CS=12, GW=Math.ceil(1600/CS), GH=Math.ceil(900/CS);
+  for(let it=0;it<18;it++){ const Gd=new Float32Array(GW*GH); S.forEach(pts=>pts.forEach(p=>{ const gi=Math.floor(p[0]/CS), gj=Math.floor(p[1]/CS); for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++){ const x=gi+a, y=gj+b; if(x>=0&&x<GW&&y>=0&&y<GH) Gd[y*GW+x]+=Math.exp(-(a*a+b*b)/4); } }));
+    const st=7*(1-it/18)+1; S.forEach(pts=>{ for(let k=1;k<P;k++){ const p=pts[k], gi=Math.floor(p[0]/CS), gj=Math.floor(p[1]/CS); if(gi<1||gj<1||gi>=GW-1||gj>=GH-1) continue; const gx=Gd[gj*GW+gi+1]-Gd[gj*GW+gi-1], gy=Gd[(gj+1)*GW+gi]-Gd[(gj-1)*GW+gi], m=Math.hypot(gx,gy); if(m>1e-3){ p[0]+=gx/m*st; p[1]+=gy/m*st; } }
+      for(let s=0;s<2;s++) for(let k=1;k<P;k++){ pts[k][0]=.5*pts[k][0]+.25*(pts[k-1][0]+pts[k+1][0]); pts[k][1]=.5*pts[k][1]+.25*(pts[k-1][1]+pts[k+1][1]); } }); }
+  return {E,L,S}; })();
+function sEdges(lt){
+  const D=12; GA=fade(lt,D); head(lt,'Dense networks','US airline routes: straight lines versus bundled');
+  const dy=cardBegin(100,210,1400,600,ramp(lt,.3,.9)), y0=210+dy; if(ramp(lt,.3,.9)>0){ const b=ss(ramp(lt,4.2,6.6)), rv=ramp(lt,.8,3.2);
+    for(let k=1;k<6;k++){ line(150,y0+40+k*100,1450,y0+40+k*100,1.5,al(TH.ink,.05)); }
+    NET.L.forEach((pts,i)=>{ if(i/NET.L.length>rv) return; const fl=[]; pts.forEach((p,k)=>{ const s=NET.S[i][k]; fl.push(lerp(p[0],s[0],b),lerp(p[1],s[1],b)); }); const len=Math.hypot(pts[0][0]-pts[pts.length-1][0],pts[0][1]-pts[pts.length-1][1]);
+      poly(fl,2.2,al(magma(.35+.6*clamp(len/1000)),.28)); });
+    APT.forEach((a,i)=>{ const e=eob(ramp(lt,.4+i*.02,.8+i*.02)); if(e<=0) return; const hub=i<8||i===17; circle(MX(a[1]),MY(a[2]),(hub?9:5)*e,hub?SIG:C.white); if(hub) text(a[0],MX(a[1])+(a[1]>-80?16:-16),MY(a[2])-12,20,TH.ink,{a:a[1]>-80?'l':'r',w:800}); });
+    text(NET.E.length+' routes, 40 airports (schematic network)',1470,y0+40,18,TH.mute,{a:'r',w:600}); }
+  cardEnd();
+  const c1=eo3(ramp(lt,1.2,1.8))*(1-ramp(lt,4,4.4)), c2=eo3(ramp(lt,6.8,7.4));
+  text('Straight lines: a hairball that hides the main flows.',800,850,26,al(TH.ink,c1),{a:'c',w:800}); text('Edge bundling pulls similar routes into shared corridors (Holten and van Wijk, 2009; Hurter et al., 2012).',800,850,22,al(TH.ink,c2),{a:'c',w:700});
+}
+
+/* ============================== 8. summary ============================== */
+function sSum(lt){
+  const D=11; GA=ramp(lt,0,.6)*ramp(D-lt,0,.6); head(lt,'Choosing a technique','Match the method to the amount of overlap');
+  const R=[['Some overlap','smaller markers, transparency, jitter'],['Heavy overlap','hexagonal or square binning, heatmaps'],['Smooth shape','density curves, violins, contour lines'],['Many lines','density line charts'],['Many links','edge bundling'],['Too much to draw','sampling, aggregation, filtering']];
+  R.forEach(([a,b],i)=>{ const x=100+(i%3)*475, y=240+Math.floor(i/3)*200, p=ramp(lt,.4+i*.3,1+i*.3); if(p<=0) return; const dy=cardBegin(x,y,450,170,p), yy=y+dy;
+    rect(x,yy,8,170,SIG); text(a,x+34,yy+64,32,TH.ink,{w:800}); wrapText(b,x+34,yy+108,23,390,TH.mute,30,{w:500}); cardEnd(); });
+  const e=eo3(ramp(lt,3.4,4.2)); text('Show where the data is, not just that it is there.',800,720,44,al(SIG,e),{a:'c',w:800});
+  text('Reveal density, keep the outliers, and always say how values were aggregated.',800,780,24,al(TH.mute,eo3(ramp(lt,4.6,5.2))),{a:'c',w:500});
+}
+
+/* ============================== timeline + render ============================== */
+const scenes=[]; const sc=(s,e,draw,sfx)=>scenes.push({s,e,draw,sfx:sfx||[]});
+{ let a;
+a=[[.2,'whoosh'],[1.6,'riser',{d:1.6}],[2.4,'sweep'],[3.2,'chime']]; ticks(a,20,.3,.07,'tick'); sc(0,6,sTitle,a);
+a=[[0,'whoosh'],[.4,'pop'],[2.2,'buzz',{d:.25}],[2,'pop'],[4,'chime']]; ticks(a,10,2.1,.12,'tick'); [4.8,5.3,5.8].forEach(t=>a.push([t,'tick2'])); sc(6,15,sDense,a);
+a=[[0,'whoosh'],[.6,'sweep'],[3.6,'whoosh',{d:.6}],[3.7,'glitch'],[7,'sweep'],[7.6,'ping',{f:1319}],[10.6,'riser',{d:1}],[11.6,'impact',{v:.4}],[11.7,'chime'],[16.4,'riser',{d:1.4}]]; ticks(a,16,.6,.15,'tick'); sc(15,33,sDiamonds,a);
+a=[[0,'whoosh'],[.6,'sweep'],[2.4,'glitch'],[4.4,'pop'],[6.4,'sweep'],[8.4,'chime'],[9.2,'ping',{f:1568}]]; ticks(a,14,4.4,.06,'tick'); sc(33,44,sFaith1,a);
+a=[[0,'whoosh'],[.6,'sweep'],[3.2,'whoosh',{d:.8}],[5.6,'chime'],[7.4,'ping',{f:1175}],[9.6,'riser',{d:1.2}]]; for(let k=0;k<5;k++) a.push([5.6+k*.2,'tick2']); sc(44,55,sFaith2,a);
+a=[[0,'whoosh'],[.6,'sweep'],[4.4,'impact',{v:.4}],[4.5,'riser',{d:1}],[6.4,'chime'],[10.4,'riser',{d:1.4}]]; ticks(a,20,.6,.12,'tick'); sc(55,67,sLines,a);
+a=[[0,'whoosh'],[.8,'sweep'],[4.2,'riser',{d:2.4}],[6.6,'impact',{v:.4}],[6.8,'chime'],[10.4,'riser',{d:1.4}]]; ticks(a,20,.4,.04,'tick'); sc(67,79,sEdges,a);
+a=[[0,'crash'],[.1,'chime']]; for(let i=0;i<6;i++) a.push([.4+i*.3,'pop']); a.push([3.4,'impact',{v:.35}],[3.5,'chime']); sc(79,90.0001,sSum,a); }
+function fit(){
+  const dpr=Math.min(window.devicePixelRatio||1,2), cw=Math.max(2,Math.floor(innerWidth*dpr)), ch=Math.max(2,Math.floor(innerHeight*dpr));
+  if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch;}
+  const s=Math.min(cw/W,ch/H); VP.w=Math.floor(W*s);VP.h=Math.floor(H*s);VP.x=Math.floor((cw-VP.w)/2);VP.y=Math.floor((ch-VP.h)/2);
+}
+function render(t){
+  fit(); themeAt(t);
+  gl.disable(gl.SCISSOR_TEST); gl.viewport(0,0,cv.width,cv.height); gl.clearColor(TH.c0[0]*.85,TH.c0[1]*.85,TH.c0[2]*.85,1); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.viewport(VP.x,VP.y,VP.w,VP.h); gl.disable(gl.BLEND);
+  gl.useProgram(BG); gl.uniform3f(uC0,TH.c0[0],TH.c0[1],TH.c0[2]); gl.uniform3f(uC1,TH.c1[0],TH.c1[1],TH.c1[2]); gl.uniform1f(uTime,t); gl.bindVertexArray(emptyVao); gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  gl.useProgram(PR); gl.uniform2f(uRes,W,H); gl.uniform1i(uTex,0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,whiteTex); gl.bindVertexArray(vao);
+  nv=0; GA=1;
+  let s=scenes[scenes.length-1]; for(const q of scenes) if(t<q.e){s=q;break;}
+  s.draw(t-s.s); flush(); GA=1; nv=0; cbar(0,H-5,W*clamp(t/DUR),5,magma,60); flush();
+}
+/* ============================== audio (Web Audio API) ============================== */
+let A=null;
+function mtof(m){return 440*Math.pow(2,(m-69)/12);}
+function initAudio(){
+  const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const comp=ctx.createDynamicsCompressor(); comp.threshold.value=-17; comp.knee.value=12; comp.ratio.value=3.2; comp.attack.value=.006; comp.release.value=.24;
+  const master=ctx.createGain(); master.gain.value=0; comp.connect(master); master.connect(ctx.destination);
+  const dry=ctx.createGain(); dry.connect(comp);
+  const revIn=ctx.createGain(), conv=ctx.createConvolver(), revOut=ctx.createGain(); revOut.gain.value=.55;
+  const len=Math.floor(ctx.sampleRate*2.8), ir=ctx.createBuffer(2,len,ctx.sampleRate);
+  for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.7);}
+  conv.buffer=ir; revIn.connect(conv); conv.connect(revOut); revOut.connect(comp);
+  const dlyIn=ctx.createGain(), dl=ctx.createDelay(1), fb=ctx.createGain(), dlp=ctx.createBiquadFilter(), dOut=ctx.createGain();
+  dl.delayTime.value=.375; fb.gain.value=.34; dlp.type='lowpass'; dlp.frequency.value=2600; dOut.gain.value=.45;
+  dlyIn.connect(dl); dl.connect(dlp); dlp.connect(fb); fb.connect(dl); dlp.connect(dOut); dOut.connect(comp); dOut.connect(revIn);
+  const nb=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate), nd=nb.getChannelData(0); for(let i=0;i<nd.length;i++) nd[i]=Math.random()*2-1;
+  return {ctx,dry,revIn,dlyIn,noise:nb,master,ev:[],i:0,t0:0,timer:0};
+}
+function env(g,T,a,hold,vol,r,pl){
+  g.gain.setValueAtTime(.0001,T); g.gain.linearRampToValueAtTime(vol,T+a);
+  if(pl) g.gain.exponentialRampToValueAtTime(.0001,T+Math.max(hold,a+.01));
+  else { g.gain.setValueAtTime(vol,T+Math.max(a,hold)); g.gain.exponentialRampToValueAtTime(.0001,T+Math.max(a,hold)+r); }
+}
+function send(g,rv,dl){
+  if(rv>0){const s=A.ctx.createGain(); s.gain.value=rv; g.connect(s); s.connect(A.revIn);}
+  if(dl>0){const s=A.ctx.createGain(); s.gain.value=dl; g.connect(s); s.connect(A.dlyIn);}
+}
+function voice(T,dur,f,o){
+  o=o||{}; const c=A.ctx, vol=o.vol===undefined?.1:o.vol, a=o.a||.01, r=o.r||.2, pl=!!o.pl;
+  const g=c.createGain(); env(g,T,a,dur,vol,r,pl); let head=g;
+  if(o.lp){const fl=c.createBiquadFilter(); fl.type='lowpass'; fl.Q.value=o.q||.7;
+    if(o.lpS){fl.frequency.setValueAtTime(o.lpS,T); fl.frequency.exponentialRampToValueAtTime(o.lp,T+(o.lpT||.2));} else fl.frequency.value=o.lp; fl.connect(g); head=fl;}
+  const end=T+(pl?dur:dur+r)+.08;
+  for(const d of (o.det?[-o.det,o.det]:[0])){const os=c.createOscillator(); os.type=o.type||'sine'; os.frequency.value=f; os.detune.value=d; os.connect(head); os.start(T); os.stop(end);}
+  g.connect(A.dry); send(g,o.rv||0,o.dl||0);
+}
+function glide(T,dur,f0,f1,o){
+  o=o||{}; const c=A.ctx, os=c.createOscillator(), g=c.createGain(), r=o.r||.05;
+  os.type=o.type||'sine'; os.frequency.setValueAtTime(f0,T); os.frequency.exponentialRampToValueAtTime(f1,T+dur);
+  env(g,T,o.a||.005,dur,o.vol===undefined?.2:o.vol,r,!o.hold); os.connect(g); g.connect(A.dry); send(g,o.rv||0,o.dl||0); os.start(T); os.stop(T+dur+r+.08);
+}
+function nz(T,total,o){
+  o=o||{}; const c=A.ctx, f0=o.f0||1000, f1=o.f1||f0, vol=o.vol===undefined?.2:o.vol, a=o.a||.005, r=o.r||.05;
+  const s=c.createBufferSource(); s.buffer=A.noise; s.loop=true;
+  const fl=c.createBiquadFilter(); fl.type=o.type||'bandpass'; fl.Q.value=o.q||1; fl.frequency.setValueAtTime(f0,T); if(f1!==f0) fl.frequency.exponentialRampToValueAtTime(f1,T+total);
+  const g=c.createGain(); env(g,T,a,Math.max(a,total-r),vol,r,false); s.connect(fl); fl.connect(g); g.connect(A.dry); send(g,o.rv||0,0);
+  s.start(T,Math.random()*1.5); s.stop(T+total+.08);
+}
+function bell(T,f,v,dur){
+  const c=A.ctx, car=c.createOscillator(), mod=c.createOscillator(), mg=c.createGain(), g=c.createGain();
+  car.frequency.value=f; mod.frequency.value=f*3.5; mg.gain.setValueAtTime(f*1.5,T); mg.gain.exponentialRampToValueAtTime(f*.02,T+dur*.6);
+  mod.connect(mg); mg.connect(car.frequency); car.connect(g);
+  g.gain.setValueAtTime(.0001,T); g.gain.linearRampToValueAtTime(v,T+.004); g.gain.exponentialRampToValueAtTime(.0001,T+dur);
+  g.connect(A.dry); send(g,.55,.4); car.start(T); mod.start(T); car.stop(T+dur+.08); mod.stop(T+dur+.08);
+}
+function kick(T,v){ glide(T,.4,140,44,{vol:v,r:.05}); nz(T,.02,{type:'highpass',f0:3000,vol:v*.12,a:.001,r:.015}); }
+function hat(T,v){ nz(T,.06,{type:'highpass',f0:7500,vol:v,a:.001,r:.045}); }
+function clap(T,v){ nz(T,.14,{type:'bandpass',f0:1700,q:.9,vol:v,a:.001,r:.12,rv:.35}); nz(T+.013,.1,{type:'bandpass',f0:2200,q:.9,vol:v*.7,a:.001,r:.08,rv:.35}); }
+function pad(T,len,notes,root,cut){
+  notes.forEach(n=>voice(T,len,mtof(n),{type:'sawtooth',vol:.022,a:.9,r:1.4,lp:cut,det:8,rv:.6}));
+  voice(T,len,mtof(root),{type:'sine',vol:.11,a:.5,r:.8}); voice(T,len,mtof(root+12),{type:'triangle',vol:.03,a:.6,r:.8,lp:900});
+}
+const SFX={
+ whoosh:(T,o)=>{const d=o.d||.7,up=o.up!==false; nz(T,d,{f0:up?250:5200,f1:up?5200:250,q:1.1,vol:o.v||.2,a:d*.6,r:d*.4,rv:.3});},
+ tick:T=>voice(T,.035,2400,{type:'square',vol:.026,a:.001,pl:true}),
+ tick2:T=>{voice(T,.07,1560,{type:'triangle',vol:.08,a:.002,pl:true,rv:.15}); voice(T+.045,.09,2340,{type:'sine',vol:.05,a:.002,pl:true,rv:.2});},
+ pop:T=>glide(T,.12,420,900,{vol:.12,rv:.15}),
+ thunk:T=>{glide(T,.26,190,58,{vol:.5}); nz(T,.12,{type:'lowpass',f0:500,vol:.14,a:.002,r:.1});},
+ chime:T=>{[1046.5,1318.5,1568,2093].forEach((f,i)=>bell(T+i*.07,f,.08,1.6));},
+ sweep:T=>{nz(T,.55,{f0:300,f1:3400,q:2,vol:.1,a:.35,r:.2,rv:.3}); glide(T,.5,330,1320,{vol:.05,rv:.3});},
+ impact:(T,o)=>{glide(T,.9,96,30,{vol:o.v||.7,r:.2}); nz(T,.9,{type:'lowpass',f0:1200,f1:120,vol:.3,a:.002,r:.6,rv:.5});},
+ riser:(T,o)=>{const d=o.d||1.5; nz(T,d,{f0:300,f1:9000,q:.9,vol:.15,a:d*.92,r:d*.08,rv:.3}); glide(T,d,180,1400,{type:'sawtooth',vol:.028,hold:true,a:d*.8,r:.05,rv:.3});},
+ buzz:(T,o)=>{const d=o.d||.5; voice(T,d,116,{type:'sawtooth',vol:.045,lp:1100,det:30,a:.02,r:.12}); voice(T,d,123.5,{type:'square',vol:.026,lp:800,a:.02,r:.1});},
+ clang:(T,o)=>{[1,2.76,5.4,8.93].forEach((r,i)=>voice(T,.9,(o.f||200)*r,{type:'sine',vol:.11/(i+1),pl:true,a:.002,rv:.3}));},
+ ping:(T,o)=>voice(T,.7,o.f||1760,{type:'sine',vol:.08,pl:true,a:.002,rv:.4,dl:.3}),
+ glitch:T=>{for(let i=0;i<7;i++) nz(T+i*.035,.03,{type:'bandpass',f0:900+hs(i)*5000,q:4,vol:.09,a:.001,r:.02});},
+ crash:T=>nz(T,3,{type:'highpass',f0:4500,vol:.11,a:.003,r:2.6,rv:.5}),
+ snare:(T,o)=>{nz(T,.16,{type:'bandpass',f0:1900,q:.7,vol:o.v||.1,a:.001,r:.13,rv:.2}); glide(T,.08,240,150,{vol:(o.v||.1)*.7});}
+};
+
+
+/* ---- extra instruments ---- */
+function marimba(T,f,v){ voice(T,.4,f,{type:'sine',vol:v,a:.002,pl:true,rv:.25,dl:.22}); voice(T,.12,f*4,{type:'sine',vol:v*.22,a:.001,pl:true}); }
+SFX.yes=T=>{ voice(T,.14,1318,{type:'sine',vol:.08,a:.002,pl:true,rv:.2}); voice(T+.07,.22,1760,{type:'sine',vol:.08,a:.002,pl:true,rv:.25}); };
+/* ---- score: 120 BPM grid; Am9 - Fmaj7 - Cmaj7 - G6 ---- */
+const CHD=[{r:33,p:[52,57,60],a:[64,69,72,76]},{r:41,p:[53,57,60],a:[65,69,72,76]},{r:36,p:[52,55,60],a:[64,67,72,74]},{r:43,p:[50,55,59],a:[62,67,71,74]}];
+const chordAt=t=>CHD[Math.floor(t/2)%4];
+function buildEvents(){
+  const ev=[], at=(t,f)=>ev.push([t,f]);
+  for(let b=0;b<44;b++){ const tb=b*2, c=chordAt(tb), cut=520+1500*ramp(tb,0,60); at(tb,T=>pad(T,2.35,c.p,c.r,cut)); }
+  at(88,T=>{ pad(T,5.6,[52,57,60,64],45,2400); [64,69,72,76,81].forEach((n,i)=>bell(T+i*.12,mtof(n),.08,3.6)); });
+  [1,2.5,4,5.5].forEach(t=>at(t,T=>bell(T,mtof(chordAt(t).a[Math.floor(t)%4]+12),.05,2.4)));
+  const PAT=[0,2,1,3,2,1,3,2];
+  for(let t=7;t<88;t+=.5){ const k=Math.round(t*2), c=chordAt(t), n=c.a[PAT[k%8]], vol=t<6?.04:(t>=80?.035:.05); at(t,T=>marimba(T,mtof(n),vol)); if(t>=6&&t<79&&k%4===1) at(t+.25,T=>marimba(T,mtof(c.a[(k+2)%4]+12),.035)); }
+  for(let b=8;b<42;b++){ const c=chordAt(b*2), tb=b*2; [[0,c.r],[.5,c.r+12],[1,c.r+7],[1.5,c.r+12]].forEach(([o,n])=>{ if(tb+o>=15&&tb+o<79) at(tb+o,T=>voice(T,.35,mtof(n),{type:'sawtooth',vol:.09,a:.005,r:.08,lp:430})); }); }
+  for(let k=12;k<166;k++){ const t=k*.5;
+    if(t>=6&&t<79) at(t+.25,T=>hat(T,t<15?.03:.06));
+    if(t>=15&&t<79) at(t,T=>kick(T,.43));
+    if(t>=21&&t<79&&k%2===1) at(t,T=>clap(T,.11)); }
+  [[5.5,4],[14.5,4],[32.5,4],[43.5,4],[54.5,4],[66.5,4],[78.5,6]].forEach(([t0,n])=>{ for(let i=0;i<n;i++) at(t0+i*.125,T=>SFX.snare(T,{v:.04+.08*i/n})); });
+  for(let b=40;b<45;b++){ const c=chordAt(b*2); at(b*2,T=>bell(T,mtof(c.a[3]+12),.055,2)); at(b*2+1,T=>bell(T,mtof(c.a[1]+12),.045,1.6)); }
+  for(const s of scenes) for(const e of s.sfx) at(s.s+e[0],T=>SFX[e[1]](T,e[2]||{}));
+  ev.sort((a,b)=>a[0]-b[0]); return ev;
+}
+function sched(){
+  if(!A) return; const now=A.ctx.currentTime-A.t0;
+  while(A.i<A.ev.length&&A.ev[A.i][0]<now+2){ const e=A.ev[A.i++]; if(e[0]>=now-.3){ try{e[1](A.t0+e[0]);}catch(err){} } }
+}
+/* ============================== playback control ============================== */
+let state='idle', perfT0=0, perfPause=0, err=false;
+function nowT(){
+  if(state==='idle') return 3+((performance.now()/1000)%2.2);
+  if(A) return Math.max(0,A.ctx.currentTime-A.t0);
+  return state==='paused'?perfPause:Math.max(0,(performance.now()-perfT0)/1000);
+}
+function stopAudio(){ if(A){clearInterval(A.timer); try{A.ctx.close();}catch(e){} A=null;} }
+function start(){
+  stopAudio(); $('start').hidden=true; $('replay').hidden=true; $('paused').hidden=true;
+  try{
+    A=initAudio(); const c=A.ctx; if(c.state==='suspended') c.resume();
+    A.t0=c.currentTime+.2; A.ev=buildEvents(); A.i=0;
+    A.master.gain.setValueAtTime(0,A.t0); A.master.gain.linearRampToValueAtTime(.85,A.t0+1.2);
+    A.master.gain.setValueAtTime(.85,A.t0+87); A.master.gain.linearRampToValueAtTime(0,A.t0+93);
+    A.timer=setInterval(sched,100); sched();
+  }catch(e){ A=null; perfT0=performance.now(); }
+  if(!A) perfT0=performance.now();
+  state='play';
+}
+function togglePause(){
+  if(state==='play'){ if(A) A.ctx.suspend(); else perfPause=nowT(); state='paused'; $('paused').hidden=false; }
+  else if(state==='paused'){ if(A) A.ctx.resume(); else perfT0=performance.now()-perfPause*1000; state='play'; $('paused').hidden=true; }
+}
+$('play').addEventListener('click',start);
+$('replay').addEventListener('click',start);
+cv.addEventListener('click',()=>{ if(state==='play'||state==='paused') togglePause(); else if(state==='idle') start(); });
+addEventListener('keydown',e=>{
+  if(e.code==='Space'){ e.preventDefault(); if(state==='idle') start(); else togglePause(); }
+  else if(e.key==='r'||e.key==='R'){ if(state!=='idle') start(); }
+  else if(e.key==='f'||e.key==='F'){ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen(); }
+});
+function frame(){
+  requestAnimationFrame(frame);
+  const t=nowT();
+  if(state==='play'&&t>=DUR+.4){ state='end'; $('replay').hidden=false; }
+  try{ render(Math.min(t,DUR)); }catch(e){ if(!err){err=true; console.error(e);} }
+}
+requestAnimationFrame(frame);
+window.__film={render,scenes,DUR,setState:s=>{state=s;}};
+})();
+</script>
+</body>
+</html>

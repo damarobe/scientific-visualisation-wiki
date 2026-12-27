@@ -1,0 +1,1753 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Squashing in Visualization — A Hands-on Tutorial</title>
+<meta name="description" content="Student tutorial on data squashing: weighted pseudo-rows that reproduce the statistics of large tables, moment matching, sigma points, region design, model fitting, density estimation, streaming, and pitfalls, with interactive examples.">
+<style>
+:root{
+  --bg:#ffffff; --fg:#1b1d22; --muted:#626873; --faint:#a9aeb7; --rule:#e3e5e9; --panel:#f7f8fa; --panel2:#eef0f4;
+  --accent:#1f5fbf;
+  --c-x:#2c6fd6;   /* inputs */
+  --c-h:#e07b16;   /* hidden state */
+  --c-y:#1f9a63;   /* outputs */
+  --c-w:#7b52c7;   /* weights / parameters */
+  --c-g:#cf3349;   /* gradients */
+  --c-c:#0e8f9c;   /* LSTM cell state */
+  --hl:#fff3d6;
+  --serif: "Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Times New Roman",serif;
+  --sans: system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono: ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --col: 700px; --wide: 1060px;
+}
+html[data-theme="dark"]{
+  --bg:#121418; --fg:#e7e9ee; --muted:#a3a9b4; --faint:#5d636e; --rule:#2b2f37; --panel:#1a1d23; --panel2:#23272f;
+  --accent:#7fb0ff; --c-x:#6ea4ff; --c-h:#ffa34d; --c-y:#4fd193; --c-w:#b493ff; --c-g:#ff6b80; --c-c:#3fd0dc; --hl:#3a321c;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{transition:none!important;animation:none!important} }
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--serif);font-size:19px;line-height:1.62;-webkit-font-smoothing:antialiased;transition:background .25s,color .25s}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+a:hover{border-bottom-color:var(--accent)}
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:var(--c-h);z-index:50}
+.topbar{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--rule);font-family:var(--sans);font-size:14px}
+.topbar .in{max-width:var(--wide);margin:0 auto;padding:8px 20px;display:flex;align-items:center;gap:14px}
+.topbar .brand{font-weight:650;letter-spacing:.01em;color:var(--fg)}
+.topbar .sp{flex:1}
+.btn{font:500 13px/1 var(--sans);color:var(--fg);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:7px 10px;cursor:pointer;min-height:32px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--panel2)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn[aria-pressed="true"]{background:var(--panel2);border-color:var(--faint)}
+header.hero{max-width:var(--wide);margin:0 auto;padding:64px 20px 24px}
+header.hero .kicker{font:600 13px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--c-h)}
+header.hero h1{font:700 clamp(36px,6vw,62px)/1.05 var(--sans);letter-spacing:-.02em;margin:10px 0 14px;max-width:900px}
+header.hero .sub{font:400 clamp(19px,2.4vw,24px)/1.4 var(--serif);color:var(--muted);max-width:820px;margin:0}
+header.hero .meta{font:13px var(--sans);color:var(--muted);margin-top:22px;display:flex;gap:18px;flex-wrap:wrap}
+.layout{position:relative}
+main{max-width:var(--col);margin:0 auto;padding:0 20px 80px}
+main > p, main > ul, main > ol{margin:0 0 1.05em}
+h2{font:700 30px/1.2 var(--sans);letter-spacing:-.01em;margin:2.4em 0 .6em;scroll-margin-top:70px}
+h2 .n{color:var(--faint);font-weight:600;margin-right:.45em}
+h3{font:650 21px/1.3 var(--sans);margin:1.8em 0 .5em;scroll-margin-top:70px}
+.abstract{border-left:3px solid var(--c-h);padding:4px 0 4px 20px;margin:18px 0 30px;color:var(--fg)}
+.abstract h2{margin:0 0 6px;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.callout{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:14px 18px;margin:1.4em 0;font-size:17px}
+.callout b.lead{font-family:var(--sans);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px}
+.steps-row{display:flex;gap:10px;flex-wrap:wrap;margin:-.2em 0 1.2em;font:600 13px var(--sans);color:var(--muted)}
+.steps-row span{border:1px solid var(--rule);border-radius:999px;padding:3px 11px}
+.steps-row span i{font-style:normal;color:var(--c-h);margin-right:5px}
+/* math */
+.m{font-family:var(--serif);font-style:italic;white-space:nowrap}
+.m .u, .eq .u{font-style:normal}
+.vb{font-weight:700;font-style:italic}
+.mb{font-weight:700;font-style:normal}
+sub,sup{font-size:.72em;line-height:0}
+.eq{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;margin:1.1em 0;padding:12px 70px 12px 16px;background:transparent;border-radius:6px;font-family:var(--serif);font-style:italic;font-size:20px;overflow-x:auto}
+.eq:hover{background:var(--panel)}
+.eq .eq-num{position:absolute;right:12px;font-style:normal;color:var(--muted);font-size:16px}
+.eq .copy{position:absolute;right:48px;opacity:0;font:500 11px var(--sans);font-style:normal;padding:3px 7px;border:1px solid var(--rule);background:var(--bg);color:var(--muted);border-radius:4px;cursor:pointer}
+.eq:hover .copy,.eq .copy:focus-visible{opacity:1}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .15em}
+.frac > span:first-child{border-bottom:1px solid currentColor;padding:0 .2em}
+.frac > span{line-height:1.25}
+.big{font-size:1.5em;font-style:normal;vertical-align:-.12em}
+.sm-stack{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 .1em}
+.sm-stack small{font-size:.55em;font-style:italic}
+/* legend chips */
+.chip{display:inline-block;width:.8em;height:.8em;border-radius:2px;vertical-align:-.05em;margin-right:.25em}
+.k-x{color:var(--c-x)} .k-h{color:var(--c-h)} .k-y{color:var(--c-y)} .k-w{color:var(--c-w)} .k-g{color:var(--c-g)} .k-c{color:var(--c-c)}
+/* figures */
+figure.fig{margin:2.2em calc(50% - min(50vw, var(--wide)/2) + 0px);padding:0 20px;max-width:none;scroll-margin-top:60px}
+figure.fig > .fi{max-width:var(--wide);margin:0 auto;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:14px 0 10px;background:var(--bg)}
+.fig-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-family:var(--sans)}
+.fig-head .num{font-weight:700;font-size:14px;color:var(--fg)}
+.fig-head .ttl{font-weight:600;font-size:15px;color:var(--muted)}
+.fig-head .tools{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.fig-head .tools .btn{font-size:12px;padding:5px 8px;min-height:28px}
+.params{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;font:13px var(--sans);color:var(--muted);margin:10px 0 4px;padding:8px 12px;background:var(--panel);border-radius:8px}
+.params label{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.params output{font-family:var(--mono);font-size:12.5px;color:var(--fg);min-width:3.6em;display:inline-block}
+.params input[type=range]{width:120px;accent-color:var(--c-h)}
+.params input[type=number]{width:72px;font:13px var(--mono);padding:4px 6px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg)}
+.params select{font:13px var(--sans);padding:4px 6px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);min-height:30px}
+.params .status{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.viz{width:100%;margin:6px 0 0;touch-action:manipulation}
+.viz svg{-webkit-user-select:none;user-select:none}
+.viz svg{width:100%;height:auto;display:block;overflow:visible}
+.below{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.steptext{font:15px/1.5 var(--sans);min-height:4.6em;padding:8px 2px 2px;color:var(--fg)}
+.steptext h4{margin:0 0 3px;font-size:15px;font-weight:650}
+.steptext h4 .sn{color:var(--c-h);font-variant-numeric:tabular-nums;margin-right:6px}
+.steptext p{margin:0;color:var(--muted)}
+.steptext p b{color:var(--fg);font-weight:600}
+.steptext .mono{font-family:var(--mono);font-size:13px;color:var(--fg)}
+.ctrl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:13px var(--sans);color:var(--muted);padding:6px 0 2px}
+.ctrl .btn{min-width:34px;justify-content:center}
+.ctrl .ind{font-variant-numeric:tabular-nums;min-width:6.5em;text-align:center;color:var(--fg)}
+.ctrl input[type=range]{flex:1;min-width:120px;accent-color:var(--c-h)}
+.ctrl select{font:13px var(--sans);padding:4px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);min-height:32px}
+figcaption{font:italic 15.5px/1.5 var(--serif);color:var(--muted);margin-top:8px;max-width:900px}
+figcaption b{font-style:normal;font-family:var(--sans);font-size:14px;color:var(--fg)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font:12.5px var(--sans);color:var(--muted);margin:4px 0 0}
+.fig:fullscreen{background:var(--bg);overflow:auto;margin:0;padding:20px}
+.fig:fullscreen > .fi{max-width:1400px}
+/* SVG semantic styles */
+svg text{font-family:var(--sans)}
+.t{fill:var(--fg);font-size:15px}
+.tm{fill:var(--muted);font-size:13px}
+.ts{font-size:12px}
+.tl{font-size:17px;font-weight:600}
+.tser{font-family:var(--serif)!important;font-style:italic}
+.mono{font-family:var(--mono)!important}
+.ln{stroke:var(--fg);stroke-width:1.5;fill:none}
+.lnm{stroke:var(--faint);stroke-width:1.2;fill:none}
+.grid{stroke:var(--rule);stroke-width:1;fill:none}
+.box{fill:var(--bg);stroke:var(--fg);stroke-width:1.5}
+.boxp{fill:var(--panel);stroke:var(--faint);stroke-width:1}
+.fx{fill:var(--c-x)} .fh{fill:var(--c-h)} .fy{fill:var(--c-y)} .fw{fill:var(--c-w)} .fg{fill:var(--c-g)} .fc{fill:var(--c-c)} .ff{fill:var(--fg)} .fm{fill:var(--muted)} .fb{fill:var(--bg)} .fp{fill:var(--panel)} .fhl{fill:var(--hl)}
+.sx{stroke:var(--c-x)} .sh{stroke:var(--c-h)} .sy{stroke:var(--c-y)} .sw{stroke:var(--c-w)} .sg{stroke:var(--c-g)} .sc{stroke:var(--c-c)} .sf{stroke:var(--fg)} .sm{stroke:var(--faint)}
+.nofill{fill:none}
+.halo{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.flow{stroke-dasharray:8 5;animation:dashflow .8s linear infinite}
+@keyframes dashflow{to{stroke-dashoffset:-13}}
+.hit{cursor:crosshair}
+/* layout: toc */
+nav.toc{font:14px/1.45 var(--sans)}
+nav.toc ol{list-style:none;margin:0;padding:0}
+nav.toc li{margin:0}
+nav.toc a{display:block;padding:3px 0 3px 10px;border:0;border-left:2px solid transparent;color:var(--muted)}
+nav.toc a.active{color:var(--fg);border-left-color:var(--c-h)}
+nav.toc .tt{font-weight:650;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.toc-side{position:fixed;top:90px;left:max(16px, calc(50% - var(--col)/2 - 280px));width:220px;max-height:calc(100vh - 120px);overflow:auto;display:none}
+@media (min-width:1360px){ .toc-side{display:block} .toc-inline{display:none} }
+.toc-side{opacity:0;pointer-events:none;transition:opacity .25s}
+.toc-side.show{opacity:1;pointer-events:auto}
+@media (max-width:780px){ .viz{overflow-x:auto;-webkit-overflow-scrolling:touch} .viz svg{min-width:740px} .topbar .brand{font-size:13px} }
+.toc-inline{margin:0 0 26px;border:1px solid var(--rule);border-radius:8px;padding:8px 14px}
+.toc-inline summary{cursor:pointer;font:600 14px var(--sans)}
+.refs{font-size:15.5px;line-height:1.5;padding-left:1.6em}
+.refs li{margin-bottom:.55em}
+.refs .doi{font-family:var(--mono);font-size:12.5px}
+table.cmp{border-collapse:collapse;width:100%;font:14.5px/1.4 var(--sans);margin:1.2em 0}
+table.cmp th,table.cmp td{border-bottom:1px solid var(--rule);padding:7px 8px;text-align:left;vertical-align:top}
+table.cmp th{font-weight:650;color:var(--muted);font-size:12.5px;letter-spacing:.05em;text-transform:uppercase}
+@media (max-width:560px){table.cmp{font-size:13px}table.cmp th,table.cmp td{padding:6px 4px}table.cmp th{font-size:11px;letter-spacing:0}}
+footer{border-top:1px solid var(--rule);font:13px var(--sans);color:var(--muted);text-align:center;padding:28px 20px 40px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);font:13px var(--sans);padding:8px 14px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
+.toast.on{opacity:1}
+@media (max-width:640px){
+  body{font-size:17.5px}
+  .eq{font-size:17px;padding-right:44px;justify-content:flex-start}
+  .eq .copy{display:none}
+  .params input[type=range]{width:100px}
+  .params label{white-space:normal;flex-wrap:wrap}
+  .params select{max-width:calc(100vw - 150px)}
+  .ctrl .btn{min-width:40px;min-height:38px}
+  h2{font-size:25px}
+}
+@media print{
+  .topbar,#progress,.toc-side,.toc-inline,.ctrl,.params,.fig-head .tools,.eq .copy,.toast{display:none!important}
+  body{font-size:11.5pt;background:#fff;color:#000}
+  figure.fig{margin:1.2em 0;padding:0;break-inside:avoid}
+  figure.fig > .fi{border:0}
+  a{border:0;color:#000}
+  h2{break-after:avoid}
+  .steptext{min-height:0}
+}
+
+.goals{margin:.3em 0 .6em;padding-left:1.2em}
+.goals li{margin:.15em 0}
+.hint{font:15px/1.5 var(--sans);color:var(--muted);margin:.4em 0 0}
+.code{font:13.5px/1.55 var(--mono);background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 16px;margin:1em 0;overflow-x:auto;white-space:pre}
+.eq-words{font:600 17px/1.5 var(--sans);text-align:center;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;margin:1em 0}
+.params input[type=text]{font:13px var(--mono);padding:5px 7px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);max-width:100%}
+.params label.wide{flex-basis:100%}
+.params [hidden]{display:none!important}
+.params label.wide input{flex:1}
+.gen{font:14px var(--sans);margin:6px 0 0;padding:10px 12px;border:1px solid var(--rule);border-radius:8px}
+.gen-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap;color:var(--muted)}
+.gen-row input[type=range]{width:120px;accent-color:var(--c-h)}
+.gen-row output{font:12.5px var(--mono);color:var(--fg)}
+.gen-out{font:15px/1.6 var(--mono);margin-top:8px;word-break:break-word;color:var(--fg);min-height:1.6em}
+.gen-out .gen-prefix{background:var(--hl);border-radius:3px;padding:0 2px}
+.quiz{display:grid;gap:14px;margin:1em 0}
+.quiz fieldset{border:1px solid var(--rule);border-radius:10px;padding:12px 16px 10px;margin:0;font:15.5px/1.45 var(--sans)}
+.quiz legend{font-weight:650;padding:0 6px}
+.quiz label{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border-radius:6px;cursor:pointer}
+.quiz label:hover{background:var(--panel)}
+.quiz input{margin-top:3px;accent-color:var(--c-h)}
+.quiz label.right{background:color-mix(in srgb,var(--c-y) 16%,transparent)}
+.quiz label.wrong{background:color-mix(in srgb,var(--c-g) 14%,transparent)}
+.quiz .fb{font-size:14.5px;color:var(--muted);margin:6px 8px 2px;min-height:0}
+.quiz .fb b{color:var(--fg)}
+.quiz-score{font:600 15px var(--sans);display:flex;gap:14px;align-items:center}
+dl.gloss{font-size:17px;margin:.6em 0}
+dl.gloss dt{font:650 15.5px var(--sans);margin-top:.7em}
+dl.gloss dd{margin:.1em 0 0 0;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="progress" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+<div class="topbar"><div class="in">
+  <span class="brand">Data Squashing in Visualization</span><span class="sp"></span>
+  <button class="btn" id="themeBtn" aria-pressed="false" aria-label="Toggle dark mode">◐ Dark</button>
+  <button class="btn" id="printBtn" aria-label="Print or save as PDF">⎙ PDF</button>
+</div></div>
+
+<header class="hero">
+  <div class="kicker">Student tutorial · Scientific visualization</div>
+  <h1>Data Squashing in Visualization</h1>
+  <p class="sub">How to replace a very large table by a small table of weighted pseudo-rows that reproduces its statistics: partitioning into regions, moment matching, sigma points and quadrature, regions that respect tails and categories, exact and approximate model fits, density estimates, one-pass streaming summaries, and the pitfalls of plotting and analysing weighted rows.</p>
+  <div class="meta"><span>Prerequisites: mean, variance, regression</span><span>8 interactive demos + quiz</span><span>≈ 45 min</span></div>
+</header>
+
+<div class="layout">
+<nav class="toc toc-side" aria-label="Table of contents"><div class="tt">Contents</div><ol id="tocSide"></ol></nav>
+<main id="main">
+<details class="toc-inline"><summary>Contents</summary><nav class="toc" aria-label="Table of contents (inline)"><ol id="tocInline"></ol></nav></details>
+
+<section class="abstract" id="abstract" aria-labelledby="abs-h">
+<h2 id="abs-h">What you will learn</h2>
+<ul class="goals">
+<li>What <b>data squashing</b> is and how it differs from sampling and binning.</li>
+<li>To build a squashed table in three steps: <b>regions</b>, <b>moments</b>, <b>weighted pseudo-rows</b>.</li>
+<li>Why k weighted points can match 2k − 1 moments, and why four sigma points reproduce a 2-D mean and covariance.</li>
+<li>Which analyses squashed data reproduce <b>exactly</b> (least squares), <b>approximately</b> (logistic regression, density estimates) or <b>not at all</b> (ranges, single records).</li>
+<li>To plot and analyse weighted rows correctly, and to compute squashed tables in <b>one pass</b>.</li>
+</ul>
+<p class="hint">All data are synthetic and generated in your browser. Every number in the figure texts is computed from the data shown.</p>
+</section>
+
+<h2 id="s1"><span class="n">1</span>The idea</h2>
+<p>When a table has millions of rows, there are two ways to make an analysis or a visualization fast: scale up the algorithm, or scale down the data. Random sampling scales down the data but adds sampling error; binning keeps counts but loses the original columns. <b>Data squashing</b> (DuMouchel et al., 1999) constructs a much smaller table with the <b>same columns plus a weight column</b>, chosen so that the statistics of the weighted small table match those of the full table. Any tool that accepts case weights can then work on it: regression software, density estimators, and plots in which each mark is sized or shaded by weight.</p>
+<div class="eq-words">squashing = (1) partition the rows into regions → (2) compute moments in each region → (3) create a few weighted pseudo-rows per region with the same moments</div>
+
+<figure class="fig" id="fig1"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 1.</span><span class="ttl">From 60,000 rows to a few hundred weighted rows</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Regions (last step) <input type="range" data-p="k" min="3" max="14" step="1" value="6"><output></output></label>
+    <label>Method <select data-p="mode"><option value="mean">one point per region</option><option value="sigma" selected>four points per region</option><option value="sample">random sample</option></select></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig1-desc"><desc id="fig1-desc">A density image of 60,000 synthetic rows of x and y; a partition into regions by quantiles of x and y; one weighted row per region at the region mean; four weighted rows per region matching mean and covariance; and a random sample of the same size, with the errors in mean and covariance.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 1.</b> Mean error in standard deviations of each variable; covariance error = relative Frobenius norm of the difference of the 2 × 2 covariance matrices. Circle area proportional to weight.</figcaption>
+</div></figure>
+
+<h2 id="s2"><span class="n">2</span>Moment matching in one region</h2>
+<p>Inside a region, the pseudo-rows must reproduce the count and the moments of the rows they replace. If both the positions and the weights of k pseudo-rows are free, they can match the count and the first 2k − 1 moments of one variable: they form a Gaussian quadrature rule for the region’s empirical distribution. With several variables, mixed moments such as Σxy must also be matched; DuMouchel et al. (1999) solved this by numerical optimisation, while symmetric sigma points (Julier &amp; Uhlmann, 1997) give a closed-form solution for means and covariances.</p>
+
+<figure class="fig" id="fig2"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 2.</span><span class="ttl">k weighted points reproduce 2k − 1 moments</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Points (last step) <input type="range" data-p="k" min="1" max="7" step="1" value="5"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig2-desc"><desc id="fig2-desc">A histogram of 5,000 skewed values in one region with one, two, three and four weighted points drawn as stems whose heights show their weights, and a list of which central moments of order 2 to 8 are reproduced exactly.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 2.</b> Points and weights computed from the three-term recurrence of polynomials orthogonal with respect to the data (Stieltjes procedure) and the eigenvalues of the Jacobi matrix (Golub–Welsch). Stem height = weight as a share of the rows.</figcaption>
+</div></figure>
+
+<h2 id="s3"><span class="n">3</span>Forming the regions</h2>
+<p>Regions decide what the squashed table can show. Rectangles from marginal quantiles are simple; layers of standardised distance from the centre, split by direction, give the tails regions of their own; categorical columns are handled by squashing each category separately.</p>
+
+<figure class="fig" id="fig3"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 3.</span><span class="ttl">Rectangles, distance layers and categories</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Distance layers (last step) <input type="range" data-p="layers" min="2" max="7" step="1" value="4"><output></output></label>
+    <label>Directions <input type="range" data-p="sectors" min="4" max="16" step="2" value="6"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig3-desc"><desc id="fig3-desc">The 60,000-row data set partitioned by a 6 by 6 grid of marginal quantiles and by layers of Mahalanobis distance split into eight directions, with the squashed rows of each scheme, the squashed rows beyond the 99 percent contour, and the data coloured by three categories with per-category means of y.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 3.</b> Standardised distance computed with the Cholesky factor of the overall covariance matrix. Kurtosis = fourth central moment ÷ variance²; it is not matched by four sigma points per region.</figcaption>
+</div></figure>
+
+<h2 id="s4"><span class="n">4</span>Plotting squashed data</h2>
+<p>A squashed table can be plotted directly, but its marks are weighted summaries, not observations. Sizing marks by weight shows where the rows are; summary views (means, fitted lines, densities) can be drawn exactly or almost exactly; views of individual values, such as histograms and rug plots, are distorted.</p>
+
+<figure class="fig" id="fig4"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 4.</span><span class="ttl">Squashed rows vs a random sample in a scatterplot</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Directions per layer (last step) <input type="range" data-p="sect" min="4" max="24" step="2" value="6"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig4-desc"><desc id="fig4-desc">The full data with its 99 percent contour; a random sample of the same size as the squashed table; the squashed rows with circle areas proportional to weights; and histograms of x from the full data, the squashed rows and the sample.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 4.</b> Regions: one central region and four outer layers (50, 80, 95, 99, 99.9 % distance quantiles), each split into equal angular sectors. Total variation distance = half the sum of absolute differences of bin shares.</figcaption>
+</div></figure>
+
+<h2 id="s5"><span class="n">5</span>Fitting models to squashed data</h2>
+<p>Squashing was designed so that statistical models fitted with case weights to the squashed table give the same answers as on the full table. For models whose estimates depend only on the matched moments the agreement is exact; for other models it is an approximation that is usually far better than a random sample of the same size (DuMouchel et al., 1999; Owen, 2003; Madigan et al., 2002).</p>
+
+<figure class="fig" id="fig5"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 5.</span><span class="ttl">Least squares (exact) and logistic regression (approximate)</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Bins per class (last step) <input type="range" data-p="bins" min="5" max="40" step="1" value="6"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig5-desc"><desc id="fig5-desc">A least-squares line fitted to 60,000 rows and the identical line fitted to the weighted squashed rows; a histogram of slopes from 200 random samples of the same size; and a logistic regression fitted to 60,000 binary outcomes, to squashed rows and to 20 random samples.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 5.</b> Squashed rows for least squares: 8 × 8 quantile rectangles, four sigma points each. Logistic regression: x squashed within each outcome class into quantile bins, two points (mean ± SD) per bin; standard errors from the full-data Fisher information.</figcaption>
+</div></figure>
+
+<h2 id="s6"><span class="n">6</span>Density estimates from squashed data</h2>
+<p>Kernel density estimates and smoothed histograms are sums of smooth kernels. If the regions are narrow compared with the kernel bandwidth, a few moments per region determine the kernel sum almost exactly, so densities from squashed data are much closer to the full-data density than densities from samples of the same size.</p>
+
+<figure class="fig" id="fig6"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 6.</span><span class="ttl">Weighted kernel densities from squashed rows</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Regions (last step) <input type="range" data-p="bins" min="2" max="60" step="1" value="8"><output></output></label>
+    <label>Points per region <input type="range" data-p="m" min="1" max="5" step="1" value="2"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig6-desc"><desc id="fig6-desc">The kernel density of 60,000 values from a three-component mixture; the weighted kernel density from 60 squashed rows; the kernel density from a random sample of 60 values; and the relative error of both against the number of rows on log scales.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 6.</b> Gaussian kernel, bandwidth 0.22. Relative L2 error = L2 norm of (density − full-data density) ÷ L2 norm of the full-data density, on a grid of 271 points. Sample errors in the curve are averages over 20 samples.</figcaption>
+</div></figure>
+
+<h2 id="s7"><span class="n">7</span>Squashing in one pass</h2>
+<p>The moments needed for squashing are sums, and sums can be updated row by row and added across machines. With region boundaries fixed in advance, a squashed table can be computed in a single sequential pass over data that do not fit into memory, kept up to date while new data arrive, and merged from parallel workers.</p>
+
+<figure class="fig" id="fig7"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 7.</span><span class="ttl">Streaming and merging region sums</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Chunks read (last step) <input type="range" data-p="chunk" min="1" max="6" step="1" value="4"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig7-desc"><desc id="fig7-desc">Rows arriving in six chunks of 10,000; after each chunk the running sums per region give an updated squashed table; after the last chunk it equals the batch result, as does the merge of summaries computed separately for odd and even rows.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 7.</b> Six running sums per region: n, Σx, Σy, Σx², Σy², Σxy. Covariances computed from raw sums (fine here; for badly centred data use shifted or Welford-type updates).</figcaption>
+</div></figure>
+
+<h2 id="s8"><span class="n">8</span>Pitfalls</h2>
+<p>Squashed rows look like data, but they are weighted summaries. Most mistakes come from forgetting that.</p>
+
+<figure class="fig" id="fig8"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 8.</span><span class="ttl">Ignored weights, impossible values, unmatched moments</span><span class="tools"></span></div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig8-desc"><desc id="fig8-desc">Squashed rows drawn as equal dots with the share beyond the 95 percent contour; bars of means and standard deviations from the full data, the weighted squashed rows and the unweighted squashed rows; negative pseudo-values produced for an always-positive quantity; and a quadratic fit and median computed from squashed rows.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 8.</b> Squashed rows as in Figure 4 with 12 directions per layer. Positive quantity: lognormal, squashed in three quantile regions with two points each.</figcaption>
+</div></figure>
+
+<h2 id="s9"><span class="n">9</span>Squashing compared with other reductions</h2>
+<div style="overflow-x:auto"><table class="cmp" aria-label="Data reduction methods compared">
+<thead><tr><th>Method</th><th>Output</th><th>Preserves</th><th>Loses</th><th>Good for</th></tr></thead>
+<tbody>
+<tr><td><b>Random sample</b></td><td>real rows, equal weights</td><td>everything, on average</td><td>precision (sampling error); rare cases</td><td>any analysis, exploratory plots of individual values</td></tr>
+<tr><td><b>Stratified sample</b></td><td>real rows, weights by stratum</td><td>strata sizes; rare strata</td><td>precision within strata</td><td>rare groups, subgroup plots</td></tr>
+<tr><td><b>Binning / aggregation</b> (e.g. hexbin, Carr et al., 1987)</td><td>counts or means per cell</td><td>counts, cell means</td><td>original columns; within-cell spread</td><td>heatmaps, hexbin plots, dashboards</td></tr>
+<tr><td><b>Cluster centres</b> (Zhang et al., 1997; Bradley et al., 1998)</td><td>centres with sizes</td><td>means of clusters</td><td>spread; costly for huge data</td><td>overviews, prototypes</td></tr>
+<tr><td><b>Data squashing</b> (DuMouchel et al., 1999; DuMouchel, 2002)</td><td>pseudo-rows, same columns + weights</td><td>chosen moments per region, exactly</td><td>individual values, ranges, unmatched moments</td><td>model fitting, summary views, density estimates</td></tr>
+<tr><td><b>Likelihood-based squashing</b> (Madigan et al., 2002)</td><td>pseudo-rows from likelihood profiles</td><td>the likelihood of a chosen model</td><td>generality beyond similar models</td><td>repeated fitting of one model family</td></tr>
+</tbody></table></div>
+<div class="callout"><b class="lead">Checklist for using squashed data</b>
+1. Decide which analyses and views must be reproduced, and match the moments they need. 2. Give tails and categories regions of their own. 3. Keep the weight column and use it in every statistic, fit and plot. 4. Encode weight visually (area, opacity) and say that marks are weighted summaries. 5. Do not show individual values, minima, maxima or ranges from squashed rows. 6. Compare a few results with the full data or a large sample before relying on them.</div>
+
+<h2 id="s10"><span class="n">10</span>Check your understanding</h2>
+<p>Choose an answer to see immediate feedback.</p>
+<div id="quiz" class="quiz"></div>
+
+<h2 id="s11"><span class="n">11</span>Summary</h2>
+<ol>
+<li>Data squashing replaces a large table by a small table with the same columns plus weights, built to reproduce chosen statistics.</li>
+<li>It has three steps: regions, moments per region, weighted pseudo-rows that match those moments.</li>
+<li>k free points match 2k − 1 moments of one variable; four sigma points match a 2-D mean and covariance.</li>
+<li>Regions shaped by distance and split by category keep tails and group statistics.</li>
+<li>Analyses that depend only on matched moments, such as least squares, are reproduced exactly; others, such as logistic regression and kernel densities, approximately and usually much better than with samples of the same size.</li>
+<li>Region sums can be computed in one pass, updated with new data and merged across machines.</li>
+<li>Squashed rows are not observations: always use and show the weights, and avoid statistics that the squash does not preserve.</li>
+</ol>
+
+<h3 id="glossary">Glossary</h3>
+<dl class="gloss">
+<dt>Data squashing</dt><dd>Constructing a small weighted table whose statistics match those of a large table.</dd>
+<dt>Pseudo-row</dt><dd>A constructed row of the squashed table; it need not equal any real row.</dd>
+<dt>Weight</dt><dd>The number of original rows a pseudo-row stands for; used in all statistics and fits.</dd>
+<dt>Region</dt><dd>A group of rows that is squashed separately, for example a quantile rectangle or a distance layer.</dd>
+<dt>Moment</dt><dd>An average of a power or product of variables, e.g. mean, variance, covariance, skewness.</dd>
+<dt>Moment matching</dt><dd>Choosing pseudo-rows so that their weighted moments equal those of the data.</dd>
+<dt>Gaussian quadrature</dt><dd>A set of k points and weights that reproduces the first 2k − 1 moments of a distribution.</dd>
+<dt>Sigma points</dt><dd>Points placed symmetrically around a mean along the square root of a covariance matrix, reproducing both.</dd>
+<dt>Mahalanobis distance</dt><dd>Distance from the centre in units of the covariance; equal distances form ellipses.</dd>
+<dt>Kurtosis</dt><dd>The fourth central moment divided by the squared variance; large for heavy tails.</dd>
+<dt>Case weights</dt><dd>Per-row weights accepted by statistical software that count each row as several identical observations.</dd>
+<dt>Sufficient statistics</dt><dd>Summaries of the data from which an estimate can be computed exactly, e.g. sums of squares for least squares.</dd>
+<dt>Mergeable summary</dt><dd>A summary of two data sets that can be computed from the summaries of each.</dd>
+<dt>Likelihood-based squashing</dt><dd>A variant that groups rows by the shape of their likelihood under a chosen model.</dd>
+</dl>
+
+<h2 id="refs">Further reading</h2>
+<ol class="refs">
+<li>Golub, G. H., &amp; Welsch, J. H. (1969). Calculation of Gauss quadrature rules. <i>Mathematics of Computation</i>, 23(106), 221–230.</li>
+<li>Carr, D. B., Littlefield, R. J., Nicholson, W. L., &amp; Littlefield, J. S. (1987). Scatterplot matrix techniques for large N. <i>Journal of the American Statistical Association</i>, 82(398), 424–436.</li>
+<li>Julier, S. J., &amp; Uhlmann, J. K. (1997). A new extension of the Kalman filter to nonlinear systems. In <i>Signal Processing, Sensor Fusion, and Target Recognition VI</i>, Proc. SPIE 3068.</li>
+<li>Zhang, T., Ramakrishnan, R., &amp; Livny, M. (1997). BIRCH: A new data clustering algorithm and its applications. <i>Data Mining and Knowledge Discovery</i>, 1(2), 141–181.</li>
+<li>Bradley, P. S., Fayyad, U., &amp; Reina, C. (1998). Scaling clustering algorithms to large databases. In <i>Proceedings of KDD-98</i>, 9–15.</li>
+<li>DuMouchel, W., Volinsky, C., Johnson, T., Cortes, C., &amp; Pregibon, D. (1999). Squashing flat files flatter. In <i>Proceedings of the Fifth ACM SIGKDD International Conference on Knowledge Discovery and Data Mining</i>, 6–15.</li>
+<li>DuMouchel, W. (2002). Data squashing: Constructing summary data sets. In J. Abello, P. M. Pardalos &amp; M. G. C. Resende (Eds.), <i>Handbook of Massive Data Sets</i>. Dordrecht: Kluwer.</li>
+<li>Madigan, D., Raghavan, N., DuMouchel, W., Nason, M., Posse, C., &amp; Ridgeway, G. (2002). Likelihood-based data squashing: A modeling approach to instance construction. <i>Data Mining and Knowledge Discovery</i>, 6(2), 173–190.</li>
+<li>Owen, A. (2003). Data squashing by empirical likelihood. <i>Data Mining and Knowledge Discovery</i>, 7(1), 101–113.</li>
+</ol>
+<p style="font-size:15px;color:var(--muted)">All data sets are synthetic and generated in your browser; no data leave your device.</p>
+</main>
+</div>
+<footer>Data Squashing in Visualization — a hands-on tutorial · One self-contained file, works offline · Tip: click a figure, then use ← / → to step and Space to play or pause.</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* ===================== Training core: vanilla RNN & LSTM with exact BPTT ===================== */
+const Train = (() => {
+  function rngFrom(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function gauss(r) { let u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  const sig = z => 1 / (1 + Math.exp(-z));
+
+  // Delayed-recall task: x_0 = [b, 1], x_t = [eps_t, 0] (eps ~ U(-1,1)), target = (b+1)/2 at final step.
+  function makeBatch(r, n, T) {
+    const X = [], Y = [];
+    for (let s = 0; s < n; s++) {
+      const b = r() < 0.5 ? -1 : 1, seq = new Float64Array(2 * T);
+      seq[0] = b; seq[1] = 1;
+      for (let t = 1; t < T; t++) seq[2 * t] = 2 * r() - 1;
+      X.push(seq); Y.push(b > 0 ? 1 : 0);
+    }
+    return { X, Y };
+  }
+
+  // ---------- Vanilla RNN ----------
+  function initRNN(r, H) {
+    const D = 2, P = { Wx: new Float64Array(H * D), Wh: new Float64Array(H * H), bh: new Float64Array(H), wy: new Float64Array(H), by: new Float64Array(1) };
+    for (let i = 0; i < H * D; i++) P.Wx[i] = gauss(r) * Math.sqrt(1 / D);
+    for (let i = 0; i < H * H; i++) P.Wh[i] = gauss(r) * Math.sqrt(1 / H);
+    for (let i = 0; i < H; i++) P.wy[i] = gauss(r) * Math.sqrt(1 / H);
+    return { kind: 'rnn', H, D, P };
+  }
+  function rnnSample(M, x, T, y, G) {
+    const { H, D, P } = M, hs = new Float64Array((T + 1) * H);
+    for (let t = 0; t < T; t++) {
+      for (let i = 0; i < H; i++) {
+        let z = P.bh[i];
+        for (let d = 0; d < D; d++) z += P.Wx[i * D + d] * x[t * D + d];
+        for (let j = 0; j < H; j++) z += P.Wh[i * H + j] * hs[t * H + j];
+        hs[(t + 1) * H + i] = Math.tanh(z);
+      }
+    }
+    let s = P.by[0]; for (let i = 0; i < H; i++) s += P.wy[i] * hs[T * H + i];
+    const p = sig(s), loss = -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
+    if (G) {
+      const ds = p - y; G.by[0] += ds;
+      let dh = new Float64Array(H), dz = new Float64Array(H);
+      for (let i = 0; i < H; i++) { G.wy[i] += ds * hs[T * H + i]; dh[i] = ds * P.wy[i]; }
+      for (let t = T - 1; t >= 0; t--) {
+        for (let i = 0; i < H; i++) { const h = hs[(t + 1) * H + i]; dz[i] = dh[i] * (1 - h * h); }
+        const nh = new Float64Array(H);
+        for (let i = 0; i < H; i++) {
+          G.bh[i] += dz[i];
+          for (let d = 0; d < D; d++) G.Wx[i * D + d] += dz[i] * x[t * D + d];
+          for (let j = 0; j < H; j++) { G.Wh[i * H + j] += dz[i] * hs[t * H + j]; nh[j] += P.Wh[i * H + j] * dz[i]; }
+        }
+        dh = nh;
+      }
+    }
+    return { loss, p };
+  }
+
+  // ---------- LSTM (gate order i, f, g, o) ----------
+  function initLSTM(r, H, forgetBias = 1) {
+    const D = 2, P = { Wx: new Float64Array(4 * H * D), Wh: new Float64Array(4 * H * H), b: new Float64Array(4 * H), wy: new Float64Array(H), by: new Float64Array(1) };
+    for (let i = 0; i < 4 * H * D; i++) P.Wx[i] = gauss(r) * Math.sqrt(1 / D);
+    for (let i = 0; i < 4 * H * H; i++) P.Wh[i] = gauss(r) * Math.sqrt(1 / H);
+    for (let i = 0; i < H; i++) { P.b[H + i] = forgetBias; P.wy[i] = gauss(r) * Math.sqrt(1 / H); }
+    return { kind: 'lstm', H, D, P };
+  }
+  function lstmSample(M, x, T, y, G) {
+    const { H, D, P } = M, H4 = 4 * H;
+    const hs = new Float64Array((T + 1) * H), cs = new Float64Array((T + 1) * H), gates = new Float64Array(T * H4);
+    for (let t = 0; t < T; t++) {
+      for (let k = 0; k < H4; k++) {
+        let a = P.b[k];
+        for (let d = 0; d < D; d++) a += P.Wx[k * D + d] * x[t * D + d];
+        for (let j = 0; j < H; j++) a += P.Wh[k * H + j] * hs[t * H + j];
+        gates[t * H4 + k] = (k >= 2 * H && k < 3 * H) ? Math.tanh(a) : sig(a);
+      }
+      for (let i = 0; i < H; i++) {
+        const gi = gates[t * H4 + i], gf = gates[t * H4 + H + i], gg = gates[t * H4 + 2 * H + i], go = gates[t * H4 + 3 * H + i];
+        const c = gf * cs[t * H + i] + gi * gg;
+        cs[(t + 1) * H + i] = c; hs[(t + 1) * H + i] = go * Math.tanh(c);
+      }
+    }
+    let s = P.by[0]; for (let i = 0; i < H; i++) s += P.wy[i] * hs[T * H + i];
+    const p = sig(s), loss = -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
+    if (G) {
+      const ds = p - y; G.by[0] += ds;
+      let dh = new Float64Array(H), dc = new Float64Array(H);
+      const da = new Float64Array(H4);
+      for (let i = 0; i < H; i++) { G.wy[i] += ds * hs[T * H + i]; dh[i] = ds * P.wy[i]; }
+      for (let t = T - 1; t >= 0; t--) {
+        const ndc = new Float64Array(H);
+        for (let i = 0; i < H; i++) {
+          const gi = gates[t * H4 + i], gf = gates[t * H4 + H + i], gg = gates[t * H4 + 2 * H + i], go = gates[t * H4 + 3 * H + i];
+          const c = cs[(t + 1) * H + i], tc = Math.tanh(c);
+          const dO = dh[i] * tc;
+          const dC = dc[i] + dh[i] * go * (1 - tc * tc);
+          da[i] = dC * gg * gi * (1 - gi);
+          da[H + i] = dC * cs[t * H + i] * gf * (1 - gf);
+          da[2 * H + i] = dC * gi * (1 - gg * gg);
+          da[3 * H + i] = dO * go * (1 - go);
+          ndc[i] = dC * gf;
+        }
+        const nh = new Float64Array(H);
+        for (let k = 0; k < H4; k++) {
+          G.b[k] += da[k];
+          for (let d = 0; d < D; d++) G.Wx[k * D + d] += da[k] * x[t * D + d];
+          for (let j = 0; j < H; j++) { G.Wh[k * H + j] += da[k] * hs[t * H + j]; nh[j] += P.Wh[k * H + j] * da[k]; }
+        }
+        dh = nh; dc = ndc;
+      }
+    }
+    return { loss, p };
+  }
+
+  const sampleFn = M => (M.kind === 'rnn' ? rnnSample : lstmSample);
+  function zerosLike(P) { const G = {}; for (const k in P) G[k] = new Float64Array(P[k].length); return G; }
+
+  function gradBatch(M, batch, T) {
+    const G = zerosLike(M.P), f = sampleFn(M), n = batch.X.length; let L = 0;
+    for (let s = 0; s < n; s++) L += f(M, batch.X[s], T, batch.Y[s], G).loss;
+    for (const k in G) for (let i = 0; i < G[k].length; i++) G[k][i] /= n;
+    return { loss: L / n, G };
+  }
+  function evaluate(M, batch, T) {
+    const f = sampleFn(M); let L = 0, acc = 0;
+    for (let s = 0; s < batch.X.length; s++) { const o = f(M, batch.X[s], T, batch.Y[s], null); L += o.loss; acc += ((o.p > 0.5 ? 1 : 0) === batch.Y[s]) ? 1 : 0; }
+    return { loss: L / batch.X.length, acc: acc / batch.X.length };
+  }
+
+  class Adam {
+    constructor(P, lr, clip = 1) { this.lr = lr; this.clip = clip; this.t = 0; this.m = zerosLike(P); this.v = zerosLike(P); }
+    step(P, G) {
+      let nrm = 0; for (const k in G) for (const g of G[k]) nrm += g * g; nrm = Math.sqrt(nrm);
+      const sc = nrm > this.clip ? this.clip / nrm : 1; this.t++;
+      const b1 = 0.9, b2 = 0.999, c1 = 1 - Math.pow(b1, this.t), c2 = 1 - Math.pow(b2, this.t);
+      for (const k in P) {
+        const p = P[k], g = G[k], m = this.m[k], v = this.v[k];
+        for (let i = 0; i < p.length; i++) {
+          const gi = g[i] * sc; m[i] = b1 * m[i] + (1 - b1) * gi; v[i] = b2 * v[i] + (1 - b2) * gi * gi;
+          p[i] -= this.lr * (m[i] / c1) / (Math.sqrt(v[i] / c2) + 1e-8);
+        }
+      }
+      return nrm;
+    }
+  }
+  const countParams = M => Object.values(M.P).reduce((a, p) => a + p.length, 0);
+  return { rngFrom, gauss, sig, makeBatch, initRNN, initLSTM, rnnSample, lstmSample, gradBatch, evaluate, Adam, zerosLike, countParams };
+})();
+if (typeof module !== 'undefined') module.exports = Train;
+/* ============================ Bertin engine: colour science, colormaps, synthetic data ============================ */
+const BM = (() => {
+  const rng = s => Train.rngFrom(s), gauss = Train.gauss;
+  /* ---------- sRGB <-> CIELAB (D65) ---------- */
+  const s2l = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const l2s = c => 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+  const Xn = 0.95047, Zn = 1.08883;
+  const f = t => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+  const fi = t => (t * t * t > 216 / 24389 ? t * t * t : (116 * t - 16) * 27 / 24389);
+  function rgb2lab(c) {
+    const R = s2l(c[0]), G = s2l(c[1]), B = s2l(c[2]);
+    const X = 0.4124 * R + 0.3576 * G + 0.1805 * B, Y = 0.2126 * R + 0.7152 * G + 0.0722 * B, Z = 0.0193 * R + 0.1192 * G + 0.9505 * B;
+    const fx = f(X / Xn), fy = f(Y), fz = f(Z / Zn);
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+  }
+  function lab2rgb(lab) {
+    const fy = (lab[0] + 16) / 116, fx = fy + lab[1] / 500, fz = fy - lab[2] / 200;
+    const X = Xn * fi(fx), Y = fi(fy), Z = Zn * fi(fz);
+    const R = 3.2406 * X - 1.5372 * Y - 0.4986 * Z, G = -0.9689 * X + 1.8758 * Y + 0.0415 * Z, B = 0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+    return [R, G, B].map(v => Math.round(Math.max(0, Math.min(255, l2s(Math.max(0, v))))));
+  }
+  const Lstar = c => rgb2lab(c)[0];
+  const greyOfL = L => lab2rgb([L, 0, 0]);
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const ramp = stops => { const S = stops.map(hex); return t => { t = Math.max(0, Math.min(1, t)) * (S.length - 1); const i = Math.min(S.length - 2, Math.floor(t)), u = t - i; return [0, 1, 2].map(k => Math.round(S[i][k] + (S[i + 1][k] - S[i][k]) * u)); }; };
+  /* ---------- colormaps: t in [0,1] -> [r,g,b] ---------- */
+  const cl = v => Math.max(0, Math.min(1, v));
+  const CMAPS = {
+    grey: { name: 'grey (value only)', fn: t => greyOfL(10 + 85 * cl(t)) },
+    jet: { name: 'rainbow “jet” (hue)', fn: t => [cl(1.5 - Math.abs(4 * t - 3)), cl(1.5 - Math.abs(4 * t - 2)), cl(1.5 - Math.abs(4 * t - 1))].map(v => Math.round(255 * v)) },
+    viridis: { name: 'viridis (value + hue)', fn: ramp(['#440154', '#482475', '#414487', '#355f8d', '#2a788e', '#21918c', '#22a884', '#44bf70', '#7ad151', '#bddf26', '#fde725']) },
+    rdbu: { name: 'diverging blue–white–red', fn: ramp(['#053061', '#2166ac', '#4393c3', '#92c5de', '#d1e5f0', '#f7f7f7', '#fddbc7', '#f4a582', '#d6604d', '#b2182b', '#67001f']) },
+    isolum: { name: 'isoluminant hue (L* = 65)', fn: t => lab2rgb([65, 38 * Math.cos(Math.PI * (0.15 + 1.6 * cl(t))), 38 * Math.sin(Math.PI * (0.15 + 1.6 * cl(t)))]) }
+  };
+  const cmap = (k, t, classes) => { if (classes > 1) t = (Math.min(classes - 1, Math.floor(cl(t) * classes)) + 0.5) / classes; return CMAPS[k].fn(t); };
+  /* categorical hues (ColorBrewer-like, distinct) */
+  const CAT = ['#1b9e77', '#d95f02', '#7570b3', '#e7298a', '#66a61e', '#e6ab02'].map(hex);
+  /* ---------- Bertin's properties (levels of organisation) ---------- */
+  const VARS = [
+    { k: 'pos', name: 'Position (x, y)', a: 1, s: 1, o: 1, q: 1 },
+    { k: 'size', name: 'Size', a: 0, s: 1, o: 1, q: 1 },
+    { k: 'value', name: 'Value (lightness)', a: 0, s: 1, o: 1, q: 0 },
+    { k: 'texture', name: 'Texture (grain)', a: 1, s: 1, o: 1, q: 0 },
+    { k: 'hue', name: 'Colour (hue)', a: 1, s: 1, o: 0, q: 0 },
+    { k: 'orient', name: 'Orientation', a: 1, s: 2, o: 0, q: 0 },
+    { k: 'shape', name: 'Shape', a: 1, s: 0, o: 0, q: 0 }
+  ];
+  const VAR = Object.fromEntries(VARS.map(v => [v.k, v]));
+  /* ---------- Figure 4: synthetic star catalogue (HR diagram) ---------- */
+  function stars(seed = 7, n = 170) {
+    const r = rng(seed), out = [];
+    for (let i = 0; i < n; i++) {
+      const u = r(); let cls, T, logL;
+      if (u < 0.68) { cls = 0; const lt = 3.5 + 0.9 * Math.pow(r(), 1.6); T = Math.pow(10, lt); logL = 7.2 * Math.log10(T / 5772) + 0.22 * gauss(r); }
+      else if (u < 0.88) { cls = 1; T = 3600 + 1900 * r(); logL = 1.4 + 1.6 * (1 - (T - 3600) / 1900) * r() + 0.3 * r(); }
+      else if (u < 0.93) { cls = 2; T = 3500 + 16000 * r(); logL = 4.4 + 1.0 * r(); }
+      else { cls = 3; T = 6000 + 19000 * r(); const R = 0.009 + 0.006 * r(); logL = 2 * Math.log10(R) + 4 * Math.log10(T / 5772); }
+      const logR = 0.5 * logL - 2 * Math.log10(T / 5772); // Stefan–Boltzmann in solar units
+      out.push({ i, cls, T, logL, logR });
+    }
+    return out;
+  }
+  const CLASSES = ['main sequence', 'giant', 'supergiant', 'white dwarf'];
+  /* ---------- Figure 5: synthetic scalar field (temperature anomaly, °C) ---------- */
+  function field(kind, W = 150, H = 90) {
+    const v = new Float64Array(W * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const x = i / (W - 1), y = j / (H - 1);
+      let z = 1.6 * (x - 0.5) + 0.5 * Math.sin(3.1 * y + 1.2 * x);
+      z += 2.2 * Math.exp(-((x - 0.3) ** 2 + (y - 0.4) ** 2) / 0.012);
+      z -= 1.6 * Math.exp(-((x - 0.72) ** 2 + (y - 0.62) ** 2) / 0.02);
+      z += 0.35 * Math.exp(-((x - 0.62) ** 2 + (y - 0.25) ** 2) / 0.0025); // small, weak feature
+      if (kind === 'ramp') z = 4 * x - 2;
+      v[j * W + i] = z;
+    }
+    return { W, H, v, lo: -2.5, hi: 2.5 };
+  }
+  /* ---------- Figure 6: wind field around a vortex ---------- */
+  function wind(x, y) { // x in [0,300], y in [0,180] (y up); m/s
+    const cx = 160, cy = 95, dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy) + 1e-9, r0 = 32, G = 22;
+    const vt = r < r0 ? G * r / r0 : G * r0 / r;
+    return [-dy / r * vt + 4, dx / r * vt + 1];
+  }
+  /* ---------- Figure 7: districts (Voronoi) with counts, density, land use ---------- */
+  function clipHalf(poly, a, b, c) { // keep a*x + b*y <= c
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const P = poly[i], Q = poly[(i + 1) % poly.length], fp = a * P[0] + b * P[1] - c, fq = a * Q[0] + b * Q[1] - c;
+      if (fp <= 0) out.push(P);
+      if ((fp < 0 && fq > 0) || (fp > 0 && fq < 0)) { const t = fp / (fp - fq); out.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]); }
+    }
+    return out;
+  }
+  const polyArea = p => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; };
+  const centroid = p => { let A = 0, x = 0, y = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], c = a[0] * b[1] - b[0] * a[1]; A += c; x += (a[0] + b[0]) * c; y += (a[1] + b[1]) * c; } return [x / (3 * A), y / (3 * A)]; };
+  function districts(seed = 11, W = 100, H = 60) {
+    const r = rng(seed), seeds = [];
+    // dense near the "city" at (30, 35), sparse elsewhere: small urban districts, large rural ones
+    while (seeds.length < 34) {
+      const near = seeds.length < 12, x = near ? 30 + 13 * gauss(r) : 3 + (W - 6) * r(), y = near ? 33 + 9 * gauss(r) : 3 + (H - 6) * r();
+      if (x < 2 || x > W - 2 || y < 2 || y > H - 2) continue;
+      if (seeds.some(s => Math.hypot(s[0] - x, s[1] - y) < (near ? 5 : 9))) continue;
+      seeds.push([x, y]);
+    }
+    const D = seeds.map((s, i) => {
+      let poly = [[0, 0], [W, 0], [W, H], [0, H]];
+      seeds.forEach((t, j) => { if (j === i) return; const a = t[0] - s[0], b = t[1] - s[1], c = (t[0] * t[0] + t[1] * t[1] - s[0] * s[0] - s[1] * s[1]) / 2; poly = clipHalf(poly, a, b, c); });
+      return { i, seed: s, poly, area: polyArea(poly) };
+    });
+    D.forEach(d => {
+      const c = centroid(d.poly); d.c = c;
+      const dc = Math.hypot(c[0] - 30, c[1] - 33);
+      d.density = Math.round(Math.exp(Math.log(4000) - dc / 11 + 0.35 * gauss(r))); // people per km² (1 unit² = 1 km²)
+      d.pop = Math.round(d.density * d.area);
+      const u = r();
+      d.use = dc < 12 ? 2 : (c[0] > 62 && c[1] > 28 ? (u < 0.75 ? 0 : 1) : c[1] < 14 && c[0] > 55 ? 3 : (u < 0.25 ? 0 : 1));
+      d.forest = d.use === 0 ? 55 + 30 * r() : d.use === 3 ? 20 + 20 * r() : d.use === 2 ? 2 + 8 * r() : 8 + 22 * r();
+    });
+    return { W, H, D };
+  }
+  const USES = ['forest', 'farmland', 'urban', 'wetland'];
+  function classBreaks(vals, k, method) {
+    const s = vals.slice().sort((a, b) => a - b), lo = s[0], hi = s[s.length - 1], br = [];
+    for (let i = 1; i < k; i++) br.push(method === 'equal' ? lo + (hi - lo) * i / k : method === 'log' ? Math.exp(Math.log(lo) + (Math.log(hi) - Math.log(lo)) * i / k) : s[Math.floor(i * s.length / k)]);
+    return br;
+  }
+  const classOf = (v, br) => { let c = 0; while (c < br.length && v >= br[c]) c++; return c; };
+  /* ---------- Figure 8: ocean temperature at several depths ---------- */
+  const DEPTHS = [0, 25, 50, 100, 200, 400];
+  function ocean(seed = 5, months = 36) {
+    const r = rng(seed);
+    return DEPTHS.map(d => {
+      const A = 6 * Math.exp(-d / 70), lag = d / 45, base = 4 + 14 * Math.exp(-d / 160);
+      const pts = []; for (let m = 0; m <= months; m += 0.5) pts.push([m, base + A * Math.sin(2 * Math.PI * (m - 2.5 - lag) / 12) + 0.18 * gauss(r)]);
+      return { d, pts };
+    });
+  }
+  /* ---------- Figure 3: magnitude judgement trials ---------- */
+  function trial(seed) {
+    const r = rng(seed), vals = [];
+    for (let i = 0; i < 5; i++) vals.push(10 + Math.round(85 * r()));
+    let a = Math.floor(r() * 5), b = (a + 1 + Math.floor(r() * 4)) % 5;
+    if (vals[a] === vals[b]) vals[b] = vals[a] - 7;
+    if (vals[a] < vals[b]) [a, b] = [b, a];
+    return { vals, a, b, truth: 100 * vals[b] / vals[a] };
+  }
+  const cmErr = (judged, truth) => Math.log2(Math.abs(judged - truth) + 1 / 8);
+  return { rgb2lab, lab2rgb, Lstar, greyOfL, hex, CMAPS, cmap, CAT, VARS, VAR, stars, CLASSES, field, wind, districts, USES, classBreaks, classOf, polyArea, DEPTHS, ocean, trial, cmErr };
+})();
+/* ============================ Core utilities ============================ */
+const NS = 'http://www.w3.org/2000/svg';
+const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const fmt = (v, d = 2) => {
+  if (!isFinite(v)) return v > 0 ? '∞' : '−∞';
+  const s = (Math.abs(v) < 0.5 * Math.pow(10, -d) ? 0 : v).toFixed(d);
+  return s.replace('-', '−');
+};
+const sci = v => {
+  if (v === 0) return '0';
+  const e = Math.floor(Math.log10(Math.abs(v))), m = v / Math.pow(10, e);
+  if (e >= -2 && e <= 3) return fmt(v, e >= 2 ? 0 : 3 - Math.max(0, e));
+  return `${m.toFixed(2)}×10<sup>${String(e).replace('-', '−')}</sup>`;
+};
+const sciPlain = v => (v === 0 ? '0' : v.toExponential(2));
+
+function S(parent, tag, attrs = {}, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) if (attrs[k] !== undefined && attrs[k] !== null) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+/* math-ish labels: "W_{hh}", "h_t", "x^2", "h_{t−1}" -> tspans with sub/superscripts */
+function setMath(t, str) {
+  while (t.firstChild) t.removeChild(t.firstChild);
+  const re = /([_^])(\{([^}]*)\}|(.))/g;
+  let last = 0, m;
+  const add = (s, kind) => {
+    if (!s) return;
+    const sp = S(t, 'tspan', {}, s);
+    if (kind === '_') { sp.setAttribute('dy', '0.45em'); sp.setAttribute('font-size', '72%'); }
+    if (kind === '^') { sp.setAttribute('dy', '-0.7em'); sp.setAttribute('font-size', '72%'); }
+    if (kind === 'back_') sp.setAttribute('dy', '-0.324em');
+    if (kind === 'back^') sp.setAttribute('dy', '0.5em');
+  };
+  let pendingBack = null;
+  while ((m = re.exec(str))) {
+    const before = str.slice(last, m.index);
+    if (before) { add(before, pendingBack); pendingBack = null; }
+    else if (pendingBack) { add('​', pendingBack); pendingBack = null; }
+    add(m[3] !== undefined ? m[3] : m[4], m[1]);
+    pendingBack = 'back' + m[1];
+    last = re.lastIndex;
+  }
+  const rest = str.slice(last);
+  if (rest) add(rest, pendingBack); else if (pendingBack) add('​', pendingBack);
+  return t;
+}
+function T(parent, x, y, str, cls = 't', attrs = {}) {
+  const t = S(parent, 'text', Object.assign({ x, y, class: cls }, attrs));
+  if (/[_^]/.test(str)) setMath(t, str); else t.textContent = str;
+  if (attrs.fill) t.style.fill = attrs.fill;
+  return t;
+}
+function arrowDefs(svg, pre) {
+  const defs = S(svg, 'defs');
+  for (const c of ['f', 'm', 'x', 'h', 'y', 'w', 'g', 'c']) {
+    const mk = S(defs, 'marker', { id: `${pre}-ah-${c}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' });
+    S(mk, 'path', { d: 'M0,0.8 L10,5 L0,9.2 z', class: 'f' + c });
+  }
+  return c => `url(#${pre}-ah-${c})`;
+}
+function mulberry(seed) { return Train.rngFrom(seed); }
+function lerpState(a, b, p) {
+  if (typeof b === 'number') return typeof a === 'number' && isFinite(a) && isFinite(b) ? a + (b - a) * p : b;
+  if (Array.isArray(b)) return b.map((v, i) => lerpState(Array.isArray(a) ? a[i] : undefined, v, p));
+  if (b && typeof b === 'object') { const o = {}; for (const k in b) o[k] = lerpState(a ? a[k] : undefined, b[k], p); return o; }
+  return b;
+}
+const toastEl = () => document.getElementById('toast');
+let toastTimer = null;
+function toast(msg) { const t = toastEl(); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1600); }
+function download(name, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* ============================ Step controller ============================ */
+class Stepper {
+  constructor(fig, o) {
+    this.fig = fig; this.o = Object.assign({ dwell: 2200, dur: 750 }, o);
+    this.k = 0; this.playing = false; this.speed = 1; this.raf = null; this.timer = null;
+    this.textEl = fig.querySelector('.steptext');
+    this._buildUI();
+    this.cur = this.o.state(0);
+    this._render();
+  }
+  get n() { return this.o.count(); }
+  _btn(parent, label, aria, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.innerHTML = label; b.setAttribute('aria-label', aria); b.title = aria; b.addEventListener('click', fn); parent.appendChild(b); return b; }
+  _buildUI() {
+    const c = this.fig.querySelector('.ctrl'); c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Animation controls');
+    this.bPrev = this._btn(c, '&#9198;', 'Previous step', () => { this.pause(); this.goTo(this.k - 1); });
+    this.bPlay = this._btn(c, '&#9654;', 'Play', () => this.play());
+    this.bPause = this._btn(c, '&#10073;&#10073;', 'Pause', () => this.pause());
+    this.bNext = this._btn(c, '&#9197;', 'Next step', () => { this.pause(); this.goTo(this.k + 1); });
+    this.bReplay = this._btn(c, '&#8635;', 'Replay from the start', () => this.replay());
+    this.bReset = this._btn(c, 'Reset', 'Reset figure and parameters', () => this.reset());
+    this.ind = document.createElement('span'); this.ind.className = 'ind'; this.ind.setAttribute('aria-live', 'off'); c.appendChild(this.ind);
+    this.slider = document.createElement('input'); this.slider.type = 'range'; this.slider.min = 0; this.slider.step = 1; this.slider.setAttribute('aria-label', 'Step');
+    this.slider.addEventListener('input', () => { const v = +this.slider.value; this.pause(); this.goTo(v, { dur: 260 }); });
+    c.appendChild(this.slider);
+    const lab = document.createElement('label'); lab.textContent = 'Speed ';
+    this.sp = document.createElement('select'); this.sp.setAttribute('aria-label', 'Animation speed');
+    for (const v of [0.5, 1, 1.5, 2, 3]) { const op = document.createElement('option'); op.value = v; op.textContent = v + '×'; if (v === 1) op.selected = true; this.sp.appendChild(op); }
+    this.sp.addEventListener('change', () => { this.speed = +this.sp.value; if (this.playing) this._schedule(); });
+    lab.appendChild(this.sp); c.appendChild(lab);
+    const viz = this.fig.querySelector('.viz');
+    viz.tabIndex = 0;
+    viz.setAttribute('aria-label', (this.fig.querySelector('.fig-head .num') || {}).textContent + ' visualization. Use left and right arrow keys to step, space to play or pause.');
+    this.fig.addEventListener('keydown', e => {
+      const tg = e.target.tagName;
+      if (tg === 'INPUT' || tg === 'SELECT' || tg === 'TEXTAREA') return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); this.pause(); this.goTo(this.k + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); this.pause(); this.goTo(this.k - 1); }
+      else if ((e.key === ' ' || e.key === 'Spacebar') && tg !== 'BUTTON') { e.preventDefault(); this.playing ? this.pause() : this.play(); }
+    });
+  }
+  _ui() {
+    const n = this.n; this.k = clamp(this.k, 0, n - 1);
+    this.slider.max = Math.max(0, n - 1); this.slider.value = this.k;
+    this.ind.textContent = `Step ${this.k + 1} / ${n}`;
+    this.bPrev.disabled = this.k <= 0; this.bNext.disabled = this.k >= n - 1;
+    this.bPlay.setAttribute('aria-pressed', this.playing); this.bPause.setAttribute('aria-pressed', !this.playing);
+    const tx = this.o.text(this.k);
+    if (this.textEl) this.textEl.innerHTML = `<h4><span class="sn">${this.k + 1}/${n}</span>${tx.h}</h4><p>${tx.p}</p>`;
+  }
+  _render() { this.o.draw(this.cur, this.k); this._ui(); }
+  goTo(k, opt = {}) {
+    k = clamp(Math.round(k), 0, this.n - 1);
+    if (this.o.beforeStep) this.o.beforeStep(k);
+    const from = this.cur, to = this.o.state(k);
+    this.k = k; this._ui();
+    if (this.raf) cancelAnimationFrame(this.raf), (this.raf = null);
+    const dur = (opt.dur !== undefined ? opt.dur : this.o.dur) / this.speed;
+    if (REDUCED || opt.animate === false || dur <= 0) { this.cur = to; this.o.draw(to, k); return; }
+    const t0 = performance.now();
+    const tick = now => {
+      const p = clamp((now - t0) / dur, 0, 1);
+      this.cur = p >= 1 ? to : lerpState(from, to, ease(p));
+      this.o.draw(this.cur, k);
+      this.raf = p < 1 ? requestAnimationFrame(tick) : null;
+    };
+    this.raf = requestAnimationFrame(tick);
+  }
+  _schedule() {
+    clearTimeout(this.timer);
+    const wait = (this.o.dur + this.o.dwell) / this.speed;
+    this.timer = setTimeout(() => {
+      if (!this.playing) return;
+      if (this.k >= this.n - 1) { this.pause(); return; }
+      this.goTo(this.k + 1); this._schedule();
+    }, wait);
+  }
+  play() {
+    if (this.playing) return;
+    if (this.k >= this.n - 1) this.goTo(0, { animate: false });
+    this.playing = true; this._ui();
+    if (REDUCED) { this.pause(); this.goTo(this.n - 1, { animate: false }); return; }
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { if (!this.playing) return; if (this.k < this.n - 1) this.goTo(this.k + 1); this._schedule(); }, 250);
+  }
+  pause() { this.playing = false; clearTimeout(this.timer); this.timer = null; this._ui(); }
+  replay() { this.pause(); this.goTo(0, { animate: false }); this.play(); }
+  reset() { this.pause(); if (this.o.onReset) this.o.onReset(); this.cur = this.o.state(0); this.k = 0; this.goTo(0, { animate: false }); }
+  refresh(dur = 220) { this.k = clamp(this.k, 0, this.n - 1); this.goTo(this.k, { dur }); }
+}
+
+/* ============================ Parameters ============================ */
+function bindParams(fig, fmts, onChange) {
+  const P = {}, defaults = {}, inputs = {};
+  const read = inp => inp.type === 'checkbox' ? inp.checked : (inp.type === 'range' || inp.type === 'number') ? parseFloat(inp.value) : inp.value;
+  const show = (key) => {
+    const inp = inputs[key], out = inp.parentElement.querySelector('output');
+    if (out) out.textContent = fmts[key] ? fmts[key](P[key]) : String(P[key]);
+  };
+  fig.querySelectorAll('[data-p]').forEach(inp => {
+    const key = inp.dataset.p; inputs[key] = inp; P[key] = read(inp); defaults[key] = P[key]; show(key);
+    const ev = (inp.type === 'range' || inp.type === 'text') ? 'input' : 'change';
+    inp.addEventListener(ev, () => {
+      let v = read(inp);
+      if (inp.type === 'number') { const mn = +inp.min, mx = +inp.max; if (!isFinite(v)) v = defaults[key]; v = clamp(Math.round(v), mn, mx); inp.value = v; }
+      P[key] = v; show(key); onChange(key);
+    });
+  });
+  return {
+    P,
+    set(key, v) { P[key] = v; const inp = inputs[key]; if (inp.type === 'checkbox') inp.checked = v; else inp.value = v; show(key); },
+    reset() { for (const k in defaults) this.set(k, defaults[k]); }
+  };
+}
+
+/* ============================ Export & toolbar ============================ */
+const STYLE_PROPS = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'dominant-baseline', 'visibility', 'display', 'paint-order', 'stroke-linejoin', 'image-rendering'];
+function serializeSVG(svg) {
+  const clone = svg.cloneNode(true);
+  const src = svg.querySelectorAll('*'), dst = clone.querySelectorAll('*');
+  src.forEach((n, i) => {
+    const cs = getComputedStyle(n); let st = '';
+    for (const p of STYLE_PROPS) { const v = cs.getPropertyValue(p); if (v) st += `${p}:${v};`; }
+    dst[i].setAttribute('style', st); dst[i].removeAttribute('class');
+  });
+  const vb = svg.viewBox.baseVal;
+  clone.setAttribute('xmlns', NS); clone.setAttribute('width', vb.width); clone.setAttribute('height', vb.height);
+  const bg = document.createElementNS(NS, 'rect');
+  bg.setAttribute('x', vb.x - 10); bg.setAttribute('y', vb.y - 10); bg.setAttribute('width', vb.width + 20); bg.setAttribute('height', vb.height + 20);
+  bg.setAttribute('fill', getComputedStyle(document.body).backgroundColor);
+  clone.insertBefore(bg, clone.firstChild);
+  clone.setAttribute('viewBox', `${vb.x - 10} ${vb.y - 10} ${vb.width + 20} ${vb.height + 20}`);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+}
+function exportPNG(svg, name) {
+  const str = serializeSVG(svg), vb = svg.viewBox.baseVal, scale = 2;
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement('canvas'); cv.width = (vb.width + 20) * scale; cv.height = (vb.height + 20) * scale;
+    const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, cv.width, cv.height);
+    cv.toBlob(b => { if (b) download(name, b); else toast('PNG export failed'); }, 'image/png');
+  };
+  img.onerror = () => toast('PNG export failed in this browser');
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(str);
+}
+const CSV = {};
+function initToolbars() {
+  document.querySelectorAll('figure.fig').forEach(fig => {
+    const tools = fig.querySelector('.tools'), id = fig.id, svg = fig.querySelector('.viz svg');
+    const mk = (label, aria, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = label; b.title = aria; b.setAttribute('aria-label', aria); b.addEventListener('click', fn); tools.appendChild(b); };
+    if (document.fullscreenEnabled) mk('⛶ Full screen', 'Toggle full-screen view of this figure', () => { if (document.fullscreenElement) document.exitFullscreen(); else fig.requestFullscreen().catch(() => toast('Full screen not available')); });
+    mk('SVG', 'Download this figure as SVG', () => download(`squash-${id}.svg`, new Blob([serializeSVG(svg)], { type: 'image/svg+xml' })));
+    mk('PNG', 'Download this figure as PNG', () => exportPNG(svg, `squash-${id}.png`));
+    if (CSV[id]) mk('CSV', 'Download the simulation data as CSV', () => download(`squash-${id}-data.csv`, new Blob([CSV[id]()], { type: 'text/csv' })));
+  });
+}
+
+/* ============================ Page chrome ============================ */
+function initChrome() {
+  // theme
+  const btn = document.getElementById('themeBtn'), root = document.documentElement;
+  let saved = null; try { saved = localStorage.getItem('rnn-theme'); } catch (e) {}
+  const apply = th => { root.dataset.theme = th; btn.setAttribute('aria-pressed', th === 'dark'); btn.textContent = th === 'dark' ? '◑ Light' : '◐ Dark'; };
+  apply(saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  btn.addEventListener('click', () => { const th = root.dataset.theme === 'dark' ? 'light' : 'dark'; apply(th); try { localStorage.setItem('rnn-theme', th); } catch (e) {} });
+  document.getElementById('printBtn').addEventListener('click', () => window.print());
+  // toc
+  const heads = [...document.querySelectorAll('main h2[id]')].filter(h => h.id !== 'abs-h');
+  for (const ol of [document.getElementById('tocSide'), document.getElementById('tocInline')]) {
+    const add = (id, label) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = '#' + id; a.textContent = label; a.dataset.t = id; li.appendChild(a); ol.appendChild(li); };
+    add('abstract', 'Abstract');
+    heads.forEach(h => add(h.id, h.textContent.replace(/^(\d+)/, '$1 ')));
+  }
+  const links = [...document.querySelectorAll('nav.toc a')], prog = document.getElementById('progress'), side = document.querySelector('.toc-side'), hero = document.querySelector('header.hero');
+  let ticking = false;
+  const onScroll = () => {
+    ticking = false;
+    const de = document.documentElement, max = de.scrollHeight - de.clientHeight, f = max > 0 ? de.scrollTop / max : 0;
+    prog.style.width = (f * 100).toFixed(2) + '%'; prog.setAttribute('aria-valuenow', Math.round(f * 100));
+    let cur = 'abstract';
+    for (const h of heads) if (h.getBoundingClientRect().top < 120) cur = h.id;
+    links.forEach(a => a.classList.toggle('active', a.dataset.t === cur));
+    side.classList.toggle('show', hero.getBoundingClientRect().bottom < 90);
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
+  // copyable equations
+  document.querySelectorAll('.eq[data-tex]').forEach(eq => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'copy'; b.textContent = 'copy TeX'; b.setAttribute('aria-label', 'Copy equation as LaTeX');
+    b.addEventListener('click', () => {
+      const tex = eq.dataset.tex;
+      const done = () => toast('LaTeX copied to clipboard');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(tex).then(done, () => fallback());
+      else fallback();
+      function fallback() { const ta = document.createElement('textarea'); ta.value = tex; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Copy failed'); } ta.remove(); }
+    });
+    eq.appendChild(b);
+    eq.setAttribute('role', 'math'); eq.setAttribute('aria-label', eq.textContent.replace('copy TeX', '').trim());
+  });
+}
+/* ============================ Plot helpers ============================ */
+let CLIPN = 0;
+function plotAxes(g, o) {
+  const px = v => o.x0 + (v - o.xr[0]) / (o.xr[1] - o.xr[0]) * o.w, py = v => o.y0 + o.h - (v - o.yr[0]) / (o.yr[1] - o.yr[0]) * o.h;
+  (o.xt || []).forEach(v => { S(g, 'line', { x1: px(v), x2: px(v), y1: o.y0, y2: o.y0 + o.h, class: 'grid' }); T(g, px(v), o.y0 + o.h + 17, (o.xf || String)(v), 'tm ts', { 'text-anchor': 'middle' }); });
+  (o.yt || []).forEach(v => { S(g, 'line', { x1: o.x0, x2: o.x0 + o.w, y1: py(v), y2: py(v), class: 'grid' }); T(g, o.x0 - 7, py(v) + 4, (o.yf || String)(v), 'tm ts', { 'text-anchor': 'end' }); });
+  S(g, 'rect', { x: o.x0, y: o.y0, width: o.w, height: o.h, class: 'nofill sm' });
+  if (o.xl) T(g, o.x0 + o.w, o.y0 + o.h + 36, o.xl, 'tm ts', { 'text-anchor': 'end' });
+  if (o.yl) T(g, o.x0, o.y0 - 10, o.yl, 'tm ts');
+  const id = 'clp' + (++CLIPN), defs = S(g, 'defs'), cp = S(defs, 'clipPath', { id }); S(cp, 'rect', { x: o.x0, y: o.y0, width: o.w, height: o.h });
+  return { px, py, clip: `url(#${id})`, inv: (X, Y) => [o.xr[0] + (X - o.x0) / o.w * (o.xr[1] - o.xr[0]), o.yr[0] + (o.y0 + o.h - Y) / o.h * (o.yr[1] - o.yr[0])], o };
+}
+function svgPt(svg, e) { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+function curvePath(f, px, py, x0, x1, n = 160) { let d = ''; for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = f(x); if (!isFinite(y)) continue; d += (d ? 'L' : 'M') + px(x).toFixed(1) + ',' + clamp(py(y), -4000, 4000).toFixed(1); } return d; }
+function clearG(g) { while (g.firstChild) g.removeChild(g.firstChild); }
+function dragify(el, svg, onMove, onEnd) {
+  el.style.cursor = 'grab'; el.style.touchAction = 'none';
+  let on = false;
+  el.addEventListener('pointerdown', e => { on = true; el.setPointerCapture(e.pointerId); e.preventDefault(); });
+  el.addEventListener('pointermove', e => { if (!on) return; const p = svgPt(svg, e); onMove(p.x, p.y); });
+  const end = () => { if (on && onEnd) onEnd(); on = false; };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+/* ---------- pixel images drawn through a canvas into an SVG <image> ---------- */
+const PAL = { orange: [232, 122, 20], blue: [45, 110, 225], green: [30, 160, 95], red: [215, 50, 70], purple: [135, 85, 205], yellow: [240, 190, 40], teal: [20, 160, 170], pink: [220, 90, 170], grey: [140, 140, 140] };
+const PAL_LIST = [PAL.orange, PAL.blue, PAL.green, PAL.red, PAL.purple, PAL.yellow, PAL.teal, PAL.pink, [120, 170, 60], [200, 120, 80], [90, 90, 200], [180, 60, 120]];
+const rgbStr = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+function pixImage(parent, x, y, w, h) {
+  const im = S(parent, 'image', { x, y, width: w, height: h, preserveAspectRatio: 'none', style: 'image-rendering:pixelated' });
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d');
+  return {
+    el: im,
+    set(W, H, fn) {
+      cv.width = W; cv.height = H; const d = cx.createImageData(W, H);
+      for (let i = 0; i < W * H; i++) { const c = fn(i); if (!c) continue; d.data[i * 4] = c[0]; d.data[i * 4 + 1] = c[1]; d.data[i * 4 + 2] = c[2]; d.data[i * 4 + 3] = c.length > 3 ? c[3] : 255; }
+      cx.putImageData(d, 0, 0); im.setAttribute('href', cv.toDataURL());
+    },
+    show(on) { im.setAttribute('display', on ? null : 'none'); }
+  };
+}
+const grayC = v => { const g = Math.max(0, Math.min(255, Math.round(v))); return [g, g, g]; };
+function panelTitle(svg, x, y, t) { return T(svg, x, y, t, 't', { 'font-weight': 700, 'font-size': 14 }); }
+/* ============================ Helpers for Gestalt figures ============================ */
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+const rng = seed => Train.rngFrom(seed);
+const gauss = r => { let u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+const C3 = [PAL.blue, PAL.orange, PAL.green, PAL.purple, PAL.red, PAL.teal];
+const col = c => rgbStr(c);
+function panelLines(g, x, y, rows, lh = 19) { rows.forEach((r, i) => { if (!r) return; const t = T(g, x, y + i * lh, r[0], r[1] || 't ts'); if (r[2]) t.setAttribute('font-weight', r[2]); if (r[3]) { t.setAttribute('fill', r[3]); t.style.fill = r[3]; } }); }
+function wrapText(g, x, y, str, maxChars, cls = 't ts', lh = 17) { const words = str.split(' '); let line = '', k = 0; for (const w of words) { if ((line + ' ' + w).trim().length > maxChars) { T(g, x, y + k * lh, line.trim(), cls); k++; line = w; } else line += ' ' + w; } if (line.trim()) { T(g, x, y + k * lh, line.trim(), cls); k++; } return k; }
+const title = (g, x, y, s, o = {}) => T(g, x, y, s, 't', Object.assign({ 'font-weight': 700 }, o));
+const sub = (g, x, y, s, o = {}) => T(g, x, y, s, 'tm ts', o);
+/* a marker of a given shape */
+function mark(g, kind, x, y, s, fill, o = {}) {
+  const a = Object.assign({ fill }, o);
+  if (kind === 'circle') return S(g, 'circle', Object.assign({ cx: x, cy: y, r: s }, a));
+  if (kind === 'square') return S(g, 'rect', Object.assign({ x: x - s * 0.9, y: y - s * 0.9, width: s * 1.8, height: s * 1.8 }, a));
+  if (kind === 'triangle') return S(g, 'path', Object.assign({ d: `M${x},${y - s * 1.15}L${x + s * 1.05},${y + s * 0.8}L${x - s * 1.05},${y + s * 0.8}Z` }, a));
+  if (kind === 'diamond') return S(g, 'path', Object.assign({ d: `M${x},${y - s * 1.2}L${x + s * 1.2},${y}L${x},${y + s * 1.2}L${x - s * 1.2},${y}Z` }, a));
+  if (kind === 'cross') return S(g, 'path', Object.assign({ d: `M${x - s},${y - s}L${x + s},${y + s}M${x - s},${y + s}L${x + s},${y - s}`, stroke: fill, 'stroke-width': 2.2, fill: 'none' }, o));
+  return null;
+}
+const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'cross'];
+const mean = a => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
+const sum = a => a.reduce((s, v) => s + v, 0);
+/* a light frame for a sub-panel */
+const frame = (g, x, y, w, h) => S(g, 'rect', { x, y, width: w, height: h, class: 'fp', rx: 6 });
+/* ============================ Helpers for the antipattern figures: colour science, statistics ============================ */
+// MATLAB-style "jet" rainbow
+function jet(t) { t = clamp(t, 0, 1); const r = clamp(1.5 - Math.abs(4 * t - 3), 0, 1), g = clamp(1.5 - Math.abs(4 * t - 2), 0, 1), b = clamp(1.5 - Math.abs(4 * t - 1), 0, 1); return [Math.round(255 * r), Math.round(255 * g), Math.round(255 * b)]; }
+const greyMap = t => { const v = Math.round(20 + 225 * clamp(t, 0, 1)); return [v, v, v]; };
+const CMAPS = { jet, viridis: t => BM.cmap('viridis', clamp(t, 0, 1)), grey: greyMap, rdbu: t => BM.cmap('rdbu', clamp(t, 0, 1)) };
+const toLin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+const toSrgb = c => { c = clamp(c, 0, 1); return Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)); };
+// CIE L*a*b* (D65) of an sRGB colour
+function lab(rgb) {
+  const [r, g, b] = rgb.map(toLin), X = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, Y = 0.2126 * r + 0.7152 * g + 0.0722 * b, Z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
+  const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  return [116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z))];
+}
+const dE = (a, b) => { const p = lab(a), q = lab(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+// colour-vision-deficiency simulation, Machado, Oliveira & Fernandes (2009), severity 1.0, applied in linear RGB
+const CVD = { deutan: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]], protan: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]] };
+function simCVD(rgb, type) { if (!type || type === 'none') return rgb; const M = CVD[type], l = rgb.map(toLin); return M.map(row => toSrgb(row[0] * l[0] + row[1] * l[1] + row[2] * l[2])); }
+const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+const OKABE = ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7'].map(hex);
+// statistics
+const sd = a => { const m = mean(a); return Math.sqrt(sum(a.map(v => (v - m) ** 2)) / (a.length - 1)); };
+function linfit(x, y) { const mx = mean(x), my = mean(y); let sxy = 0, sxx = 0; x.forEach((v, i) => { sxy += (v - mx) * (y[i] - my); sxx += (v - mx) ** 2; }); const b = sxy / sxx; return { b, a: my - b * mx }; }
+function corr(x, y) { const mx = mean(x), my = mean(y); let sxy = 0, sxx = 0, syy = 0; x.forEach((v, i) => { sxy += (v - mx) * (y[i] - my); sxx += (v - mx) ** 2; syy += (y[i] - my) ** 2; }); return sxy / Math.sqrt(sxx * syy); }
+const T975 = n => { const df = n - 1, t = [0, 12.71, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086]; return df < t.length ? t[df] : 1.96 + 2.4 / df; };
+const BADGE = (g, x, y, ok, txt) => { S(g, 'rect', { x, y: y - 15, width: txt.length * 7.4 + 22, height: 22, rx: 11, fill: ok ? col(PAL.green) : col(PAL.red), 'fill-opacity': 0.15, stroke: ok ? col(PAL.green) : col(PAL.red) }); T(g, x + 11, y + 1, (ok ? '✓ ' : '✗ ') + txt, 't ts', { fill: ok ? col(PAL.green) : col(PAL.red), 'font-weight': 700 }); };
+/* ============================ squashing helpers (pure functions) ============================ */
+/* weighted moments of 2-D points [{x,y,w}] or arrays */
+function wstats(P, W) {
+  let n = 0, mx = 0, my = 0; for (let i = 0; i < P.length; i++) { const w = W ? W[i] : 1; n += w; mx += w * P[i][0]; my += w * P[i][1]; }
+  mx /= n; my /= n; let sxx = 0, syy = 0, sxy = 0;
+  for (let i = 0; i < P.length; i++) { const w = W ? W[i] : 1, dx = P[i][0] - mx, dy = P[i][1] - my; sxx += w * dx * dx; syy += w * dy * dy; sxy += w * dx * dy; }
+  return { n, mx, my, sxx: sxx / n, syy: syy / n, sxy: sxy / n };
+}
+/* sigma points (2d = 4 points, equal weights) matching mean and covariance of a region */
+function sigma4(s) {
+  const a = Math.sqrt(Math.max(0, s.sxx)), b = a > 1e-12 ? s.sxy / a : 0, c = Math.sqrt(Math.max(0, s.syy - b * b)), r = Math.SQRT2;
+  return [[s.mx + r * a, s.my + r * b], [s.mx - r * a, s.my - r * b], [s.mx, s.my + r * c], [s.mx, s.my - r * c]].map(p => ({ p, w: s.n / 4 }));
+}
+/* quantile cut points of an array (k bins) */
+function qcuts(v, k) { const s = Float64Array.from(v).sort(); const c = []; for (let i = 1; i < k; i++) c.push(s[Math.floor(i * s.length / k)]); return c; }
+const binOf = (v, cuts) => { let lo = 0, hi = cuts.length; while (lo < hi) { const m = (lo + hi) >> 1; if (v < cuts[m]) hi = m; else lo = m + 1; } return lo; };
+/* group points by a region function -> Map(key -> indices) */
+function groupBy(P, f) { const M = new Map(); for (let i = 0; i < P.length; i++) { const k = f(P[i], i); let a = M.get(k); if (!a) M.set(k, a = []); a.push(i); } return M; }
+/* squash: regions -> pseudo points {p:[x,y], w} using mode 'mean' or 'sigma' */
+function squash(P, groups, mode) {
+  const out = [];
+  groups.forEach(idx => { const s = wstats(idx.map(i => P[i])); if (mode === 'mean' || idx.length < 2) out.push({ p: [s.mx, s.my], w: s.n }); else sigma4(s).forEach(q => out.push(q)); });
+  return out;
+}
+const statsOf = Q => wstats(Q.map(q => q.p), Q.map(q => q.w));
+function covErr(a, b) { const d = Math.hypot(a.sxx - b.sxx, a.syy - b.syy, Math.SQRT2 * (a.sxy - b.sxy)), r = Math.hypot(b.sxx, b.syy, Math.SQRT2 * b.sxy); return d / r; }
+/* ---- 1-D quadrature from empirical moments (Stieltjes + Jacobi eigen) ---- */
+function quad1d(x, k) {
+  const n = x.length; let p0 = new Float64Array(n).fill(1), pm = new Float64Array(n), a = [], b = [0], nrm0 = n;
+  for (let j = 0; j < k; j++) {
+    let s = 0, sx = 0; for (let i = 0; i < n; i++) { s += p0[i] * p0[i]; sx += x[i] * p0[i] * p0[i]; }
+    a.push(sx / s);
+    if (j > 0) b.push(s / nrm0); nrm0 = s;
+    const p1 = new Float64Array(n); for (let i = 0; i < n; i++) p1[i] = (x[i] - a[j]) * p0[i] - (j > 0 ? b[j] * pm[i] : 0);
+    /* rescale to avoid overflow */
+    let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(p1[i])); const sc = m > 0 ? 1 / m : 1;
+    for (let i = 0; i < n; i++) { pm[i] = p0[i] * sc; p1[i] *= sc; } nrm0 *= sc * sc; p0 = p1;
+  }
+  /* Jacobi matrix: diag a, offdiag sqrt(b[1..k-1]) */
+  const J = Array.from({ length: k }, (_, i) => Array.from({ length: k }, (_, j) => i === j ? a[i] : Math.abs(i - j) === 1 ? Math.sqrt(b[Math.max(i, j)]) : 0));
+  const V = Array.from({ length: k }, (_, i) => Array.from({ length: k }, (_, j) => i === j ? 1 : 0));
+  for (let sweep = 0; sweep < 100; sweep++) {
+    let off = 0; for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) off += J[i][j] * J[i][j]; if (off < 1e-24) break;
+    for (let p = 0; p < k; p++) for (let q = p + 1; q < k; q++) { if (Math.abs(J[p][q]) < 1e-300) continue; const th = (J[q][q] - J[p][p]) / (2 * J[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+      for (let r = 0; r < k; r++) { const jp = J[r][p], jq = J[r][q]; J[r][p] = c * jp - s * jq; J[r][q] = s * jp + c * jq; }
+      for (let r = 0; r < k; r++) { const jp = J[p][r], jq = J[q][r]; J[p][r] = c * jp - s * jq; J[q][r] = s * jp + c * jq; }
+      for (let r = 0; r < k; r++) { const vp = V[r][p], vq = V[r][q]; V[r][p] = c * vp - s * vq; V[r][q] = s * vp + c * vq; } }
+  }
+  return Array.from({ length: k }, (_, i) => ({ x: J[i][i], w: n * V[0][i] * V[0][i] })).sort((p, q) => p.x - q.x);
+}
+const rawMoment = (xs, ws, r, c) => { let s = 0, n = 0; for (let i = 0; i < xs.length; i++) { const w = ws ? ws[i] : 1; s += w * Math.pow(xs[i] - c, r); n += w; } return s / n; };
+/* ---- regression ---- */
+function wols(xs, ys, ws) { let n = 0, sx = 0, sy = 0; for (let i = 0; i < xs.length; i++) { const w = ws ? ws[i] : 1; n += w; sx += w * xs[i]; sy += w * ys[i]; } const mx = sx / n, my = sy / n; let sxx = 0, sxy = 0; for (let i = 0; i < xs.length; i++) { const w = ws ? ws[i] : 1; sxx += w * (xs[i] - mx) ** 2; sxy += w * (xs[i] - mx) * (ys[i] - my); } const b = sxy / sxx; return { a: my - b * mx, b }; }
+/* weighted logistic regression, one predictor, IRLS */
+function wlogit(xs, ys, ws) {
+  let a = 0, b = 0;
+  for (let it = 0; it < 50; it++) {
+    let g0 = 0, g1 = 0, h00 = 0, h01 = 0, h11 = 0;
+    for (let i = 0; i < xs.length; i++) { const w = ws ? ws[i] : 1, p = 1 / (1 + Math.exp(-(a + b * xs[i]))), r = ys[i] - p, v = p * (1 - p); g0 += w * r; g1 += w * r * xs[i]; h00 += w * v; h01 += w * v * xs[i]; h11 += w * v * xs[i] * xs[i]; }
+    const det = h00 * h11 - h01 * h01, da = (h11 * g0 - h01 * g1) / det, db = (h00 * g1 - h01 * g0) / det; a += da; b += db; if (Math.abs(da) + Math.abs(db) < 1e-12) break;
+  }
+  return { a, b };
+}
+/* weighted quadratic least squares y = c0 + c1 x + c2 x^2 */
+function wquad(xs, ys, ws) {
+  const S = Array.from({ length: 3 }, () => [0, 0, 0]), r = [0, 0, 0];
+  for (let i = 0; i < xs.length; i++) { const w = ws ? ws[i] : 1, f = [1, xs[i], xs[i] * xs[i]]; for (let p = 0; p < 3; p++) { r[p] += w * f[p] * ys[i]; for (let q = 0; q < 3; q++) S[p][q] += w * f[p] * f[q]; } }
+  /* solve 3x3 */
+  const A = S.map((row, i) => row.concat([r[i]]));
+  for (let c = 0; c < 3; c++) { let pv = c; for (let i = c + 1; i < 3; i++) if (Math.abs(A[i][c]) > Math.abs(A[pv][c])) pv = i; [A[c], A[pv]] = [A[pv], A[c]]; for (let i = 0; i < 3; i++) if (i !== c) { const f = A[i][c] / A[c][c]; for (let j = c; j < 4; j++) A[i][j] -= f * A[c][j]; } }
+  return [A[0][3] / A[0][0], A[1][3] / A[1][1], A[2][3] / A[2][2]];
+}
+/* weighted KDE on a grid (Gaussian kernel) */
+function wkde(xs, ws, grid, h) { let n = 0; for (let i = 0; i < xs.length; i++) n += ws ? ws[i] : 1; const c = 1 / (n * h * Math.sqrt(2 * Math.PI)); return grid.map(g => { let s = 0; for (let i = 0; i < xs.length; i++) { const u = (g - xs[i]) / h; if (u > -6 && u < 6) s += (ws ? ws[i] : 1) * Math.exp(-0.5 * u * u); } return s * c; }); }
+/* weighted quantile */
+function wquantile(xs, ws, q) { const o = Array.from(xs, (_, i) => i).sort((a, b) => xs[a] - xs[b]); let n = 0; for (let i = 0; i < xs.length; i++) n += ws ? ws[i] : 1; let c = 0; for (const i of o) { c += ws ? ws[i] : 1; if (c >= q * n) return xs[i]; } return xs[o[o.length - 1]]; }
+/* the main synthetic data set used in several figures: 60 000 rows (x, y) */
+function makeMain(seed, N) {
+  const r = rng(seed), P = [];
+  for (let i = 0; i < N; i++) { const u = r(), c = u < 0.72 ? 0 : u < 0.97 ? 1 : 2, x = c === 0 ? gauss(r) : c === 1 ? 2.6 + 0.55 * gauss(r) : 3 + 1.6 * Math.abs(gauss(r)); const y = 0.8 * x + 0.22 * x * x + (0.45 + 0.18 * Math.abs(x)) * gauss(r) + (c === 1 ? -0.8 : 0); P.push([x, y, c]); }
+  return P;
+}
+/* draw a density raster of points into an axes object */
+function densityRaster(g, A, P, x0, y0, w, h, W) {
+  const cnt = new Float32Array(w * h); let mx = 0;
+  for (let i = 0; i < P.length; i++) { const px = Math.floor(A.px(P[i][0]) - x0), py = Math.floor(A.py(P[i][1]) - y0); if (px < 0 || py < 0 || px >= w || py >= h) continue; const v = cnt[py * w + px] += (W ? W[i] : 1); if (v > mx) mx = v; }
+  const L = Math.log1p(mx);
+  pixImage(g, x0, y0, w, h).set(w, h, i => cnt[i] ? BM.cmap('viridis', 0.12 + 0.88 * Math.log1p(cnt[i]) / L) : null);
+  return mx;
+}
+const sampleIdx = (N, n, r) => { const a = Array.from({ length: N }, (_, i) => i); for (let i = 0; i < n; i++) { const j = i + Math.floor(r() * (N - i)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
+/* ============================ Figure 1: the squashing pipeline ============================ */
+function initFig1() {
+  const fig = document.getElementById('fig1'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { k: v => `${v} × ${v}`, mode: v => v }, () => { if (st.k !== 5) st.goTo(5, { animate: false }); else st.refresh(0); });
+  const N = 60000, P = makeMain(101, N), FULL = wstats(P);
+  const X0 = 60, Y0 = 50, W = 520, H = 310, XR = [-3.5, 7.5], YR = [-4, 18];
+  const sdx = Math.sqrt(FULL.sxx), sdy = Math.sqrt(FULL.syy);
+  function regions(k) { const cx = qcuts(P.map(p => p[0]), k), cy = qcuts(P.map(p => p[1]), k); return { cx, cy, G: groupBy(P, p => binOf(p[0], cx) * 100 + binOf(p[1], cy)) }; }
+  const CACHE = {};
+  function build(k, mode) {
+    const key = k + mode; if (CACHE[key]) return CACHE[key];
+    const R = regions(k); let Q;
+    if (mode === 'sample') { const n = squash(P, R.G, 'sigma').length; Q = sampleIdx(N, n, rng(7 + k)).map(i => ({ p: P[i], w: N / n })); }
+    else Q = squash(P, R.G, mode);
+    const s = statsOf(Q);
+    return CACHE[key] = { R, Q, s, meanErr: Math.max(Math.abs(s.mx - FULL.mx) / sdx, Math.abs(s.my - FULL.my) / sdy), covErr: covErr(s, FULL) };
+  }
+  const K1 = 8;
+  const state = k => ({ k });
+  const NAMES = { mean: 'one point per region (the mean)', sigma: 'four points per region (mean + covariance)', sample: 'random sample, same size' };
+  function axes() { return plotAxes(g, { x0: X0, y0: Y0, w: W, h: H, xr: XR, yr: YR, xt: [-2, 0, 2, 4, 6], yt: [-4, 0, 4, 8, 12, 16], xl: 'x', yl: 'y' }); }
+  function grid(A, R) {
+    R.cx.forEach(c => S(g, 'line', { x1: A.px(c), x2: A.px(c), y1: Y0, y2: Y0 + H, stroke: col(PAL.red), 'stroke-width': 0.8, 'stroke-opacity': 0.7 }));
+    R.cy.forEach(c => S(g, 'line', { x1: X0, x2: X0 + W, y1: A.py(c), y2: A.py(c), stroke: col(PAL.red), 'stroke-width': 0.8, 'stroke-opacity': 0.7 }));
+  }
+  function pts(A, Q, c, equal) { const wm = Math.max(...Q.map(q => q.w)); const cl = S(g, 'g', { 'clip-path': A.clip }); Q.forEach(q => S(cl, 'circle', { cx: A.px(q.p[0]), cy: A.py(q.p[1]), r: equal ? 2.2 : Math.max(1.2, 9 * Math.sqrt(q.w / wm)), fill: c, 'fill-opacity': 0.75, stroke: 'white', 'stroke-width': 0.5 })); }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const A = axes();
+    if (k === 0) {
+      title(g, 40, 22, `${N.toLocaleString('en-US')} rows (x, y)`);
+      densityRaster(S(g, 'g', { 'clip-path': A.clip }), A, P, X0, Y0, W, H);
+      panelLines(panel, 640, 70, [['The full data', 't', 700], [`${N.toLocaleString('en-US')} rows, 2 variables`, 'tm ts'], [`mean (${fmt(FULL.mx, 2)}, ${fmt(FULL.my, 2)})`, 'tm ts'], [`variances ${fmt(FULL.sxx, 2)}, ${fmt(FULL.syy, 2)}`, 'tm ts'], [`covariance ${fmt(FULL.sxy, 2)}`, 'tm ts'], null, ['colour: rows per pixel (log)', 'tm ts']]);
+      return;
+    }
+    const kk = k === 5 ? prm.P.k : K1, mode = k === 5 ? prm.P.mode : k === 1 ? 'mean' : k === 2 ? 'mean' : k === 3 ? 'sigma' : 'sample', B = build(kk, mode);
+    densityRaster(S(g, 'g', { 'clip-path': A.clip, opacity: k === 1 ? 1 : 0.25 }), A, P, X0, Y0, W, H);
+    if (k === 1) { grid(A, B.R); title(g, 40, 22, `Step 1: partition into ${kk} × ${kk} regions by quantiles`); panelLines(panel, 640, 70, [['Regions', 't', 700], [`cut points at the quantiles of x and of y`, 'tm ts'], [`${B.R.G.size} non-empty regions of ${kk * kk}`, 'tm ts', 700], [`largest region: ${Math.max(...[...B.R.G.values()].map(a => a.length)).toLocaleString('en-US')} rows`, 'tm ts'], (m => [`smallest region: ${m.toLocaleString('en-US')} row${m === 1 ? '' : 's'}`, 'tm ts'])(Math.min(...[...B.R.G.values()].map(a => a.length)))]); return; }
+    if (mode !== 'sample') grid(A, B.R);
+    pts(A, B.Q, mode === 'sample' ? col(PAL.orange) : mode === 'mean' ? col(PAL.blue) : col(PAL.red), mode === 'sample');
+    title(g, 40, 22, k === 5 ? `${NAMES[mode]}: ${B.Q.length} rows` : k === 2 ? `Step 2–3: one weighted row per region (${B.Q.length} rows)` : k === 3 ? `Four weighted rows per region (${B.Q.length} rows)` : `For comparison: a random sample of ${B.Q.length} rows`);
+    const ok = v => v < 1e-9;
+    panelLines(panel, 640, 70, [[NAMES[mode], 't', 700, mode === 'sample' ? col(PAL.orange) : mode === 'mean' ? col(PAL.blue) : col(PAL.red)], [`${B.Q.length} rows, ${fmt(N / B.Q.length, 0)}× smaller`, 'tm ts'], [mode === 'sample' ? 'each row has weight ' + fmt(N / B.Q.length, 1) : 'weight = rows represented', 'tm ts'], null, ['Error against the full data', 't', 700], [`mean: ${ok(B.meanErr) ? '0 (exact)' : fmt(B.meanErr, 4) + ' SD'}`, 'tm ts', 700, ok(B.meanErr) ? col(PAL.green) : col(PAL.red)], [`covariance: ${ok(B.covErr) ? '0 (exact)' : fmt(100 * B.covErr, 1) + ' %'}`, 'tm ts', 700, ok(B.covErr) ? col(PAL.green) : col(PAL.red)], null, [mode === 'sample' ? 'dots: equal weights' : 'circle area ∝ weight', 'tm ts']]);
+  }
+  function text(k) {
+    const a = build(K1, 'mean'), b = build(K1, 'sigma'), c = build(K1, 'sample'), u = build(prm.P.k, prm.P.mode);
+    return ([
+      { h: 'A data set too large to handle', p: `This synthetic table has ${N.toLocaleString('en-US')} rows of two variables: a dense main cloud, a second cluster and a thin tail. Many statistical and visual tools become slow with millions of such rows. Data squashing (DuMouchel et al., 1999) replaces the table by a much smaller table with the <b>same columns</b> plus a <b>weight</b> column, built so that analyses of the small table reproduce those of the large one.` },
+      { h: 'Partition the rows', p: `Squashing works in three steps: partition the rows into regions, compute summary statistics (moments) in each region, and generate a few weighted pseudo-rows per region that reproduce those moments. Here the cut points are the ${K1 - 1} interior quantiles of x and of y, giving ${a.R.G.size} non-empty regions.` },
+      { h: 'One row per region', p: `The simplest squash keeps one row per region at the region mean, with the region’s row count as weight: ${a.Q.length} rows. The weighted mean of these rows equals the overall mean exactly, but the spread inside each region is lost, so the covariance matrix is ${fmt(100 * a.covErr, 1)} % off.` },
+      { h: 'Match the covariance too', p: `Four pseudo-rows per region, placed symmetrically around the region mean along the square root of the region covariance (sigma points, Julier &amp; Uhlmann, 1997), reproduce the mean <b>and</b> covariance of every region. Summed over regions, the ${b.Q.length} weighted rows reproduce the overall mean and covariance exactly: the error is ${b.covErr < 1e-9 ? 'zero up to rounding' : fmt(b.covErr, 6)}.` },
+      { h: 'Squashing vs sampling', p: `A random sample of the same ${c.Q.length} rows is unbiased, but its statistics vary from sample to sample: this one is ${fmt(c.meanErr, 3)} SD off in the mean and ${fmt(100 * c.covErr, 1)} % off in the covariance. Squashing removes this sampling error for every statistic built from the matched moments.` },
+      { h: 'Your turn', p: `${NAMES[prm.P.mode]} with ${prm.P.k} × ${prm.P.k} regions: ${u.Q.length} rows, mean error ${u.meanErr < 1e-9 ? '0' : fmt(u.meanErr, 4) + ' SD'}, covariance error ${u.covErr < 1e-9 ? '0' : fmt(100 * u.covErr, 2) + ' %'}.` }
+    ])[k];
+  }
+  CSV.fig1 = () => { const B = build(prm.P.k, prm.P.mode); return 'x,y,weight\n' + B.Q.map(q => `${q.p[0].toFixed(5)},${q.p[1].toFixed(5)},${q.w.toFixed(3)}`).join('\n') + '\n'; };
+  st = new Stepper(fig, { count: () => 6, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 2: moment matching in one region (1-D) ============================ */
+function initFig2() {
+  const fig = document.getElementById('fig2'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { k: v => v + (v > 1 ? ' points' : ' point') }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const N = 5000, X = (() => { const r = rng(202), a = []; for (let i = 0; i < N; i++) a.push(Math.exp(0.5 * gauss(r))); return a; })();
+  const MU = mean(X), SD = Math.sqrt(rawMoment(X, null, 2, MU)), TH = 3, TAIL = X.filter(v => v > TH).length / N;
+  const CACHE = {}; const Qk = k => CACHE[k] || (CACHE[k] = quad1d(X, k));
+  const relErr = (k, r) => { const q = Qk(k), a = rawMoment(X, null, r, MU), b = rawMoment(q.map(t => t.x), q.map(t => t.w), r, MU); return Math.abs(b - a) / Math.abs(a); };
+  const tailOf = k => { const q = Qk(k); return q.filter(t => t.x > TH).reduce((s, t) => s + t.w, 0) / N; };
+  const state = k => ({ k });
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const kk = k === 4 ? prm.P.k : k + 1, q = Qk(kk);
+    title(g, 40, 22, `${N.toLocaleString('en-US')} values in one region → ${kk} weighted point${kk > 1 ? 's' : ''}`);
+    const NB = 48, XR = [0, 6], bw = (XR[1] - XR[0]) / NB, hist = new Array(NB).fill(0); X.forEach(v => { const b = Math.floor((v - XR[0]) / bw); if (b >= 0 && b < NB) hist[b]++; });
+    const A = plotAxes(g, { x0: 60, y0: 50, w: 520, h: 300, xr: XR, yr: [0, 1], xt: [0, 1, 2, 3, 4, 5, 6], yt: [0, 0.25, 0.5, 0.75, 1], yf: v => fmt(100 * v, 0) + ' %', xl: 'value', yl: 'share of rows' });
+    const hm = Math.max(...hist) / N, sc = 0.5 / hm;
+    hist.forEach((c, b) => S(g, 'rect', { x: A.px(XR[0] + b * bw), y: A.py(sc * c / N), width: A.px(bw) - A.px(0) - 0.5, height: A.py(0) - A.py(sc * c / N), fill: 'var(--fg)', 'fill-opacity': 0.18 }));
+    T(g, A.px(4.2), A.py(0.47), 'histogram (rescaled)', 'tm ts', { 'fill-opacity': 0.8 });
+    S(g, 'line', { x1: A.px(TH), x2: A.px(TH), y1: 50, y2: 350, stroke: 'var(--fg)', 'stroke-dasharray': '4 4', 'stroke-opacity': 0.6 }); T(g, A.px(TH) + 4, 64, `x > ${TH}`, 'tm ts');
+    q.forEach(t => { const h = t.w / N; S(g, 'line', { x1: A.px(t.x), x2: A.px(t.x), y1: A.py(0), y2: A.py(h), stroke: col(PAL.red), 'stroke-width': 3 }); S(g, 'circle', { cx: A.px(t.x), cy: A.py(h), r: 5, fill: col(PAL.red) }); T(g, A.px(t.x) + 7, A.py(h) - 6, `${fmt(t.x, 2)} (w ${Math.round(t.w).toLocaleString('en-US')})`, 'tm ts', { fill: col(PAL.red), 'font-weight': 700 }); });
+    const rows = [['Moments around the mean', 't', 700]];
+    for (let r = 2; r <= 8; r++) { const e = relErr(kk, r), ok = e < 1e-8; rows.push([`order ${r}: ${ok ? 'exact' : 'off by ' + fmt(100 * e, e < 0.1 ? 1 : 0) + ' %'}`, 'tm ts', ok ? 700 : 400, ok ? col(PAL.green) : col(PAL.red)]); }
+    rows.push(null, ['Not a moment', 't', 700], [`share above ${TH}: data ${fmt(100 * TAIL, 2)} %`, 'tm ts'], [`squashed: ${fmt(100 * tailOf(kk), 2)} %`, 'tm ts', 700]);
+    panelLines(panel, 640, 66, rows);
+  }
+  function text(k) {
+    const kk = prm.P.k;
+    return ([
+      { h: 'One point keeps the mean', p: `A region with ${N.toLocaleString('en-US')} skewed values replaced by one point at the mean (${fmt(MU, 3)}) with weight ${N.toLocaleString('en-US')} keeps the count and the mean, and nothing else: the variance becomes zero.` },
+      { h: 'Two points keep the variance and skewness', p: `With two points, both positions and weights are free. Choosing them so that the moments of the weighted points equal those of the data reproduces the mean, the variance and the third moment exactly. The points sit at ${Qk(2).map(t => fmt(t.x, 2)).join(' and ')}, with the larger weight near the bulk of the data.` },
+      { h: 'k points match 2k − 1 moments', p: `In general k weighted points can reproduce the count and the first 2k − 1 moments; the solution is a Gaussian quadrature rule for the empirical distribution (Golub &amp; Welsch, 1969). Three points match up to order 5. DuMouchel et al. (1999) matched mixed moments of several variables up to order four by numerical optimisation.` },
+      { h: 'Rare values get their own point', p: `With four points, the largest sits at ${fmt(Qk(4)[3].x, 2)} with weight ${fmt(Qk(4)[3].w, 1)}: the squashed data keep a trace of the long right tail. Statistics that are not moments are only approximated: the share of values above ${TH} is ${fmt(100 * TAIL, 2)} % in the data and ${fmt(100 * tailOf(4), 2)} % in the squashed version.` },
+      { h: 'Your turn', p: `${kk} point${kk > 1 ? 's' : ''}: moments up to order ${2 * kk - 1} exact; share above ${TH}: ${fmt(100 * tailOf(kk), 2)} % (data ${fmt(100 * TAIL, 2)} %).` }
+    ])[k];
+  }
+  CSV.fig2 = () => 'k,point,position,weight\n' + [1, 2, 3, 4, 5, 6].map(k => Qk(k).map((t, i) => `${k},${i + 1},${t.x.toFixed(6)},${t.w.toFixed(4)}`).join('\n')).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 3: how to form the regions ============================ */
+function initFig3() {
+  const fig = document.getElementById('fig3'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { layers: v => v + ' layers', sectors: v => v + ' sectors' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const N = 60000, P = makeMain(101, N), FULL = wstats(P);
+  const X0 = 60, Y0 = 50, W = 520, H = 310, XR = [-3.5, 7.5], YR = [-4, 18];
+  /* standardisation by the Cholesky factor of the overall covariance */
+  const L11 = Math.sqrt(FULL.sxx), L21 = FULL.sxy / L11, L22 = Math.sqrt(FULL.syy - L21 * L21);
+  const std = p => { const u = (p[0] - FULL.mx) / L11; return [u, (p[1] - FULL.my - L21 * u) / L22]; };
+  const unstd = (u, v) => [FULL.mx + L11 * u, FULL.my + L21 * u + L22 * v];
+  const D = P.map(p => Math.hypot(...std(p))), Dsort = Float64Array.from(D).sort(), dq = q => Dsort[Math.floor(q * (N - 1))];
+  const D99 = dq(0.99);
+  const kurt = (Q, j) => { const xs = Q.map(q => q.p[j]), ws = Q.map(q => q.w), m = rawMoment(xs, ws, 1, 0); return rawMoment(xs, ws, 4, m) / rawMoment(xs, ws, 2, m) ** 2; };
+  const Pq = P.map(p => ({ p, w: 1 })), KURT = [kurt(Pq, 0), kurt(Pq, 1)];
+  function gridScheme(k) { const cx = qcuts(P.map(p => p[0]), k), cy = qcuts(P.map(p => p[1]), k); return { cx, cy, G: groupBy(P, p => binOf(p[0], cx) * 100 + binOf(p[1], cy)) }; }
+  function sphereScheme(nl, ns) {
+    const qs = Array.from({ length: nl - 1 }, (_, i) => [0.5, 0.8, 0.95, 0.99, 0.997, 0.999][i] ?? 1 - Math.pow(0.3, i + 1)), radii = qs.map(dq);
+    const G = groupBy(P, (p, i) => { const l = binOf(D[i], radii); if (l === 0) return 0; const z = std(p), a = Math.atan2(z[1], z[0]); return l * 100 + Math.floor(((a + Math.PI) / (2 * Math.PI)) * ns) % ns; });
+    return { radii, qs, ns, G };
+  }
+  const evalScheme = G => { const Q = squash(P, G, 'sigma'); const out = Q.filter(q => Math.hypot(...std(q.p)) > D99); return { Q, n: Q.length, beyond: out.length, kx: kurt(Q, 0), ky: kurt(Q, 1) }; };
+  const GR = gridScheme(6), SP = sphereScheme(5, 8), EG = evalScheme(GR.G), ES = evalScheme(SP.G);
+  /* categories */
+  const catMeans = (Q, lab) => [0, 1, 2].map(c => { let s = 0, n = 0; Q.forEach((q, i) => { if (lab[i] === c) { s += q.w * q.p[1]; n += q.w; } }); return s / n; });
+  const TRUEC = [0, 1, 2].map(c => { const a = P.filter(p => p[2] === c); return mean(a.map(p => p[1])); });
+  const CAT = (() => {
+    const Qm = [], lm = []; SP.G.forEach(idx => { const cnt = [0, 0, 0]; idx.forEach(i => cnt[P[i][2]]++); const maj = cnt.indexOf(Math.max(...cnt)); sigma4(wstats(idx.map(i => P[i]))).forEach(q => { Qm.push(q); lm.push(maj); }); });
+    const Gc = groupBy(P, (p, i) => p[2] * 10000 + sphereKey(i)), Qc = [], lc = []; Gc.forEach((idx, key) => { const c = Math.floor(key / 10000); sigma4(wstats(idx.map(i => P[i]))).forEach(q => { Qc.push(q); lc.push(c); }); });
+    return { mixed: catMeans(Qm, lm), split: catMeans(Qc, lc), nMixed: Qm.length, nSplit: Qc.length };
+  })();
+  function sphereKey(i) { const l = binOf(D[i], SP.radii); if (l === 0) return 0; const z = std(P[i]), a = Math.atan2(z[1], z[0]); return l * 100 + Math.floor(((a + Math.PI) / (2 * Math.PI)) * SP.ns) % SP.ns; }
+  const state = k => ({ k });
+  function axes() { return plotAxes(g, { x0: X0, y0: Y0, w: W, h: H, xr: XR, yr: YR, xt: [-2, 0, 2, 4, 6], yt: [-4, 0, 4, 8, 12, 16], xl: 'x', yl: 'y' }); }
+  function drawSpheres(A, S2) {
+    const cl = S(g, 'g', { 'clip-path': A.clip });
+    S2.radii.forEach(r => { const pts = []; for (let t = 0; t <= 96; t++) { const a = 2 * Math.PI * t / 96, q = unstd(r * Math.cos(a), r * Math.sin(a)); pts.push(A.px(q[0]).toFixed(1) + ',' + A.py(q[1]).toFixed(1)); } S(cl, 'path', { d: 'M' + pts.join('L') + 'Z', fill: 'none', stroke: col(PAL.red), 'stroke-width': 1.2 }); });
+    const rmax = 9; for (let s2 = 0; s2 < S2.ns; s2++) { const a = -Math.PI + 2 * Math.PI * s2 / S2.ns, p0 = unstd(S2.radii[0] * Math.cos(a), S2.radii[0] * Math.sin(a)), p1 = unstd(rmax * Math.cos(a), rmax * Math.sin(a)); S(cl, 'line', { x1: A.px(p0[0]), y1: A.py(p0[1]), x2: A.px(p1[0]), y2: A.py(p1[1]), stroke: col(PAL.red), 'stroke-width': 0.9, 'stroke-opacity': 0.8 }); }
+  }
+  function pseudo(A, Q, c) { const wm = Math.max(...Q.map(q => q.w)), cl = S(g, 'g', { 'clip-path': A.clip }); Q.forEach(q => S(cl, 'circle', { cx: A.px(q.p[0]), cy: A.py(q.p[1]), r: Math.max(1.6, 8 * Math.sqrt(q.w / wm)), fill: c, 'fill-opacity': 0.8, stroke: 'white', 'stroke-width': 0.5 })); }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const A = axes();
+    densityRaster(S(g, 'g', { 'clip-path': A.clip, opacity: k === 3 ? 0 : 0.35 }), A, P, X0, Y0, W, H);
+    if (k === 0) {
+      title(g, 40, 22, 'Rectangles from marginal quantiles (6 × 6)');
+      GR.cx.forEach(c => S(g, 'line', { x1: A.px(c), x2: A.px(c), y1: Y0, y2: Y0 + H, stroke: col(PAL.red), 'stroke-width': 1 })); GR.cy.forEach(c => S(g, 'line', { x1: X0, x2: X0 + W, y1: A.py(c), y2: A.py(c), stroke: col(PAL.red), 'stroke-width': 1 }));
+      pseudo(A, EG.Q, col(PAL.red));
+      panelLines(panel, 640, 70, [['Hyper-rectangles', 't', 700], [`${GR.G.size} non-empty of 36 regions`, 'tm ts'], [`${EG.n} squashed rows`, 'tm ts'], null, ['The outer rectangles mix the', 'tm ts'], ['tail with ordinary rows.', 'tm ts'], [`kurtosis of x: data ${fmt(KURT[0], 2)}, squashed ${fmt(EG.kx, 2)}`, 'tm ts', 700]]);
+    }
+    if (k === 1 || k === 4) {
+      const S2 = k === 4 ? sphereScheme(prm.P.layers, prm.P.sectors) : SP, E = k === 4 ? evalScheme(S2.G) : ES;
+      title(g, 40, 22, `Layers of standardised distance × ${S2.ns} directions`);
+      drawSpheres(A, S2); pseudo(A, E.Q, col(PAL.red));
+      panelLines(panel, 640, 70, [['Data spheres', 't', 700], [`layer boundaries at the ${S2.qs.map(q => fmt(100 * q, q > 0.99 ? 1 : 0)).join(', ')} %`, 'tm ts'], ['quantiles of the distance', 'tm ts'], [`${S2.G.size} regions, ${E.n} squashed rows`, 'tm ts'], null, ['Outer layers isolate the tail;', 'tm ts'], ['directions keep its shape.', 'tm ts'], [`kurtosis of x: data ${fmt(KURT[0], 2)}, squashed ${fmt(E.kx, 2)}`, 'tm ts', 700]]);
+    }
+    if (k === 2) {
+      title(g, 40, 22, 'Squashed rows beyond the 99 % contour');
+      const cl = S(g, 'g', { 'clip-path': A.clip }), pts = []; for (let t = 0; t <= 96; t++) { const a = 2 * Math.PI * t / 96, q = unstd(D99 * Math.cos(a), D99 * Math.sin(a)); pts.push(A.px(q[0]).toFixed(1) + ',' + A.py(q[1]).toFixed(1)); } S(cl, 'path', { d: 'M' + pts.join('L') + 'Z', fill: 'none', stroke: 'var(--fg)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' });
+      pseudo(A, EG.Q.filter(q => Math.hypot(...std(q.p)) > D99), col(PAL.blue)); pseudo(A, ES.Q.filter(q => Math.hypot(...std(q.p)) > D99), col(PAL.red));
+      panelLines(panel, 640, 70, [['Tail representation', 't', 700], [`data: ${fmt(0.01 * N, 0)} rows beyond the contour`, 'tm ts'], [`rectangles: ${EG.beyond} of ${EG.n} squashed rows`, 'tm ts', 700, col(PAL.blue)], [`spheres: ${ES.beyond} of ${ES.n} squashed rows`, 'tm ts', 700, col(PAL.red)], null, ['Kurtosis (4th moment, not matched)', 't', 700], [`x: data ${fmt(KURT[0], 2)} · rect ${fmt(EG.kx, 2)} · spheres ${fmt(ES.kx, 2)}`, 'tm ts'], [`y: data ${fmt(KURT[1], 2)} · rect ${fmt(EG.ky, 2)} · spheres ${fmt(ES.ky, 2)}`, 'tm ts']]);
+    }
+    if (k === 3) {
+      title(g, 40, 22, 'A categorical column: split by category first');
+      const cl = S(g, 'g', { 'clip-path': A.clip }), rr = rng(5), CC = [PAL.blue, PAL.orange, PAL.purple];
+      sampleIdx(N, 4000, rr).forEach(i => S(cl, 'circle', { cx: A.px(P[i][0]), cy: A.py(P[i][1]), r: 1.4, fill: col(CC[P[i][2]]), 'fill-opacity': 0.6 }));
+      panelLines(panel, 640, 70, [['Mean of y per category', 't', 700], ...[0, 1, 2].map(c => [`${'ABC'[c]}: data ${fmt(TRUEC[c], 3)}`, 'tm ts', 700, col(CC[c])]), null, ['squashed, label = majority', 'tm ts', 700], ...[0, 1, 2].map(c => [`${'ABC'[c]}: ${fmt(CAT.mixed[c], 3)}`, 'tm ts', null, col(PAL.red)]), ['squashed within categories', 'tm ts', 700], ...[0, 1, 2].map(c => [`${'ABC'[c]}: ${fmt(CAT.split[c], 3)} (exact)`, 'tm ts', null, col(PAL.green)])]);
+      T(g, 70, 70, '4,000 of the rows, coloured by category', 'tm ts');
+    }
+  }
+  function text(k) {
+    const U = sphereScheme(prm.P.layers, prm.P.sectors), EU = evalScheme(U.G);
+    return ([
+      { h: 'Rectangles from quantiles', p: `Cutting each variable at its quantiles gives rectangular regions. Only ${GR.G.size} of the 36 rectangles contain rows, because x and y are related, and the corner rectangles mix the thin tail with ordinary rows. Four points per region keep means and covariances, but the fourth moment (kurtosis) of x drops from ${fmt(KURT[0], 2)} to ${fmt(EG.kx, 2)}.` },
+      { h: 'Layers of distance from the centre', p: `DuMouchel et al. (1999) also proposed regions shaped like the data: layers of standardised (Mahalanobis) distance from the mean, each split by direction. Here ${SP.G.size} regions give ${ES.n} rows, and the outermost layers contain only the most unusual 1 % of the rows.` },
+      { h: 'Better tails', p: `Beyond the 99 % contour, the rectangle scheme places ${EG.beyond} squashed rows and the layered scheme ${ES.beyond}. Because extreme rows get regions of their own, the kurtosis of x is ${fmt(ES.kx, 2)} instead of ${fmt(EG.kx, 2)} (data ${fmt(KURT[0], 2)}), although fourth moments were never matched.` },
+      { h: 'Categories first', p: `Categorical columns cannot be averaged. Squashing within each category keeps the category column and reproduces per-category statistics exactly (mean of y for category B: ${fmt(CAT.split[1], 3)}). Squashing across categories and labelling each pseudo-row with its majority category gives ${fmt(CAT.mixed[1], 3)} instead of ${fmt(TRUEC[1], 3)}.` },
+      { h: 'Your turn', p: `${prm.P.layers} layers × ${prm.P.sectors} directions: ${U.G.size} regions, ${EU.n} rows, ${EU.beyond} beyond the 99 % contour, kurtosis of x ${fmt(EU.kx, 2)} (data ${fmt(KURT[0], 2)}).` }
+    ])[k];
+  }
+  CSV.fig3 = () => 'scheme,x,y,weight\n' + EG.Q.map(q => `rectangles,${q.p[0].toFixed(5)},${q.p[1].toFixed(5)},${q.w.toFixed(3)}`).concat(ES.Q.map(q => `spheres,${q.p[0].toFixed(5)},${q.p[1].toFixed(5)},${q.w.toFixed(3)}`)).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 4: plotting squashed data ============================ */
+function initFig4() {
+  const fig = document.getElementById('fig4'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { sect: v => v + ' directions' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const N = 60000, P = makeMain(101, N), FULL = wstats(P);
+  const X0 = 60, Y0 = 50, W = 520, H = 310, XR = [-3.5, 7.5], YR = [-4, 18];
+  const L11 = Math.sqrt(FULL.sxx), L21 = FULL.sxy / L11, L22 = Math.sqrt(FULL.syy - L21 * L21);
+  const std = p => { const u = (p[0] - FULL.mx) / L11; return [u, (p[1] - FULL.my - L21 * u) / L22]; };
+  const D = P.map(p => Math.hypot(...std(p))), Ds = Float64Array.from(D).sort(), dq = q => Ds[Math.floor(q * (N - 1))], D99 = dq(0.99);
+  const RAD = [0.5, 0.8, 0.95, 0.99, 0.999].map(dq);
+  function build(ns) {
+    const G = groupBy(P, (p, i) => { const l = binOf(D[i], RAD); if (l === 0) return 0; const z = std(p), a = Math.atan2(z[1], z[0]); return l * 100 + Math.floor(((a + Math.PI) / (2 * Math.PI)) * ns) % ns; });
+    const Q = squash(P, G, 'sigma'), smp = sampleIdx(N, Q.length, rng(400 + ns)).map(i => ({ p: P[i], w: N / Q.length }));
+    return { Q, smp };
+  }
+  const CACHE = {}; const B = ns => CACHE[ns] || (CACHE[ns] = build(ns));
+  const NB = 30, HR = [-3.5, 7.5];
+  const hist = (Q) => { const h = new Array(NB).fill(0); let n = 0; Q.forEach(q => { const b = Math.floor((q.p[0] - HR[0]) / (HR[1] - HR[0]) * NB); if (b >= 0 && b < NB) h[b] += q.w; n += q.w; }); return h.map(v => v / n); };
+  const HF = hist(P.map(p => ({ p, w: 1 })));
+  const tv = h => 0.5 * h.reduce((s, v, i) => s + Math.abs(v - HF[i]), 0);
+  const beyond = Q => Q.filter(q => Math.hypot(...std(q.p)) > D99).length;
+  const statErr = Q => { const s = statsOf(Q); return { m: Math.abs(s.my - FULL.my) / Math.sqrt(FULL.syy), c: covErr(s, FULL) }; };
+  const NS0 = 12;
+  const state = k => ({ k });
+  function axes() { return plotAxes(g, { x0: X0, y0: Y0, w: W, h: H, xr: XR, yr: YR, xt: [-2, 0, 2, 4, 6], yt: [-4, 0, 4, 8, 12, 16], xl: 'x', yl: 'y' }); }
+  function contour(A) { const cl = S(g, 'g', { 'clip-path': A.clip }), pts = []; for (let t = 0; t <= 96; t++) { const a = 2 * Math.PI * t / 96, u = D99 * Math.cos(a), v = D99 * Math.sin(a), q = [FULL.mx + L11 * u, FULL.my + L21 * u + L22 * v]; pts.push(A.px(q[0]).toFixed(1) + ',' + A.py(q[1]).toFixed(1)); } S(cl, 'path', { d: 'M' + pts.join('L') + 'Z', fill: 'none', stroke: 'var(--fg)', 'stroke-width': 1.2, 'stroke-dasharray': '6 4' }); }
+  function dots(A, Q, c, sized) { const wm = Math.max(...Q.map(q => q.w)), cl = S(g, 'g', { 'clip-path': A.clip }); Q.forEach(q => S(cl, 'circle', { cx: A.px(q.p[0]), cy: A.py(q.p[1]), r: sized ? Math.max(1.6, 9 * Math.sqrt(q.w / wm)) : 2.4, fill: c, 'fill-opacity': 0.8, stroke: 'white', 'stroke-width': 0.5 })); }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const ns = k === 4 ? prm.P.sect : NS0, b = B(ns);
+    if (k === 3) {
+      title(g, 40, 22, 'Histogram of x: full data, squashed rows, random sample');
+      const hq = hist(b.Q), hs = hist(b.smp), ymax = Math.ceil(Math.max(...hq, ...hs, ...HF) * 1.05 / 0.05) * 0.05; const A = plotAxes(g, { x0: X0, y0: Y0, w: W, h: H, xr: HR, yr: [0, ymax], xt: [-2, 0, 2, 4, 6], yt: Array.from({ length: Math.round(ymax / 0.05) + 1 }, (_, i) => i * 0.05), yf: v => fmt(100 * v, 0) + ' %', xl: 'x', yl: 'share of weight per bin' });
+      const bw = (HR[1] - HR[0]) / NB;
+      HF.forEach((v, i) => S(g, 'rect', { x: A.px(HR[0] + i * bw), y: A.py(v), width: A.px(bw) - A.px(0) - 0.5, height: A.py(0) - A.py(v), fill: 'var(--fg)', 'fill-opacity': 0.18 }));
+      [[hq, PAL.red], [hs, PAL.orange]].forEach(([h, c]) => S(g, 'path', { d: h.map((v, i) => `${i ? 'L' : 'M'}${A.px(HR[0] + i * bw).toFixed(1)},${A.py(v).toFixed(1)}L${A.px(HR[0] + (i + 1) * bw).toFixed(1)},${A.py(v).toFixed(1)}`).join(''), fill: 'none', stroke: col(c), 'stroke-width': 2 }));
+      panelLines(panel, 640, 70, [['Distance to the full histogram', 't', 700], ['(total variation, 0 = identical)', 'tm ts'], [`squashed: ${fmt(tv(hist(b.Q)), 3)}`, 'tm ts', 700, col(PAL.red)], [`random sample: ${fmt(tv(hist(b.smp)), 3)}`, 'tm ts', 700, col(PAL.orange)], null, ['Pseudo-rows are placed to match', 'tm ts'], ['moments, not to look like a', 'tm ts'], ['sample: binned counts become', 'tm ts'], ['lumpy.', 'tm ts']]);
+      return;
+    }
+    const A = axes();
+    densityRaster(S(g, 'g', { 'clip-path': A.clip, opacity: k === 0 ? 1 : 0.2 }), A, P, X0, Y0, W, H); contour(A);
+    if (k === 0) { title(g, 40, 22, `All ${N.toLocaleString('en-US')} rows; dashed: 99 % contour`); panelLines(panel, 640, 70, [['The full data', 't', 700], [`${fmt(0.01 * N, 0)} rows beyond the contour`, 'tm ts']]); return; }
+    const showS = k === 1 ? b.smp : b.Q, isS = k === 1;
+    dots(A, showS, isS ? col(PAL.orange) : col(PAL.red), !isS);
+    if (k === 4) dots(A, b.smp, col(PAL.orange), false);
+    const e1 = statErr(b.Q), e2 = statErr(b.smp);
+    title(g, 40, 22, isS ? `A random sample of ${b.smp.length} rows` : k === 4 ? `${b.Q.length} squashed rows (red) and a sample of the same size (orange)` : `${b.Q.length} squashed rows, circle area ∝ weight`);
+    panelLines(panel, 640, 70, [[isS ? 'Random sample' : 'Squashed rows', 't', 700, isS ? col(PAL.orange) : col(PAL.red)], [`${showS.length} rows, ${fmt(N / showS.length, 0)}× smaller`, 'tm ts'], [`rows beyond the contour: ${beyond(showS)}`, 'tm ts', 700], null, ['Error in the statistics', 't', 700], [`squashed: mean ${e1.m < 1e-9 ? '0' : fmt(e1.m, 4) + ' SD'}, covariance ${e1.c < 1e-9 ? '0' : fmt(100 * e1.c, 2) + ' %'} (exact)`, 'tm ts', null, col(PAL.red)], [`sample: mean ${fmt(e2.m, 3)} SD, covariance ${fmt(100 * e2.c, 1)} %`, 'tm ts', null, col(PAL.orange)]]);
+  }
+  function text(k) {
+    const b = B(NS0), u = B(prm.P.sect);
+    return ([
+      { h: 'What should a small version show?', p: `The full data have a dense core, a second cluster and a sparse tail: ${fmt(0.01 * N, 0)} rows lie beyond the dashed 99 % contour. A reduced version for plotting should keep the shape, the tail and the summary statistics.` },
+      { h: 'Random sample', p: `A random sample of ${b.smp.length} rows looks like the data, because it <i>is</i> data. It contains ${beyond(b.smp)} rows beyond the contour (about 1 % of ${b.smp.length} expected), and its mean and covariance differ from the full data by sampling error.` },
+      { h: 'Squashed rows', p: `${b.Q.length} squashed rows from layered regions show the shape through circle areas, and ${beyond(b.Q)} of them describe the region beyond the contour, since the outer layers are squashed separately. Mean and covariance are reproduced exactly. Each circle stands for a weighted group of rows, not for an observation.` },
+      { h: 'Not a sample', p: `A histogram drawn from the squashed rows is lumpy (distance to the full histogram ${fmt(tv(hist(b.Q)), 3)}, random sample ${fmt(tv(hist(b.smp)), 3)}): pseudo-rows are positioned to reproduce moments, not to imitate individual values. For plots that show individual values, use the full data or binning; for model-based and summary views, squashed data are faster and more accurate.` },
+      { h: 'Your turn', p: `With ${prm.P.sect} directions per layer: ${u.Q.length} squashed rows, ${beyond(u.Q)} beyond the contour; the sample of the same size has ${beyond(u.smp)}.` }
+    ])[k];
+  }
+  CSV.fig4 = () => { const b = B(prm.P.sect); return 'set,x,y,weight\n' + b.Q.map(q => `squashed,${q.p[0].toFixed(5)},${q.p[1].toFixed(5)},${q.w.toFixed(3)}`).concat(b.smp.map(q => `sample,${q.p[0].toFixed(5)},${q.p[1].toFixed(5)},${q.w.toFixed(3)}`)).join('\n') + '\n'; };
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 5: fitting models to squashed data ============================ */
+function initFig5() {
+  const fig = document.getElementById('fig5'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { bins: v => v + ' bins per class' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const N = 60000, P = makeMain(101, N), XS = P.map(p => p[0]), YS = P.map(p => p[1]);
+  const OLS = wols(XS, YS);
+  const CX = qcuts(XS, 8), CY = qcuts(YS, 8);
+  const QL = squash(P, groupBy(P, p => binOf(p[0], CX) * 100 + binOf(p[1], CY)), 'sigma');
+  const REPS = 200;
+  /* logistic data */
+  const LX = [], LY = []; (() => { const r = rng(505); for (let i = 0; i < N; i++) { const x = r() < 0.8 ? gauss(r) : 2 + 0.7 * gauss(r); LX.push(x); LY.push(r() < 1 / (1 + Math.exp(-(-1.5 + 1.2 * x))) ? 1 : 0); } })();
+  const LFULL = wlogit(LX, LY);
+  const LSE = (() => { let h00 = 0, h01 = 0, h11 = 0; for (let i = 0; i < N; i++) { const p = 1 / (1 + Math.exp(-(LFULL.a + LFULL.b * LX[i]))), v = p * (1 - p); h00 += v; h01 += v * LX[i]; h11 += v * LX[i] * LX[i]; } const det = h00 * h11 - h01 * h01; return { a: Math.sqrt(h11 / det), b: Math.sqrt(h00 / det) }; })();
+  function lsquash(k) {
+    const xs = [], ys = [], ws = [];
+    [0, 1].forEach(c => { const idx = []; for (let i = 0; i < N; i++) if (LY[i] === c) idx.push(i); const cuts = qcuts(idx.map(i => LX[i]), k), G = groupBy(idx, i => binOf(LX[i], cuts)); G.forEach(a => { const v = a.map(j => LX[idx[j]]), m = mean(v), s = Math.sqrt(rawMoment(v, null, 2, m)); if (a.length < 2) { xs.push(m); ys.push(c); ws.push(a.length); } else { xs.push(m - s, m + s); ys.push(c, c); ws.push(a.length / 2, a.length / 2); } }); });
+    return { xs, ys, ws, fit: wlogit(xs, ys, ws) };
+  }
+  const LC = {}; const LS = k => LC[k] || (LC[k] = lsquash(k));
+  const lsamples = n => { const r = rng(900 + n), out = []; for (let t = 0; t < REPS; t++) { const id = sampleIdx(N, n, r), f = wlogit(id.map(i => LX[i]), id.map(i => LY[i])); if (isFinite(f.a) && isFinite(f.b) && Math.abs(f.b) < 20) out.push(f); } return out; };
+  const LSC = {}; const LSamp = n => LSC[n] || (LSC[n] = lsamples(n));
+  const BS = (() => { const r = rng(77), bs = []; for (let t = 0; t < REPS; t++) { const id = sampleIdx(N, QL.length, r); bs.push(wols(id.map(i => XS[i]), id.map(i => YS[i])).b); } return bs; })();
+  const sdv = a => Math.sqrt(rawMoment(a, null, 2, mean(a)));
+  const state = k => ({ k });
+  const X0 = 60, Y0 = 50, W = 520, H = 310, XR = [-3.5, 7.5], YR = [-4, 18];
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k <= 2) {
+      const sq = wols(QL.map(q => q.p[0]), QL.map(q => q.p[1]), QL.map(q => q.w));
+      if (k < 2) {
+        const A = plotAxes(g, { x0: X0, y0: Y0, w: W, h: H, xr: XR, yr: YR, xt: [-2, 0, 2, 4, 6], yt: [-4, 0, 4, 8, 12, 16], xl: 'x', yl: 'y' });
+        densityRaster(S(g, 'g', { 'clip-path': A.clip, opacity: k ? 0.2 : 1 }), A, P, X0, Y0, W, H);
+        if (k) { const wm = Math.max(...QL.map(q => q.w)), cl = S(g, 'g', { 'clip-path': A.clip }); QL.forEach(q => S(cl, 'circle', { cx: A.px(q.p[0]), cy: A.py(q.p[1]), r: Math.max(1.4, 8 * Math.sqrt(q.w / wm)), fill: col(PAL.red), 'fill-opacity': 0.75, stroke: 'white', 'stroke-width': 0.5 })); }
+        const line = (f, c, d) => S(g, 'line', { x1: A.px(XR[0]), y1: A.py(f.a + f.b * XR[0]), x2: A.px(XR[1]), y2: A.py(f.a + f.b * XR[1]), stroke: c, 'stroke-width': 2.5, 'stroke-dasharray': d || null, 'clip-path': A.clip });
+        line(OLS, col(PAL.blue)); if (k) line(sq, col(PAL.red), '8 5');
+        title(g, 40, 22, k ? `Least squares on ${QL.length} weighted squashed rows` : `Least squares on all ${N.toLocaleString('en-US')} rows`);
+        const rows = [['Straight-line fit y = a + b x', 't', 700], [`full data: a = ${fmt(OLS.a, 6)}, b = ${fmt(OLS.b, 6)}`, 'tm ts', 700, col(PAL.blue)]];
+        if (k) rows.push([`squashed: a = ${fmt(sq.a, 6)}, b = ${fmt(sq.b, 6)}`, 'tm ts', 700, col(PAL.red)], [`difference in b: ${Math.abs(sq.b - OLS.b).toExponential(1)}`, 'tm ts', 700, col(PAL.green)], null, ['Least squares uses only sums of', 'tm ts'], ['1, x, y, x², xy: all matched.', 'tm ts']);
+        panelLines(panel, 640, 70, rows);
+      } else {
+        title(g, 40, 22, `Slope b from ${REPS} random samples of ${QL.length} rows`);
+        const bs = BS;
+        const lo = Math.min(...bs), hi = Math.max(...bs), pad = (hi - lo) * 0.1, A = plotAxes(g, { x0: X0, y0: Y0, w: W, h: H, xr: [lo - pad, hi + pad], yr: [0, 40], yt: [0, 10, 20, 30, 40], xl: 'estimated slope b', yl: 'number of samples' });
+        const nb = 24, bw = (hi - lo + 2 * pad) / nb, hh = new Array(nb).fill(0); bs.forEach(b => hh[Math.min(nb - 1, Math.floor((b - lo + pad) / bw))]++);
+        hh.forEach((c, i) => S(g, 'rect', { x: A.px(lo - pad + i * bw), y: A.py(c), width: A.px(bw) - A.px(0) - 1, height: A.py(0) - A.py(c), fill: col(PAL.orange), 'fill-opacity': 0.7 }));
+        S(g, 'line', { x1: A.px(OLS.b), x2: A.px(OLS.b), y1: Y0, y2: Y0 + H, stroke: col(PAL.red), 'stroke-width': 3 }); T(g, A.px(OLS.b) + 6, Y0 + 16, 'full data = squashed', 'tm ts', { fill: col(PAL.red), 'font-weight': 700 });
+        const sdb = sdv(bs), within = bs.filter(b => Math.abs(b - OLS.b) < 0.01 * Math.abs(OLS.b)).length;
+        panelLines(panel, 640, 70, [['Sampling error', 't', 700], [`SD of sample slopes: ${fmt(sdb, 4)}`, 'tm ts', 700, col(PAL.orange)], [`${within} of ${REPS} samples within 1 %`, 'tm ts'], ['of the full-data slope', 'tm ts'], null, ['Squashed: error 0 for every', 'tm ts', 700, col(PAL.red)], ['repetition (deterministic)', 'tm ts', null, col(PAL.red)]]);
+      }
+      return;
+    }
+    /* logistic */
+    const kb = k === 4 ? prm.P.bins : 10, L = LS(kb), smp = LSamp(L.xs.length);
+    title(g, 40, 22, `Logistic regression: full data vs ${L.xs.length} squashed rows`);
+    const A = plotAxes(g, { x0: X0, y0: Y0, w: W, h: H, xr: [-3.5, 5], yr: [-0.1, 1.1], xt: [-3, -2, -1, 0, 1, 2, 3, 4, 5], yt: [0, 0.25, 0.5, 0.75, 1], xl: 'x', yl: 'P(y = 1)' });
+    const rr = rng(3), cl = S(g, 'g', { 'clip-path': A.clip }); sampleIdx(N, 2500, rr).forEach(i => S(cl, 'circle', { cx: A.px(LX[i]), cy: A.py(LY[i] + (rr() - 0.5) * 0.12), r: 1.3, fill: 'var(--fg)', 'fill-opacity': 0.25 }));
+    const wm = Math.max(...L.ws); L.xs.forEach((x, i) => S(cl, 'circle', { cx: A.px(x), cy: A.py(L.ys[i]), r: Math.max(2, 9 * Math.sqrt(L.ws[i] / wm)), fill: col(PAL.red), 'fill-opacity': 0.6, stroke: 'white', 'stroke-width': 0.6 }));
+    const curve = (f, c, w, d, op) => S(cl, 'path', { d: Array.from({ length: 120 }, (_, i) => { const x = -3.5 + 8.5 * i / 119; return (i ? 'L' : 'M') + A.px(x).toFixed(1) + ',' + A.py(1 / (1 + Math.exp(-(f.a + f.b * x)))).toFixed(1); }).join(''), fill: 'none', stroke: c, 'stroke-width': w, 'stroke-dasharray': d || null, 'stroke-opacity': op || 1 });
+    smp.slice(0, 20).forEach(f => curve(f, col(PAL.orange), 1, null, 0.45));
+    curve(LFULL, col(PAL.blue), 3); curve(L.fit, col(PAL.red), 2.5, '8 5');
+    const eA = Math.abs(L.fit.a - LFULL.a) / LSE.a, eB = Math.abs(L.fit.b - LFULL.b) / LSE.b, sA = sdv(smp.map(f => f.a)) / LSE.a, sB = sdv(smp.map(f => f.b)) / LSE.b;
+    panelLines(panel, 640, 70, [['Coefficients', 't', 700], [`full: a = ${fmt(LFULL.a, 4)}, b = ${fmt(LFULL.b, 4)}`, 'tm ts', 700, col(PAL.blue)], [`squashed: a = ${fmt(L.fit.a, 4)}, b = ${fmt(L.fit.b, 4)}`, 'tm ts', 700, col(PAL.red)], null, ['Error in units of the full-data SE', 't', 700], [`squashed: ${fmt(eA, 2)} (a), ${fmt(eB, 2)} (b)`, 'tm ts', 700, col(PAL.red)], [`samples (SD over ${smp.length}): ${fmt(sA, 1)}, ${fmt(sB, 1)}`, 'tm ts', 700, col(PAL.orange)], smp.length < REPS ? [`${REPS - smp.length} sample fits failed (separation)`, 'tm ts'] : null, null, ['orange: 20 of the sample fits', 'tm ts', null, col(PAL.orange)]]);
+  }
+  function text(k) {
+    const sq = wols(QL.map(q => q.p[0]), QL.map(q => q.p[1]), QL.map(q => q.w)), L = LS(10), smp = LSamp(L.xs.length), U = LS(prm.P.bins);
+    const eB = Math.abs(L.fit.b - LFULL.b) / LSE.b, sB = sdv(smp.map(f => f.b)) / LSE.b, eBu = Math.abs(U.fit.b - LFULL.b) / LSE.b;
+    return ([
+      { h: 'The analysis to reproduce', p: `The goal of squashing is that an analysis of the small table gives the same answer as on the full table. A straight-line least-squares fit to all ${N.toLocaleString('en-US')} rows gives slope b = ${fmt(OLS.b, 4)}.` },
+      { h: 'Exact for least squares', p: `Weighted least squares on the ${QL.length} squashed rows gives the same coefficients up to rounding (difference ${Math.abs(sq.b - OLS.b).toExponential(0)}). Least squares depends on the data only through the weighted sums of 1, x, y, x², y² and xy, and these are exactly what four sigma points per region preserve.` },
+      { h: 'Samples scatter', p: `${REPS} random samples of the same size give slopes spread with an SD of ${fmt(sdv(BS), 4)}; ${BS.filter(b => Math.abs(b - OLS.b) < 0.01 * Math.abs(OLS.b)).length} of them come within 1 % of the full-data value. The squashed estimate has no sampling error at all.` },
+      { h: 'Approximate for other models', p: `Logistic regression depends on the data through a nonlinear likelihood, so matching moments is no longer exact. Squashing x within each class into 10 bins with two points each (${L.xs.length} rows) gives a slope ${fmt(eB, 2)} full-data standard errors from the full fit; random samples of the same size scatter by ${fmt(sB, 1)} standard errors. DuMouchel et al. (1999) and Madigan et al. (2002) report similar gains for logistic regression.` },
+      { h: 'Your turn', p: `${prm.P.bins} bins per class: ${U.xs.length} rows, slope error ${fmt(eBu, 2)} standard errors of the full fit.` }
+    ])[k];
+  }
+  CSV.fig5 = () => 'x,y,weight\n' + QL.map(q => `${q.p[0].toFixed(5)},${q.p[1].toFixed(5)},${q.w.toFixed(3)}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 6: density estimation from squashed data ============================ */
+function initFig6() {
+  const fig = document.getElementById('fig6'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { bins: v => v + ' regions', m: v => v + ' per region' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const N = 60000, H = 0.22, XR = [-3.5, 10];
+  const X = (() => { const r = rng(606), a = []; for (let i = 0; i < N; i++) { const u = r(); a.push(u < 0.6 ? gauss(r) : u < 0.9 ? 3 + 0.5 * gauss(r) : 6 + 1.5 * gauss(r)); } return a; })();
+  const GRID = Array.from({ length: 271 }, (_, i) => XR[0] + (XR[1] - XR[0]) * i / 270), DX = GRID[1] - GRID[0];
+  const FULLK = (() => { const nb = 3000, lo = -6, hi = 14, c = new Array(nb).fill(0); X.forEach(v => { const b = Math.floor((v - lo) / (hi - lo) * nb); if (b >= 0 && b < nb) c[b]++; }); const xs = [], ws = []; c.forEach((v, i) => { if (v) { xs.push(lo + (i + 0.5) * (hi - lo) / nb); ws.push(v); } }); return wkde(xs, ws, GRID, H); })();
+  const ise = f => Math.sqrt(f.reduce((s, v, i) => s + (v - FULLK[i]) ** 2, 0) * DX / FULLK.reduce((s, v) => s + v * v, 0) / DX);
+  function squash1(k, m) { const cuts = qcuts(X, k), G = groupBy(X, v => binOf(v, cuts)), xs = [], ws = []; G.forEach(idx => { const v = idx.map(i => X[i]); quad1d(v, Math.min(m, v.length)).forEach(t => { xs.push(t.x); ws.push(t.w); }); }); return { xs, ws }; }
+  const C = {}; const SQ = (k, m) => { const key = k + '_' + m; if (!C[key]) { const s = squash1(k, m); C[key] = Object.assign(s, { f: wkde(s.xs, s.ws, GRID, H) }); C[key].e = ise(C[key].f); } return C[key]; };
+  const SC = {}; const SMP = (n, reps = 1) => { const key = n + '_' + reps; if (!SC[key]) { const r = rng(61 + n), es = []; let first = null; for (let t = 0; t < reps; t++) { const id = sampleIdx(N, n, r), f = wkde(id.map(i => X[i]), null, GRID, H); if (!first) first = { xs: id.map(i => X[i]), f }; es.push(ise(f)); } SC[key] = Object.assign(first, { e: mean(es) }); } return SC[key]; };
+  const K0 = 20, M0 = 3;
+  const BUD = [[5, 3], [10, 3], [20, 3], [40, 3], [80, 3], [160, 3]];
+  const state = k => ({ k });
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 3) {
+      title(g, 40, 22, 'Density error against the number of rows');
+      const lx = Math.log10, A = plotAxes(g, { x0: 70, y0: 50, w: 480, h: 300, xr: [1, 3], yr: [-3, 0], xt: [1, 1.5, 2, 2.5, 3], xf: v => String(Math.round(Math.pow(10, v))), yt: [-3, -2, -1, 0], yf: v => String(Math.pow(10, v)), xl: 'rows in the reduced table (log scale)', yl: 'relative L2 error of the density (log)' });
+      const sq = BUD.map(([k2, m]) => { const q = SQ(k2, m); return [q.xs.length, q.e]; }), sm = BUD.map(([k2, m]) => { const n = SQ(k2, m).xs.length; return [n, SMP(n, 20).e]; });
+      [[sq, PAL.red, 'squashed (3 points per region)'], [sm, PAL.orange, 'random sample (mean of 20)']].forEach(([pts, c, lab], q) => { const P2 = pts.map(([n, e]) => [A.px(lx(n)), A.py(lx(Math.max(1e-3, e)))]); S(g, 'path', { d: P2.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(''), fill: 'none', stroke: col(c), 'stroke-width': 2.5 }); P2.forEach(p => S(g, 'circle', { cx: p[0], cy: p[1], r: 3.5, fill: col(c) })); T(g, 300, 290 + q * 20, lab, 'tm ts', { fill: col(c), 'font-weight': 700 }); });
+      const r60 = SMP(60, 20).e / SQ(20, 3).e;
+      panelLines(panel, 640, 70, [['At 60 rows', 't', 700], [`squashed: ${fmt(SQ(20, 3).e, 3)}`, 'tm ts', 700, col(PAL.red)], [`sample: ${fmt(SMP(60, 20).e, 3)}`, 'tm ts', 700, col(PAL.orange)], [`ratio: ${fmt(r60, 0)}×`, 'tm ts'], null, ['Sampling error shrinks like 1/√n;', 'tm ts'], ['squashing error falls much faster.', 'tm ts']]);
+      return;
+    }
+    const A = plotAxes(g, { x0: 60, y0: 50, w: 520, h: 300, xr: XR, yr: [0, 0.32], xt: [-2, 0, 2, 4, 6, 8, 10], yt: [0, 0.1, 0.2, 0.3], xl: 'x', yl: 'density' });
+    const line = (f, c, w, d) => S(g, 'path', { d: f.map((v, i) => (i ? 'L' : 'M') + A.px(GRID[i]).toFixed(1) + ',' + A.py(v).toFixed(1)).join(''), fill: 'none', stroke: c, 'stroke-width': w, 'stroke-dasharray': d || null });
+    S(g, 'path', { d: FULLK.map((v, i) => (i ? 'L' : 'M') + A.px(GRID[i]).toFixed(1) + ',' + A.py(v).toFixed(1)).join('') + `L${A.px(XR[1])},${A.py(0)}L${A.px(XR[0])},${A.py(0)}Z`, fill: 'var(--fg)', 'fill-opacity': 0.12, stroke: 'var(--fg)', 'stroke-width': 1.5 });
+    const kk = k === 4 ? prm.P.bins : K0, mm = k === 4 ? prm.P.m : M0, Q = SQ(kk, mm);
+    if (k === 0) { title(g, 40, 22, `Kernel density of ${N.toLocaleString('en-US')} values (bandwidth ${H})`); panelLines(panel, 640, 70, [['Target', 't', 700], ['kernel density estimate', 'tm ts'], ['from all rows (grey)', 'tm ts']]); return; }
+    if (k === 1 || k === 4) {
+      title(g, 40, 22, `Weighted kernel density from ${Q.xs.length} squashed rows`);
+      const wm = Math.max(...Q.ws); Q.xs.forEach((x, i) => S(g, 'line', { x1: A.px(x), x2: A.px(x), y1: A.py(0), y2: A.py(0) - 24 * Q.ws[i] / wm, stroke: col(PAL.red), 'stroke-width': 1.5 }));
+      line(Q.f, col(PAL.red), 2.2, '7 4');
+      panelLines(panel, 640, 70, [['Squashed', 't', 700, col(PAL.red)], [`${kk} quantile regions × ${mm} points`, 'tm ts'], [`${Q.xs.length} rows (ticks: weights)`, 'tm ts'], [`relative L2 error: ${fmt(Q.e, 4)}`, 'tm ts', 700, col(PAL.red)]]);
+    }
+    if (k === 2) {
+      const sm = SMP(Q.xs.length);
+      title(g, 40, 22, `Kernel density from a random sample of ${Q.xs.length} rows`);
+      sm.xs.forEach(x => S(g, 'line', { x1: A.px(x), x2: A.px(x), y1: A.py(0), y2: A.py(0) - 10, stroke: col(PAL.orange), 'stroke-width': 1.2 }));
+      line(sm.f, col(PAL.orange), 2.2); line(Q.f, col(PAL.red), 1.6, '7 4');
+      panelLines(panel, 640, 70, [['Random sample', 't', 700, col(PAL.orange)], [`${Q.xs.length} rows`, 'tm ts'], [`relative L2 error: ${fmt(ise(sm.f), 3)}`, 'tm ts', 700, col(PAL.orange)], [`squashed: ${fmt(Q.e, 4)}`, 'tm ts', null, col(PAL.red)]]);
+    }
+  }
+  function text(k) {
+    const Q = SQ(K0, M0), sm = SMP(Q.xs.length), U = SQ(prm.P.bins, prm.P.m);
+    return ([
+      { h: 'A smooth summary to reproduce', p: `Kernel density estimates are a common way to show a distribution. With ${N.toLocaleString('en-US')} values and a Gaussian kernel of bandwidth ${H}, the estimate shows three modes and a long right shoulder.` },
+      { h: 'Squashed rows, weighted kernels', p: `Splitting x into ${K0} quantile regions and replacing each by ${M0} weighted points that match its first ${2 * M0 - 1} moments gives ${Q.xs.length} rows. A kernel density that weights each kernel by the row weight follows the full one closely (relative error ${fmt(Q.e, 3)}); the visible bumps are in the sparse right tail, where quantile regions are much wider than the bandwidth.` },
+      { h: 'A sample of the same size', p: `A random sample of ${Q.xs.length} values gives a density with relative error ${fmt(ise(sm.f), 3)}: wiggles and missing shoulders are sampling noise. The squashed rows are close because each kernel is smooth on the scale of a region, so matching a few moments per region fixes the kernel sum almost exactly.` },
+      { h: 'Error falls much faster', p: `The error of a sample shrinks slowly with its size, while the squashing error drops quickly as regions become narrow compared with the bandwidth. At 60 rows the sample error is ${fmt(SMP(60, 20).e / SQ(20, 3).e, 0)} times larger. A small bandwidth needs narrow regions, so the advantage depends on the scale of detail to be shown.` },
+      { h: 'Your turn', p: `${prm.P.bins} regions × ${prm.P.m} points = ${U.xs.length} rows: relative error ${fmt(U.e, 4)}. One point per region keeps only the means and loses the spread inside regions.` }
+    ])[k];
+  }
+  CSV.fig6 = () => { const Q = SQ(prm.P.bins, prm.P.m); return 'x,weight\n' + Q.xs.map((x, i) => `${x.toFixed(6)},${Q.ws[i].toFixed(4)}`).join('\n') + '\n'; };
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 7: one pass, mergeable summaries ============================ */
+function initFig7() {
+  const fig = document.getElementById('fig7'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { chunk: v => `${v} of 6 chunks` }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const N = 60000, NC = 6, P = makeMain(707, N), CS = N / NC;
+  const X0 = 60, Y0 = 70, W = 520, H = 290, XR = [-3.5, 7.5], YR = [-4, 18];
+  /* region boundaries fixed in advance from a pilot sample of 2 000 rows */
+  const PIL = sampleIdx(N, 2000, rng(70)).map(i => P[i]), CX = qcuts(PIL.map(p => p[0]), 8), CY = qcuts(PIL.map(p => p[1]), 8);
+  const key = p => binOf(p[0], CX) * 100 + binOf(p[1], CY);
+  /* sufficient statistics per region: n, sx, sy, sxx, syy, sxy (raw sums) */
+  const empty = () => new Map();
+  function add(M, p) { const k = key(p); let a = M.get(k); if (!a) M.set(k, a = [0, 0, 0, 0, 0, 0]); a[0]++; a[1] += p[0]; a[2] += p[1]; a[3] += p[0] * p[0]; a[4] += p[1] * p[1]; a[5] += p[0] * p[1]; }
+  function merge(A, B) { const M = new Map(); [A, B].forEach(S2 => S2.forEach((v, k) => { const a = M.get(k) || [0, 0, 0, 0, 0, 0]; M.set(k, a.map((x, i) => x + v[i])); })); return M; }
+  function toRows(M) { const Q = []; M.forEach(a => { const n = a[0], mx = a[1] / n, my = a[2] / n, s = { n, mx, my, sxx: a[3] / n - mx * mx, syy: a[4] / n - my * my, sxy: a[5] / n - mx * my }; if (n < 2) Q.push({ p: [mx, my], w: n }); else sigma4(s).forEach(q => Q.push(q)); }); return Q; }
+  const STATES = (() => { const out = []; let M = empty(); for (let c = 0; c < NC; c++) { for (let i = c * CS; i < (c + 1) * CS; i++) add(M, P[i]); out.push(new Map([...M].map(([k, v]) => [k, v.slice()]))); } return out; })();
+  const BATCH = squash(P, groupBy(P, key), 'sigma'), BS = statsOf(BATCH);
+  /* two machines: odd and even rows, merged */
+  const TWO = (() => { const A = empty(), B = empty(); P.forEach((p, i) => add(i % 2 ? A : B, p)); return merge(A, B); })();
+  const diff = Q => { const s = statsOf(Q); return Math.max(Math.abs(s.mx - BS.mx), Math.abs(s.my - BS.my), Math.abs(s.sxx - BS.sxx), Math.abs(s.syy - BS.syy), Math.abs(s.sxy - BS.sxy)); };
+  const state = k => ({ k });
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const c = k === 4 ? prm.P.chunk : k === 3 ? NC : [1, 2, NC][k], M = k === 3 ? TWO : STATES[c - 1], Q = toRows(M);
+    title(g, 40, 22, k === 3 ? 'Two machines, each half of the rows, summaries merged' : `Streaming: ${(c * CS).toLocaleString('en-US')} of ${N.toLocaleString('en-US')} rows read`);
+    /* chunk bar */
+    if (k === 3) [0, 1].forEach(i => { S(g, 'rect', { x: X0 + i * W / 2, y: 34, width: W / 2 - 4, height: 14, fill: col(i ? PAL.blue : PAL.purple), 'fill-opacity': 0.75 }); T(g, X0 + i * W / 2 + 4, 45, i ? 'machine 2: odd rows' : 'machine 1: even rows', 'tm ts', { fill: 'white', 'font-size': 10 }); });
+    else for (let i = 0; i < NC; i++) { const done = k === 3 || i < c; S(g, 'rect', { x: X0 + i * (W / NC), y: 34, width: W / NC - 4, height: 14, fill: k === 3 ? col(i % 2 ? PAL.blue : PAL.purple) : done ? col(PAL.green) : 'var(--fg)', 'fill-opacity': done ? 0.75 : 0.12 }); T(g, X0 + i * (W / NC) + 4, 45, k === 3 ? 'odd + even rows' : `chunk ${i + 1}`, 'tm ts', { fill: 'white', 'font-size': 10 }); }
+    const A = plotAxes(g, { x0: X0, y0: Y0, w: W, h: H, xr: XR, yr: YR, xt: [-2, 0, 2, 4, 6], yt: [-4, 0, 4, 8, 12, 16], xl: 'x', yl: 'y' });
+    const seen = k === 3 ? P : P.slice(0, c * CS);
+    densityRaster(S(g, 'g', { 'clip-path': A.clip, opacity: 0.25 }), A, seen, X0, Y0, W, H);
+    CX.forEach(v => S(g, 'line', { x1: A.px(v), x2: A.px(v), y1: Y0, y2: Y0 + H, stroke: col(PAL.red), 'stroke-width': 0.6, 'stroke-opacity': 0.6 })); CY.forEach(v => S(g, 'line', { x1: X0, x2: X0 + W, y1: A.py(v), y2: A.py(v), stroke: col(PAL.red), 'stroke-width': 0.6, 'stroke-opacity': 0.6 }));
+    const wm = Math.max(...Q.map(q => q.w)), cl = S(g, 'g', { 'clip-path': A.clip }); Q.forEach(q => S(cl, 'circle', { cx: A.px(q.p[0]), cy: A.py(q.p[1]), r: Math.max(1.4, 8 * Math.sqrt(q.w / wm)), fill: col(PAL.red), 'fill-opacity': 0.75, stroke: 'white', 'stroke-width': 0.5 }));
+    const full = k === 3 || c === NC, d = full ? diff(Q) : null;
+    panelLines(panel, 640, 70, [['Kept in memory', 't', 700], [`${M.size} regions × 6 running sums`, 'tm ts'], [`= ${(M.size * 6).toLocaleString('en-US')} numbers`, 'tm ts', 700], [`rows read: ${(k === 3 ? N : c * CS).toLocaleString('en-US')}`, 'tm ts'], null, ['Squashed table now', 't', 700], [`${Q.length} rows`, 'tm ts'], full ? [`max difference to batch: ${d.toExponential(0)}`, 'tm ts', 700, col(PAL.green)] : ['updated after every chunk', 'tm ts'], null, ['Region boundaries: quantiles of', 'tm ts'], ['a pilot sample of 2,000 rows', 'tm ts']]);
+  }
+  function text(k) {
+    const dS = diff(toRows(STATES[NC - 1])), dT = diff(toRows(TWO)), Mu = STATES[prm.P.chunk - 1];
+    return ([
+      { h: 'Summaries that can be updated', p: `The moments squashing needs are sums: count, Σx, Σy, Σx², Σy² and Σxy per region. Once the region boundaries are fixed (here from a pilot sample of 2,000 rows), every new row only adds to six numbers of one region. After the first chunk of ${CS.toLocaleString('en-US')} rows the squashed table already exists.` },
+      { h: 'One pass over the data', p: `Each chunk updates the sums; nothing else has to be kept. Memory depends on the number of regions (${STATES[1].size} × 6 numbers), not on the number of rows, so tables far larger than memory can be squashed in one sequential read.` },
+      { h: 'Same result as in one batch', p: `After all ${NC} chunks the squashed table equals the one computed in one batch: the largest difference in any moment is ${dS.toExponential(0)}, which is floating-point rounding.` },
+      { h: 'Mergeable across machines', p: `Because sums can be added, two machines can each summarise half of the rows and merge their region sums. The merged squash differs from the batch result by ${dT.toExponential(0)}. The same property lets a dashboard keep an up-to-date squashed table while new data stream in.` },
+      { h: 'Your turn', p: `After ${prm.P.chunk} of ${NC} chunks: ${Mu.size} regions in use, ${toRows(Mu).length} squashed rows.` }
+    ])[k];
+  }
+  CSV.fig7 = () => 'region,n,sum_x,sum_y,sum_xx,sum_yy,sum_xy\n' + [...STATES[NC - 1]].map(([k, a]) => `${k},${a.map(v => +v.toFixed(6)).join(',')}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 8: pitfalls ============================ */
+function initFig8() {
+  const fig = document.getElementById('fig8'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const N = 60000, P = makeMain(101, N), FULL = wstats(P);
+  const X0 = 60, Y0 = 50, W = 520, H = 310, XR = [-3.5, 7.5], YR = [-4, 18];
+  const L11 = Math.sqrt(FULL.sxx), L21 = FULL.sxy / L11, L22 = Math.sqrt(FULL.syy - L21 * L21);
+  const std = p => { const u = (p[0] - FULL.mx) / L11; return [u, (p[1] - FULL.my - L21 * u) / L22]; };
+  const D = P.map(p => Math.hypot(...std(p))), Ds = Float64Array.from(D).sort(), dq = q => Ds[Math.floor(q * (N - 1))], D95 = dq(0.95);
+  const RAD = [0.5, 0.8, 0.95, 0.99, 0.999].map(dq);
+  const Q = squash(P, groupBy(P, (p, i) => { const l = binOf(D[i], RAD); if (l === 0) return 0; const z = std(p), a = Math.atan2(z[1], z[0]); return l * 100 + Math.floor(((a + Math.PI) / (2 * Math.PI)) * 12) % 12; }), 'sigma');
+  const outQ = Q.filter(q => Math.hypot(...std(q.p)) > D95), dotShare = outQ.length / Q.length, wShare = outQ.reduce((s, q) => s + q.w, 0) / N;
+  const unw = wstats(Q.map(q => q.p)), wtd = statsOf(Q);
+  /* positive variable */
+  const C = (() => { const r = rng(808), a = []; for (let i = 0; i < N; i++) a.push(Math.exp(1.2 * gauss(r))); return a; })();
+  const posSquash = k => { const cuts = qcuts(C, k), G = groupBy(C, v => binOf(v, cuts)), out = []; G.forEach(idx => { const v = idx.map(i => C[i]), m = mean(v), s = Math.sqrt(rawMoment(v, null, 2, m)); out.push({ x: m - s, w: v.length / 2 }, { x: m + s, w: v.length / 2 }); }); return out; };
+  const KP = 3, PS = posSquash(KP), NEG = PS.filter(q => q.x < 0), CMAX = Math.max(...C);
+  /* quadratic fit and median */
+  const QF = wquad(P.map(p => p[0]), P.map(p => p[1])), QS = wquad(Q.map(q => q.p[0]), Q.map(q => q.p[1]), Q.map(q => q.w));
+  const MED = wquantile(P.map(p => p[1]), null, 0.5), MEDS = wquantile(Q.map(q => q.p[1]), Q.map(q => q.w), 0.5);
+  const state = k => ({ k });
+  function axes() { return plotAxes(g, { x0: X0, y0: Y0, w: W, h: H, xr: XR, yr: YR, xt: [-2, 0, 2, 4, 6], yt: [-4, 0, 4, 8, 12, 16], xl: 'x', yl: 'y' }); }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, `${Q.length} squashed rows drawn as equal dots`);
+      const A = axes(), cl = S(g, 'g', { 'clip-path': A.clip });
+      Q.forEach(q => S(cl, 'circle', { cx: A.px(q.p[0]), cy: A.py(q.p[1]), r: 2.6, fill: Math.hypot(...std(q.p)) > D95 ? col(PAL.red) : col(PAL.blue), 'fill-opacity': 0.8 }));
+      panelLines(panel, 640, 70, [['Beyond the 95 % contour', 't', 700], [`share of dots: ${fmt(100 * dotShare, 0)} %`, 'tm ts', 700, col(PAL.red)], [`share of rows (weight): ${fmt(100 * wShare, 1)} %`, 'tm ts', 700, col(PAL.green)], null, ['Without weights the tail looks', 'tm ts'], [`${fmt(dotShare / wShare, 0)} times more important than it is.`, 'tm ts'], ['Encode weight by area or', 'tm ts'], ['opacity, and say so.', 'tm ts']]);
+    }
+    if (k === 1) {
+      title(g, 40, 22, 'Statistics computed with and without the weights');
+      const items = [['mean of x', FULL.mx, wtd.mx, unw.mx], ['mean of y', FULL.my, wtd.my, unw.my], ['SD of x', Math.sqrt(FULL.sxx), Math.sqrt(wtd.sxx), Math.sqrt(unw.sxx)], ['SD of y', Math.sqrt(FULL.syy), Math.sqrt(wtd.syy), Math.sqrt(unw.syy)]];
+      const A = plotAxes(g, { x0: 120, y0: Y0, w: 460, h: H, xr: [0, 4], yr: [0, 6], xt: [], yt: [0, 1, 2, 3, 4, 5, 6] });
+      items.forEach(([lab, f, w2, u], i) => { [[f, 'var(--fg)'], [w2, col(PAL.green)], [u, col(PAL.red)]].forEach(([v, c], j) => S(g, 'rect', { x: A.px(i + 0.15 + j * 0.24), y: A.py(v), width: A.px(0.22) - A.px(0), height: A.py(0) - A.py(v), fill: c, 'fill-opacity': 0.8 })); T(g, A.px(i + 0.5), Y0 + H + 18, lab, 'tm ts', { 'text-anchor': 'middle' }); });
+      panelLines(panel, 640, 70, [['Bars', 't', 700], ['full data', 'tm ts', 700, 'var(--fg)'], ['squashed, weighted', 'tm ts', 700, col(PAL.green)], ['squashed, weights ignored', 'tm ts', 700, col(PAL.red)], null, [`mean of y: ${fmt(FULL.my, 3)} · ${fmt(wtd.my, 3)} · ${fmt(unw.my, 3)}`, 'tm ts'], [`SD of y: ${fmt(Math.sqrt(FULL.syy), 3)} · ${fmt(Math.sqrt(wtd.syy), 3)} · ${fmt(Math.sqrt(unw.syy), 3)}`, 'tm ts']]);
+    }
+    if (k === 2) {
+      title(g, 40, 22, 'A positive quantity, squashed with two points per region');
+      const A = plotAxes(g, { x0: X0, y0: Y0, w: W, h: H, xr: [-12, 24], yr: [0, 1], xt: [-10, -5, 0, 5, 10, 15, 20], yt: [], xl: 'concentration (always ≥ 0)' });
+      S(g, 'rect', { x: A.px(-12), y: Y0, width: A.px(0) - A.px(-12), height: H, fill: col(PAL.red), 'fill-opacity': 0.1 }); T(g, A.px(-11.5), Y0 + 18, 'impossible values', 'tm ts', { fill: col(PAL.red), 'font-weight': 700 });
+      const nb = 72, hh = new Array(nb).fill(0); C.forEach(v => { const b = Math.floor(v / 24 * nb); if (b < nb) hh[b]++; }); const hm = Math.max(...hh);
+      hh.forEach((c, i) => S(g, 'rect', { x: A.px(i * 24 / nb), y: A.py(0.6 * c / hm), width: A.px(24 / nb) - A.px(0) - 0.5, height: A.py(0) - A.py(0.6 * c / hm), fill: 'var(--fg)', 'fill-opacity': 0.18 }));
+      const wm = Math.max(...PS.map(q => q.w)); PS.forEach(q => { const neg = q.x < 0; S(g, 'line', { x1: A.px(q.x), x2: A.px(q.x), y1: A.py(0), y2: A.py(0.9 * q.w / wm), stroke: neg ? col(PAL.red) : col(PAL.blue), 'stroke-width': 3 }); S(g, 'circle', { cx: A.px(q.x), cy: A.py(0.9 * q.w / wm), r: 5, fill: neg ? col(PAL.red) : col(PAL.blue) }); });
+      panelLines(panel, 640, 70, [['Mean ± SD per region', 't', 700], [`${KP} quantile regions → ${PS.length} rows`, 'tm ts'], [`negative pseudo-values: ${NEG.length}`, 'tm ts', 700, NEG.length ? col(PAL.red) : col(PAL.green)], [NEG.length ? `lowest: ${fmt(Math.min(...NEG.map(q => q.x)), 2)}` : '', 'tm ts'], [`largest value: data ${fmt(CMAX, 1)},`, 'tm ts'], [`squashed ${fmt(Math.max(...PS.map(q => q.x)), 1)}`, 'tm ts'], null, ['Moments are kept; ranges,', 'tm ts'], ['minima and maxima are not.', 'tm ts']]);
+    }
+    if (k === 3) {
+      title(g, 40, 22, 'Analyses that need more than the matched moments');
+      const A = axes(); densityRaster(S(g, 'g', { 'clip-path': A.clip, opacity: 0.3 }), A, P, X0, Y0, W, H);
+      const cl = S(g, 'g', { 'clip-path': A.clip }), curve = (c, s2, d) => S(cl, 'path', { d: Array.from({ length: 100 }, (_, i) => { const x = XR[0] + (XR[1] - XR[0]) * i / 99; return (i ? 'L' : 'M') + A.px(x).toFixed(1) + ',' + A.py(c[0] + c[1] * x + c[2] * x * x).toFixed(1); }).join(''), fill: 'none', stroke: s2, 'stroke-width': 2.5, 'stroke-dasharray': d || null });
+      curve(QF, col(PAL.blue)); curve(QS, col(PAL.red), '8 5');
+      panelLines(panel, 640, 70, [['Quadratic fit y = c₀ + c₁x + c₂x²', 't', 700], [`full: c₂ = ${fmt(QF[2], 4)}`, 'tm ts', 700, col(PAL.blue)], [`squashed: c₂ = ${fmt(QS[2], 4)}`, 'tm ts', 700, col(PAL.red)], ['needs sums of x³, x⁴, x²y,', 'tm ts'], ['which were not matched', 'tm ts'], null, ['Median of y (not a moment)', 't', 700], [`full ${fmt(MED, 3)}, squashed ${fmt(MEDS, 3)}`, 'tm ts']]);
+    }
+  }
+  function text(k) {
+    return ([
+      { h: 'Weights must be shown', p: `Squashed rows carry very different weights. Drawn as equal dots, ${fmt(100 * dotShare, 0)} % of the dots lie beyond the 95 % contour, although they stand for only ${fmt(100 * wShare, 1)} % of the rows: the outer regions were split finely on purpose, and without weights the tail looks far more important than it is.` },
+      { h: 'Weights must be used', p: `Every statistic has to be computed with the weights. Weighted, the squashed rows give the exact mean of y (${fmt(wtd.my, 3)}); ignoring the weights gives ${fmt(unw.my, 3)}, and the SD of y becomes ${fmt(Math.sqrt(unw.syy), 2)} instead of ${fmt(Math.sqrt(FULL.syy), 2)}. Software that silently drops a weight column produces exactly this error.` },
+      { h: 'Pseudo-rows are not observations', p: `For a quantity that is always positive, placing two points at mean ± SD in wide, skewed regions produces ${NEG.length} negative pseudo-value${NEG.length === 1 ? '' : 's'}, and the largest squashed value (${fmt(Math.max(...PS.map(q => q.x)), 1)}) is far below the largest observation (${fmt(CMAX, 1)}). Minima, maxima, ranges and individual records are not preserved.` },
+      { h: 'Only the matched moments are safe', p: `A quadratic fit needs sums up to x⁴ and x²y, which four sigma points per region do not match: c₂ is ${fmt(QS[2], 4)} instead of ${fmt(QF[2], 4)}. The median of y, which is not a moment, is ${fmt(MEDS, 3)} instead of ${fmt(MED, 3)}. Decide which analyses must be reproduced before squashing, and match the moments they need.` }
+    ])[k];
+  }
+  CSV.fig8 = () => 'x,y,weight\n' + Q.map(q => `${q.p[0].toFixed(5)},${q.p[1].toFixed(5)},${q.w.toFixed(3)}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 4, state, draw, text, dwell: 5500, dur: 0 });
+  return st;
+}
+/* ============================ Quiz ============================ */
+function initQuiz() {
+  const Q = [
+{q:'What does a squashed table contain?',o:['Only counts per cell','A random subset of the rows','Pseudo-rows with the same columns as the data, plus a weight column','Cluster labels for every row'],a:2,e:'Squashing keeps the table format so that standard tools with case weights can use it.'},
+{q:'What are the three steps of data squashing?',o:['Sample, sort, plot','Partition into regions, compute moments, create weighted pseudo-rows that match them','Cluster, label, delete','Normalise, project, bin'],a:1,e:'This is the construction described by DuMouchel et al. (1999).'},
+{q:'With free positions and weights, how many moments of one variable can 3 points match (besides the count)?',o:['3','5','6','9'],a:1,e:'k points match 2k − 1 moments: 3 points match orders 1–5 (Gaussian quadrature).'},
+{q:'Why do four sigma points per region reproduce a least-squares line exactly?',o:['Because least squares ignores weights','Because least squares depends only on sums of 1, x, y, x², xy, which the sigma points preserve','Because the regions are small','By coincidence'],a:1,e:'The normal equations use only first and second moments, matched in every region and therefore overall.'},
+{q:'Logistic regression on squashed data is…',o:['always exact','approximate, usually much closer than a random sample of the same size','impossible','exact only with one region'],a:1,e:'The logistic likelihood is nonlinear in the data, so matching moments gives an approximation.'},
+{q:'Why use layers of Mahalanobis distance as regions?',o:['They are faster to compute','The tail gets regions of its own, so rare rows keep their own pseudo-rows','They make all regions equal in size','They remove outliers'],a:1,e:'Rectangles mix tail rows with ordinary rows; distance layers isolate them.'},
+{q:'A categorical column should be handled by…',o:['averaging its codes','squashing each category separately','dropping it','assigning random labels'],a:1,e:'Squashing within categories keeps the column and its per-category statistics exact.'},
+{q:'Squashed rows are drawn as equal-sized dots. What goes wrong?',o:['Nothing','Finely split regions (often the tails) look far more important than they are','Colours change','The axes change'],a:1,e:'Marks must encode weight, e.g. by area or opacity.'},
+{q:'Which statistic is NOT reliably preserved by moment-matching squashing?',o:['The overall mean','The covariance','The maximum value','The total count'],a:2,e:'Pseudo-rows are placed to match moments; extremes and ranges are not kept, and pseudo-values can even be impossible.'},
+{q:'Why can squashing be done in one pass over the data?',o:['Because it samples','Because moments are sums that can be updated row by row and merged','Because regions are random','Because it ignores tails'],a:1,e:'With fixed region boundaries only running sums per region are needed.'}
+];
+
+  const root = document.getElementById('quiz'); let answered = {}, score = 0;
+  const scoreEl = document.createElement('div'); scoreEl.className = 'quiz-score';
+  const upd = () => { scoreEl.innerHTML = `<span>Score: ${score} / ${Q.length} (answered ${Object.keys(answered).length})</span>`; scoreEl.appendChild(resetBtn); };
+  const resetBtn = document.createElement('button'); resetBtn.type = 'button'; resetBtn.className = 'btn'; resetBtn.textContent = 'Reset quiz';
+  resetBtn.addEventListener('click', () => { answered = {}; score = 0; root.querySelectorAll('input').forEach(i => { i.checked = false; i.disabled = false; }); root.querySelectorAll('label').forEach(l => l.classList.remove('right', 'wrong')); root.querySelectorAll('.fb').forEach(f => (f.innerHTML = '')); upd(); });
+  Q.forEach((it, qi) => {
+    const fs = document.createElement('fieldset'), lg = document.createElement('legend'); lg.textContent = `${qi + 1}. ${it.q}`; fs.appendChild(lg);
+    const fb = document.createElement('div'); fb.className = 'fb'; fb.setAttribute('aria-live', 'polite');
+    it.o.forEach((op, oi) => {
+      const lab = document.createElement('label'), inp = document.createElement('input');
+      inp.type = 'radio'; inp.name = 'q' + qi; inp.value = oi;
+      inp.addEventListener('change', () => {
+        if (answered[qi] !== undefined) return;
+        answered[qi] = oi; const ok = oi === it.a; if (ok) score++;
+        fs.querySelectorAll('input').forEach(x => (x.disabled = true));
+        fs.querySelectorAll('label')[it.a].classList.add('right'); if (!ok) lab.classList.add('wrong');
+        fb.innerHTML = `<b>${ok ? 'Correct!' : 'Not quite.'}</b> ${it.e}`; upd();
+      });
+      lab.appendChild(inp); lab.appendChild(document.createTextNode(op)); fs.appendChild(lab);
+    });
+    fs.appendChild(fb); root.appendChild(fs);
+  });
+  root.appendChild(scoreEl); upd();
+}
+/* ============================ Boot ============================ */
+(function boot() {
+  initChrome();
+  const steppers = {};
+  [['fig1', initFig1], ['fig2', initFig2], ['fig3', initFig3], ['fig4', initFig4], ['fig5', initFig5], ['fig6', initFig6], ['fig7', initFig7], ['fig8', initFig8]].forEach(([id, f]) => {
+    try { steppers[id] = f(); } catch (e) { console.error('Figure init failed:', id, e); }
+  });
+  try { initQuiz(); } catch (e) { console.error('Quiz init failed', e); }
+  initToolbars();
+  document.getElementById('themeBtn').addEventListener('click', () => setTimeout(() => Object.values(steppers).forEach(st => st.refresh(0)), 30));
+  window.__RNN = steppers;
+})();
+</script>
+</body>
+</html>

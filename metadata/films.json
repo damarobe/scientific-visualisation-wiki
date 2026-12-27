@@ -1,0 +1,142 @@
+[
+  {
+    "key": "data-reduction-strategies-in-visualization",
+    "title": "Data Reduction Strategies in Visualization — a 90-second film",
+    "lecture": 5,
+    "tutorial": "squashing",
+    "source": "Data Reduction Strategies in Visualization — a 90-second film.html"
+  },
+  {
+    "key": "level-of-detail-visualization",
+    "title": "Level-of-Detail Visualization — a 90-second film",
+    "lecture": 5,
+    "tutorial": "lod",
+    "source": "Level-of-Detail Visualization — a 90-second film.html"
+  },
+  {
+    "key": "misleading-visual-encoding",
+    "title": "Misleading Visual Encoding — a 90-second film",
+    "lecture": 8,
+    "tutorial": "antipatterns",
+    "source": "Misleading Visual Encoding — a 90-second film.html"
+  },
+  {
+    "key": "overplotting",
+    "title": "Overplotting — a 90-second film",
+    "lecture": 5,
+    "tutorial": "overplotting",
+    "source": "Overplotting — a 90-second film.html"
+  },
+  {
+    "key": "visualization-scalability-problems",
+    "title": "Visualization Scalability Problems — a 90-second film",
+    "lecture": 5,
+    "tutorial": "scalability",
+    "source": "Visualization Scalability Problems — a 90-second film.html"
+  },
+  {
+    "key": "visualizing-massive-time-series",
+    "title": "Visualizing Massive Time Series — a 90-second film",
+    "lecture": 7,
+    "tutorial": "timeseries",
+    "source": "Visualizing Massive Time Series — a 90-second film.html"
+  },
+  {
+    "key": "anatomy-of-infographics",
+    "title": "Anatomy of Infographics",
+    "lecture": 2,
+    "tutorial": "gestalt",
+    "source": "anatomy-of-infographics.html"
+  },
+  {
+    "key": "animation-in-scientific-visualization-film",
+    "title": "Animation in Scientific Visualization — a 120-second film",
+    "lecture": 6,
+    "tutorial": "animation",
+    "source": "animation_in_scientific_visualization_film.html"
+  },
+  {
+    "key": "bertin-visual-variables",
+    "title": "How Your Eyes Read Data: Bertin’s Visual Variables",
+    "lecture": 2,
+    "tutorial": "bertin",
+    "source": "bertin-visual-variables.html"
+  },
+  {
+    "key": "color-in-visualization",
+    "title": "Color in Visualization",
+    "lecture": 4,
+    "tutorial": "colormaps",
+    "source": "color-in-visualization.html"
+  },
+  {
+    "key": "data-squashing-in-visualization",
+    "title": "Data Squashing in Visualization",
+    "lecture": 5,
+    "tutorial": "squashing",
+    "source": "data-squashing-in-visualization.html"
+  },
+  {
+    "key": "data-animation-example-covid19-comorbidities",
+    "title": "Comorbidities and COVID-19 — seven ways to animate one chart",
+    "lecture": 6,
+    "tutorial": "animation",
+    "source": "data_animation_example_covid19_comorbidities.html"
+  },
+  {
+    "key": "from-numbers-to-insight",
+    "title": "From Numbers to Insight: Why We Visualize Data",
+    "lecture": 1,
+    "tutorial": "bertin",
+    "source": "from-numbers-to-insight.html"
+  },
+  {
+    "key": "gestalt-laws-in-scientific-visualization",
+    "title": "Gestalt Laws in Scientific Visualization",
+    "lecture": 2,
+    "tutorial": "gestalt",
+    "source": "gestalt-laws-in-scientific-visualization.html"
+  },
+  {
+    "key": "jittering-in-visualization",
+    "title": "Jittering in Visualization",
+    "lecture": 5,
+    "tutorial": "overplotting",
+    "source": "jittering-in-visualization.html"
+  },
+  {
+    "key": "visualization-antipatterns-film",
+    "title": "The Principled Visualizer’s Playbook — Antipatterns in Scientific Visualization",
+    "lecture": 8,
+    "tutorial": "antipatterns",
+    "source": "visualization-antipatterns-film.html"
+  },
+  {
+    "key": "visualization-of-big-data",
+    "title": "Visualization of Big Data",
+    "lecture": 5,
+    "tutorial": "bigdata",
+    "source": "visualization-of-big-data.html"
+  },
+  {
+    "key": "visualization-of-dense-data",
+    "title": "Visualization of Dense Data",
+    "lecture": 5,
+    "tutorial": "overplotting",
+    "source": "visualization-of-dense-data.html"
+  },
+  {
+    "key": "visualization-of-multidimensional-data",
+    "title": "Visualization of Multidimensional Data",
+    "lecture": 7,
+    "tutorial": "multidim",
+    "source": "visualization-of-multidimensional-data.html"
+  },
+  {
+    "key": "what-is-visual-analytics",
+    "title": "What Is Visual Analytics?",
+    "lecture": 3,
+    "tutorial": "bigdata",
+    "source": "what-is-visual-analytics.html"
+  }
+]

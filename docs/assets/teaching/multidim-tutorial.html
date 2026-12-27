@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visualizing Multidimensional Data — A Hands-on Tutorial</title>
+<meta name="description" content="A lightweight, hands-on tutorial on visualizing multidimensional data: scatterplot matrices and brushing, parallel coordinates, star glyphs, Chernoff faces, Andrews curves, clustered heat maps, PCA biplots, RadViz, star coordinates, t-SNE and the curse of dimensionality.">
+<style>
+:root{
+  --bg:#ffffff; --fg:#1b1d22; --muted:#626873; --faint:#a9aeb7; --rule:#e3e5e9; --panel:#f7f8fa; --panel2:#eef0f4;
+  --accent:#1f5fbf;
+  --c-x:#2c6fd6;   /* inputs */
+  --c-h:#e07b16;   /* hidden state */
+  --c-y:#1f9a63;   /* outputs */
+  --c-w:#7b52c7;   /* weights / parameters */
+  --c-g:#cf3349;   /* gradients */
+  --c-c:#0e8f9c;   /* LSTM cell state */
+  --hl:#fff3d6;
+  --serif: "Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Times New Roman",serif;
+  --sans: system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono: ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --col: 700px; --wide: 1060px;
+}
+html[data-theme="dark"]{
+  --bg:#121418; --fg:#e7e9ee; --muted:#a3a9b4; --faint:#5d636e; --rule:#2b2f37; --panel:#1a1d23; --panel2:#23272f;
+  --accent:#7fb0ff; --c-x:#6ea4ff; --c-h:#ffa34d; --c-y:#4fd193; --c-w:#b493ff; --c-g:#ff6b80; --c-c:#3fd0dc; --hl:#3a321c;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{transition:none!important;animation:none!important} }
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--serif);font-size:19px;line-height:1.62;-webkit-font-smoothing:antialiased;transition:background .25s,color .25s}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+a:hover{border-bottom-color:var(--accent)}
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:var(--c-h);z-index:50}
+.topbar{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--rule);font-family:var(--sans);font-size:14px}
+.topbar .in{max-width:var(--wide);margin:0 auto;padding:8px 20px;display:flex;align-items:center;gap:14px}
+.topbar .brand{font-weight:650;letter-spacing:.01em;color:var(--fg)}
+.topbar .sp{flex:1}
+.btn{font:500 13px/1 var(--sans);color:var(--fg);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:7px 10px;cursor:pointer;min-height:32px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--panel2)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn[aria-pressed="true"]{background:var(--panel2);border-color:var(--faint)}
+header.hero{max-width:var(--wide);margin:0 auto;padding:64px 20px 24px}
+header.hero .kicker{font:600 13px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--c-h)}
+header.hero h1{font:700 clamp(36px,6vw,62px)/1.05 var(--sans);letter-spacing:-.02em;margin:10px 0 14px;max-width:900px}
+header.hero .sub{font:400 clamp(19px,2.4vw,24px)/1.4 var(--serif);color:var(--muted);max-width:820px;margin:0}
+header.hero .meta{font:13px var(--sans);color:var(--muted);margin-top:22px;display:flex;gap:18px;flex-wrap:wrap}
+.layout{position:relative}
+main{max-width:var(--col);margin:0 auto;padding:0 20px 80px}
+main > p, main > ul, main > ol{margin:0 0 1.05em}
+h2{font:700 30px/1.2 var(--sans);letter-spacing:-.01em;margin:2.4em 0 .6em;scroll-margin-top:70px}
+h2 .n{color:var(--faint);font-weight:600;margin-right:.45em}
+h3{font:650 21px/1.3 var(--sans);margin:1.8em 0 .5em;scroll-margin-top:70px}
+.abstract{border-left:3px solid var(--c-h);padding:4px 0 4px 20px;margin:18px 0 30px;color:var(--fg)}
+.abstract h2{margin:0 0 6px;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.callout{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:14px 18px;margin:1.4em 0;font-size:17px}
+.callout b.lead{font-family:var(--sans);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px}
+.steps-row{display:flex;gap:10px;flex-wrap:wrap;margin:-.2em 0 1.2em;font:600 13px var(--sans);color:var(--muted)}
+.steps-row span{border:1px solid var(--rule);border-radius:999px;padding:3px 11px}
+.steps-row span i{font-style:normal;color:var(--c-h);margin-right:5px}
+/* math */
+.m{font-family:var(--serif);font-style:italic;white-space:nowrap}
+.m .u, .eq .u{font-style:normal}
+.vb{font-weight:700;font-style:italic}
+.mb{font-weight:700;font-style:normal}
+sub,sup{font-size:.72em;line-height:0}
+.eq{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;margin:1.1em 0;padding:12px 70px 12px 16px;background:transparent;border-radius:6px;font-family:var(--serif);font-style:italic;font-size:20px;overflow-x:auto}
+.eq:hover{background:var(--panel)}
+.eq .eq-num{position:absolute;right:12px;font-style:normal;color:var(--muted);font-size:16px}
+.eq .copy{position:absolute;right:48px;opacity:0;font:500 11px var(--sans);font-style:normal;padding:3px 7px;border:1px solid var(--rule);background:var(--bg);color:var(--muted);border-radius:4px;cursor:pointer}
+.eq:hover .copy,.eq .copy:focus-visible{opacity:1}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .15em}
+.frac > span:first-child{border-bottom:1px solid currentColor;padding:0 .2em}
+.frac > span{line-height:1.25}
+.big{font-size:1.5em;font-style:normal;vertical-align:-.12em}
+.sm-stack{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 .1em}
+.sm-stack small{font-size:.55em;font-style:italic}
+/* legend chips */
+.chip{display:inline-block;width:.8em;height:.8em;border-radius:2px;vertical-align:-.05em;margin-right:.25em}
+.k-x{color:var(--c-x)} .k-h{color:var(--c-h)} .k-y{color:var(--c-y)} .k-w{color:var(--c-w)} .k-g{color:var(--c-g)} .k-c{color:var(--c-c)}
+/* figures */
+figure.fig{margin:2.2em calc(50% - min(50vw, var(--wide)/2) + 0px);padding:0 20px;max-width:none;scroll-margin-top:60px}
+figure.fig > .fi{max-width:var(--wide);margin:0 auto;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:14px 0 10px;background:var(--bg)}
+.fig-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-family:var(--sans)}
+.fig-head .num{font-weight:700;font-size:14px;color:var(--fg)}
+.fig-head .ttl{font-weight:600;font-size:15px;color:var(--muted)}
+.fig-head .tools{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.fig-head .tools .btn{font-size:12px;padding:5px 8px;min-height:28px}
+.params{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;font:13px var(--sans);color:var(--muted);margin:10px 0 4px;padding:8px 12px;background:var(--panel);border-radius:8px}
+.params label{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.params output{font-family:var(--mono);font-size:12.5px;color:var(--fg);min-width:3.6em;display:inline-block}
+.params input[type=range]{width:120px;accent-color:var(--c-h)}
+.params input[type=number]{width:72px;font:13px var(--mono);padding:4px 6px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg)}
+.params select{font:13px var(--sans);padding:4px 6px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);min-height:30px}
+.params .status{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.viz{width:100%;margin:6px 0 0;touch-action:manipulation}
+.viz svg{-webkit-user-select:none;user-select:none}
+.viz svg{width:100%;height:auto;display:block;overflow:visible}
+.below{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.steptext{font:15px/1.5 var(--sans);min-height:4.6em;padding:8px 2px 2px;color:var(--fg)}
+.steptext h4{margin:0 0 3px;font-size:15px;font-weight:650}
+.steptext h4 .sn{color:var(--c-h);font-variant-numeric:tabular-nums;margin-right:6px}
+.steptext p{margin:0;color:var(--muted)}
+.steptext p b{color:var(--fg);font-weight:600}
+.steptext .mono{font-family:var(--mono);font-size:13px;color:var(--fg)}
+.ctrl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:13px var(--sans);color:var(--muted);padding:6px 0 2px}
+.ctrl .btn{min-width:34px;justify-content:center}
+.ctrl .ind{font-variant-numeric:tabular-nums;min-width:6.5em;text-align:center;color:var(--fg)}
+.ctrl input[type=range]{flex:1;min-width:120px;accent-color:var(--c-h)}
+.ctrl select{font:13px var(--sans);padding:4px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);min-height:32px}
+figcaption{font:italic 15.5px/1.5 var(--serif);color:var(--muted);margin-top:8px;max-width:900px}
+figcaption b{font-style:normal;font-family:var(--sans);font-size:14px;color:var(--fg)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font:12.5px var(--sans);color:var(--muted);margin:4px 0 0}
+.fig:fullscreen{background:var(--bg);overflow:auto;margin:0;padding:20px}
+.fig:fullscreen > .fi{max-width:1400px}
+/* SVG semantic styles */
+svg text{font-family:var(--sans)}
+.t{fill:var(--fg);font-size:15px}
+.tm{fill:var(--muted);font-size:13px}
+.ts{font-size:12px}
+.tl{font-size:17px;font-weight:600}
+.tser{font-family:var(--serif)!important;font-style:italic}
+.mono{font-family:var(--mono)!important}
+.ln{stroke:var(--fg);stroke-width:1.5;fill:none}
+.lnm{stroke:var(--faint);stroke-width:1.2;fill:none}
+.grid{stroke:var(--rule);stroke-width:1;fill:none}
+.box{fill:var(--bg);stroke:var(--fg);stroke-width:1.5}
+.boxp{fill:var(--panel);stroke:var(--faint);stroke-width:1}
+.fx{fill:var(--c-x)} .fh{fill:var(--c-h)} .fy{fill:var(--c-y)} .fw{fill:var(--c-w)} .fg{fill:var(--c-g)} .fc{fill:var(--c-c)} .ff{fill:var(--fg)} .fm{fill:var(--muted)} .fb{fill:var(--bg)} .fp{fill:var(--panel)} .fhl{fill:var(--hl)}
+.sx{stroke:var(--c-x)} .sh{stroke:var(--c-h)} .sy{stroke:var(--c-y)} .sw{stroke:var(--c-w)} .sg{stroke:var(--c-g)} .sc{stroke:var(--c-c)} .sf{stroke:var(--fg)} .sm{stroke:var(--faint)}
+.nofill{fill:none}
+.halo{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.flow{stroke-dasharray:8 5;animation:dashflow .8s linear infinite}
+@keyframes dashflow{to{stroke-dashoffset:-13}}
+.hit{cursor:crosshair}
+/* layout: toc */
+nav.toc{font:14px/1.45 var(--sans)}
+nav.toc ol{list-style:none;margin:0;padding:0}
+nav.toc li{margin:0}
+nav.toc a{display:block;padding:3px 0 3px 10px;border:0;border-left:2px solid transparent;color:var(--muted)}
+nav.toc a.active{color:var(--fg);border-left-color:var(--c-h)}
+nav.toc .tt{font-weight:650;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.toc-side{position:fixed;top:90px;left:max(16px, calc(50% - var(--col)/2 - 280px));width:220px;max-height:calc(100vh - 120px);overflow:auto;display:none}
+@media (min-width:1360px){ .toc-side{display:block} .toc-inline{display:none} }
+.toc-side{opacity:0;pointer-events:none;transition:opacity .25s}
+.toc-side.show{opacity:1;pointer-events:auto}
+@media (max-width:780px){ .viz{overflow-x:auto;-webkit-overflow-scrolling:touch} .viz svg{min-width:740px} .topbar .brand{font-size:13px} }
+.toc-inline{margin:0 0 26px;border:1px solid var(--rule);border-radius:8px;padding:8px 14px}
+.toc-inline summary{cursor:pointer;font:600 14px var(--sans)}
+.refs{font-size:15.5px;line-height:1.5;padding-left:1.6em}
+.refs li{margin-bottom:.55em}
+.refs .doi{font-family:var(--mono);font-size:12.5px}
+table.cmp{border-collapse:collapse;width:100%;font:14.5px/1.4 var(--sans);margin:1.2em 0}
+table.cmp th,table.cmp td{border-bottom:1px solid var(--rule);padding:7px 8px;text-align:left;vertical-align:top}
+table.cmp th{font-weight:650;color:var(--muted);font-size:12.5px;letter-spacing:.05em;text-transform:uppercase}
+@media (max-width:560px){table.cmp{font-size:13px}table.cmp th,table.cmp td{padding:6px 4px}table.cmp th{font-size:11px;letter-spacing:0}}
+footer{border-top:1px solid var(--rule);font:13px var(--sans);color:var(--muted);text-align:center;padding:28px 20px 40px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);font:13px var(--sans);padding:8px 14px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
+.toast.on{opacity:1}
+@media (max-width:640px){
+  body{font-size:17.5px}
+  .eq{font-size:17px;padding-right:44px;justify-content:flex-start}
+  .eq .copy{display:none}
+  .params input[type=range]{width:100px}
+  .params label{white-space:normal;flex-wrap:wrap}
+  .params select{max-width:calc(100vw - 150px)}
+  .ctrl .btn{min-width:40px;min-height:38px}
+  h2{font-size:25px}
+}
+@media print{
+  .topbar,#progress,.toc-side,.toc-inline,.ctrl,.params,.fig-head .tools,.eq .copy,.toast{display:none!important}
+  body{font-size:11.5pt;background:#fff;color:#000}
+  figure.fig{margin:1.2em 0;padding:0;break-inside:avoid}
+  figure.fig > .fi{border:0}
+  a{border:0;color:#000}
+  h2{break-after:avoid}
+  .steptext{min-height:0}
+}
+
+.goals{margin:.3em 0 .6em;padding-left:1.2em}
+.goals li{margin:.15em 0}
+.hint{font:15px/1.5 var(--sans);color:var(--muted);margin:.4em 0 0}
+.code{font:13.5px/1.55 var(--mono);background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 16px;margin:1em 0;overflow-x:auto;white-space:pre}
+.eq-words{font:600 17px/1.5 var(--sans);text-align:center;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;margin:1em 0}
+.params input[type=text]{font:13px var(--mono);padding:5px 7px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);max-width:100%}
+.params label.wide{flex-basis:100%}
+.params [hidden]{display:none!important}
+.params label.wide input{flex:1}
+.gen{font:14px var(--sans);margin:6px 0 0;padding:10px 12px;border:1px solid var(--rule);border-radius:8px}
+.gen-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap;color:var(--muted)}
+.gen-row input[type=range]{width:120px;accent-color:var(--c-h)}
+.gen-row output{font:12.5px var(--mono);color:var(--fg)}
+.gen-out{font:15px/1.6 var(--mono);margin-top:8px;word-break:break-word;color:var(--fg);min-height:1.6em}
+.gen-out .gen-prefix{background:var(--hl);border-radius:3px;padding:0 2px}
+.quiz{display:grid;gap:14px;margin:1em 0}
+.quiz fieldset{border:1px solid var(--rule);border-radius:10px;padding:12px 16px 10px;margin:0;font:15.5px/1.45 var(--sans)}
+.quiz legend{font-weight:650;padding:0 6px}
+.quiz label{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border-radius:6px;cursor:pointer}
+.quiz label:hover{background:var(--panel)}
+.quiz input{margin-top:3px;accent-color:var(--c-h)}
+.quiz label.right{background:color-mix(in srgb,var(--c-y) 16%,transparent)}
+.quiz label.wrong{background:color-mix(in srgb,var(--c-g) 14%,transparent)}
+.quiz .fb{font-size:14.5px;color:var(--muted);margin:6px 8px 2px;min-height:0}
+.quiz .fb b{color:var(--fg)}
+.quiz-score{font:600 15px var(--sans);display:flex;gap:14px;align-items:center}
+dl.gloss{font-size:17px;margin:.6em 0}
+dl.gloss dt{font:650 15.5px var(--sans);margin-top:.7em}
+dl.gloss dd{margin:.1em 0 0 0;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="progress" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+<div class="topbar"><div class="in">
+  <span class="brand">Visualizing Multidimensional Data</span><span class="sp"></span>
+  <button class="btn" id="themeBtn" aria-pressed="false" aria-label="Toggle dark mode">◐ Dark</button>
+  <button class="btn" id="printBtn" aria-label="Print or save as PDF">⎙ PDF</button>
+</div></div>
+
+<header class="hero">
+  <div class="kicker">Student tutorial · Information visualization</div>
+  <h1>Visualizing Multidimensional Data</h1>
+  <p class="sub">How to look at data with many attributes on a flat screen: scatterplot matrices with brushing, parallel coordinates, glyphs (star plots, Chernoff faces, Andrews curves), clustered heat maps, PCA biplots, RadViz and star coordinates, t-SNE, and the curse of dimensionality, all computed live in your browser.</p>
+  <div class="meta"><span>Basic statistics helpful</span><span>8 interactive demos + quiz</span><span>≈ 45 min</span></div>
+</header>
+
+<div class="layout">
+<nav class="toc toc-side" aria-label="Table of contents"><div class="tt">Contents</div><ol id="tocSide"></ol></nav>
+<main id="main">
+<details class="toc-inline"><summary>Contents</summary><nav class="toc" aria-label="Table of contents (inline)"><ol id="tocInline"></ol></nav></details>
+
+<section class="abstract" id="abstract" aria-labelledby="abs-h">
+<h2 id="abs-h">What you will learn</h2>
+<ul class="goals">
+<li>Why multidimensional data are hard to show, and the main families of techniques: <b>multiple views</b>, <b>axis-based</b> methods, <b>glyphs</b>, <b>reorderable matrices</b> and <b>projections</b>.</li>
+<li>How <b>brushing</b> links views so that you can ask “what else is true of these records?”.</li>
+<li>How to read <b>parallel coordinates</b>, and why axis order matters.</li>
+<li>What <b>PCA</b> keeps and loses, how to read a <b>biplot</b>, and how <b>t-SNE</b> differs from linear projections.</li>
+<li>Why distances behave strangely in many dimensions, and why real data usually escape the worst of it.</li>
+</ul>
+<p class="hint">All data are synthetic and generated in your browser: a catalogue of 300 cars with seven attributes and three regions of origin (inspired by classic teaching data sets, but not real cars), a gene-expression-like table, and 8 × 8 images of simple shapes. Figure 7 runs t-SNE live and may take a few seconds when you jump to its last step.</p>
+</section>
+
+<h2 id="s1"><span class="n">1</span>Many attributes, two screen dimensions</h2>
+<p>A data table with <i>n</i> records and <i>d</i> attributes is a cloud of <i>n</i> points in a <i>d</i>-dimensional space. A screen has two spatial dimensions, and position is the most accurate visual variable, so a scatterplot can show only two attributes precisely. Retinal variables such as colour and size can add one or two more, but each extra encoding is less accurate and they interfere with each other. Beyond that, other strategies are needed (Munzner, 2014; Ward, Grinstein &amp; Keim, 2015):</p>
+<ul>
+<li><b>Multiple linked views</b>: show many 2-D views and connect them by interaction, as in the scatterplot matrix.</li>
+<li><b>New axis layouts</b>: give every attribute its own axis, as in parallel coordinates and star coordinates.</li>
+<li><b>Glyphs</b>: draw each record as a small multi-part symbol.</li>
+<li><b>Matrices</b>: show the table itself as colours and reorder rows and columns.</li>
+<li><b>Projections</b>: compute a few new dimensions that keep as much structure as possible.</li>
+</ul>
+
+<figure class="fig" id="fig1"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 1.</span><span class="ttl">From a scatterplot to a brushable scatterplot matrix</span><span class="tools"></span></div>
+  <div class="viz"><svg viewBox="0 0 960 470" role="img" aria-labelledby="fig1-desc"><desc id="fig1-desc">A scatterplot of weight against fuel economy for 300 synthetic cars, then the same plot with colour for region and size for horsepower, then a five-by-five scatterplot matrix with histograms on the diagonal. Later steps brush heavy cars and quick cars, highlighting them in all panels, and a side panel compares their average attributes with all cars.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 1.</b> Synthetic car catalogue. In the last step, drag a rectangle in any off-diagonal panel to brush.</figcaption>
+</div></figure>
+
+<h2 id="s2"><span class="n">2</span>Parallel coordinates</h2>
+<p>Parallel coordinates place the attribute axes side by side and draw each record as a polyline through its values (Inselberg, 1985; Wegman, 1990). Every attribute gets its own axis, so many attributes fit on one screen. The price is that relationships appear as line patterns that must be learned, and only <b>neighbouring</b> axes can be compared directly.</p>
+
+<figure class="fig" id="fig2"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 2.</span><span class="ttl">Reading and brushing parallel coordinates</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Axis order (last step) <select data-p="order"><option value="orig">original</option><option value="corr" selected>by correlation, flipped</option></select></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig2-desc"><desc id="fig2-desc">First, three small examples with strong positive, no and strong negative correlation shown both as scatterplots and as two parallel axes. Then 300 cars as polylines over seven parallel axes coloured by region, with brushes selecting economical cars and eight-cylinder cars, and a reordered version in which strongly correlated attributes are neighbours and some axes are flipped.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 2.</b> The correlation r between neighbouring axes is printed under each gap; for flipped axes it is computed on the flipped values. The correlation-based order is built greedily: start with the most strongly correlated pair, then repeatedly attach the attribute most strongly correlated with either end.</figcaption>
+</div></figure>
+
+<h2 id="s3"><span class="n">3</span>Glyphs</h2>
+<p>A glyph represents each record by a small composite symbol whose parts encode the attributes. Glyphs make individual records easy to compare as wholes, and they can be placed in a scatterplot to add position. They do not scale to thousands of records, and the assignment of attributes to glyph parts strongly affects what people see (Ward, 2008).</p>
+
+<figure class="fig" id="fig3"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 3.</span><span class="ttl">Star glyphs, Chernoff faces and Andrews curves</span><span class="tools"></span></div>
+  <div class="viz"><svg viewBox="0 0 960 430" role="img" aria-labelledby="fig3-desc"><desc id="fig3-desc">Sixteen cars sorted by weight drawn as star glyphs, then star glyphs placed in a scatterplot of model year and fuel economy, then the sixteen cars as Chernoff faces with two different assignments of attributes to facial features, and finally Andrews curves for all 300 cars coloured by region.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 3.</b> Star glyphs and faces use six attributes scaled from their minimum to maximum over all cars. Andrews curves use all seven attributes, standardised, in the order fuel economy, cylinders, displacement, horsepower, weight, 0–100 km/h, year.</figcaption>
+</div></figure>
+
+<h2 id="s4"><span class="n">4</span>The reorderable matrix</h2>
+<p>A table can be drawn directly as a grid of coloured cells, a <b>heat map</b>. Bertin (1967/1983) pointed out that the rows and columns of such a matrix can be permuted freely, and that a good order reveals structure that is invisible in an arbitrary one. Automatic reordering (seriation) is often done with hierarchical clustering, drawing the resulting trees (dendrograms) next to the matrix; this design became standard in genomics after Eisen et al. (1998). Behrisch et al. (2016) survey many other reordering algorithms.</p>
+
+<figure class="fig" id="fig4"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 4.</span><span class="ttl">Clustering rows and columns of a heat map</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Colour map <select data-p="cmap"><option value="div" selected>diverging (blue–red)</option><option value="seq">sequential (viridis)</option></select></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig4-desc"><desc id="fig4-desc">A heat map of 40 genes by 24 samples, first with raw values in arbitrary order, then standardised per gene, then with rows reordered by hierarchical clustering with a dendrogram, then with rows and columns reordered, and finally with colour bars showing the true gene modules and sample groups used to generate the data.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 4.</b> Synthetic expression table: three gene modules that are high in one sample group and low in others, plus genes without a pattern; each gene has its own baseline and Gaussian noise. Rows and columns were shuffled before display.</figcaption>
+</div></figure>
+
+<h2 id="s5"><span class="n">5</span>Projections: principal component analysis</h2>
+<p><b>Principal component analysis</b> (PCA; Pearson, 1901; Hotelling, 1933) rotates the data to new orthogonal axes, the principal components, ordered by the variance they capture. Plotting the first two components gives the most faithful linear 2-D view in the sense of least squares. A <b>biplot</b> (Gabriel, 1971) shows the records and the original attributes together, so the axes of the map can be interpreted.</p>
+<div class="eq-words">Standardise each attribute: z = (x − mean) / standard deviation. Then find the eigenvectors of the covariance (here, correlation) matrix; the eigenvalues are the variances along the components.</div>
+
+<figure class="fig" id="fig5"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 5.</span><span class="ttl">PCA of the car catalogue</span><span class="tools"></span></div>
+  <div class="viz"><svg viewBox="0 0 960 440" role="img" aria-labelledby="fig5-desc"><desc id="fig5-desc">Bar charts of the first principal component's weights computed on raw and on standardised attributes, then a scatterplot of the cars on the first two components coloured by region, a biplot with arrows for the seven attributes, a scree plot of explained variance, and bars showing how much of each attribute's variance the two components keep.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 5.</b> PCA computed in the page with the Jacobi eigenvalue method. Biplot arrows show each attribute's correlation with the two components (component weight × √eigenvalue), scaled to fit the plot.</figcaption>
+</div></figure>
+
+<h2 id="s6"><span class="n">6</span>Radial layouts: RadViz and star coordinates</h2>
+<p>Radial methods place one anchor per attribute around a centre and compute each record’s position from all its values. In <b>RadViz</b> (Hoffman et al., 1997) records are attached to the anchors by springs; in <b>star coordinates</b> (Kandogan, 2001) each attribute is an axis vector and records are placed at the sum of their scaled axis vectors. Both are cheap and can be steered by moving the anchors, which makes them good tools for interactive exploration of projections.</p>
+
+<figure class="fig" id="fig6"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 6.</span><span class="ttl">Moving anchors to find a good view</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Method (last step) <select data-p="method"><option value="radviz">RadViz</option><option value="star" selected>star coordinates</option></select></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 440" role="img" aria-labelledby="fig6-desc"><desc id="fig6-desc">The 300 cars as points in RadViz with seven anchors on a circle, then with the anchors in another order, then in star coordinates with equal axes and with tuned axes. Orange anchor handles can be dragged, and a side panel reports how strongly the three regions separate in the current view.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 6.</b> Attribute values are scaled to [0, 1]. Region separation = between-region sum of squares ÷ total sum of squares of the 2-D positions, a simple score for comparing views.</figcaption>
+</div></figure>
+
+<h2 id="s7"><span class="n">7</span>Nonlinear embeddings: t-SNE</h2>
+<p>Linear projections cannot unfold structure that is curved or tangled in the high-dimensional space. Nonlinear <b>embeddings</b> instead try to keep the <i>neighbourhoods</i> of the points. <b>t-SNE</b> (van der Maaten &amp; Hinton, 2008) converts distances into probabilities that two points are neighbours, uses a heavy-tailed Student-t distribution in the 2-D map, and moves the map points by gradient descent to minimise the Kullback–Leibler divergence between the two sets of probabilities. UMAP (McInnes, Healy &amp; Melville, 2018) follows a related idea and is faster on large data. Both reveal clusters very well, but distances and sizes in their maps must be read with care.</p>
+
+<figure class="fig" id="fig7"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 7.</span><span class="ttl">Watching t-SNE organise 480 images</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Perplexity <select data-p="perp"><option value="5">5</option><option value="30" selected>30</option><option value="100">100</option></select></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 460" role="img" aria-labelledby="fig7-desc"><desc id="fig7-desc">A 2-D t-SNE map of 480 synthetic 8-by-8 images of six shapes, coloured by shape, evolving over 400 iterations from a tiny random start into separated clusters. On the right, a PCA map of the same images for comparison, a neighbour agreement score for both maps, one example image of each shape, and the image of the point under the pointer.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 7.</b> Exact t-SNE in the browser: perplexity calibrated per point by bisection, early exaggeration 12 for 100 iterations, learning rate 200, momentum 0.5 then 0.8, adaptive gains. Neighbour agreement = share of each point’s 10 nearest neighbours in the map that have the same shape.</figcaption>
+</div></figure>
+
+<h2 id="s8"><span class="n">8</span>The curse of dimensionality</h2>
+<p>Many multidimensional methods rely on distances: clustering, nearest-neighbour search, MDS and t-SNE. In high dimensions, distances behave unexpectedly. For random data, the distances between points concentrate around their mean, so the nearest and the farthest neighbour become almost equally far away (Beyer et al., 1999). The phrase “curse of dimensionality” goes back to Bellman (1961), who used it for the explosion of the search space in optimisation.</p>
+<div class="eq-words">relative contrast = (D<sub>max</sub> − D<sub>min</sub>) / D<sub>min</sub>, where D<sub>min</sub> and D<sub>max</sub> are the distances from a query point to its nearest and farthest neighbour</div>
+
+<figure class="fig" id="fig8"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 8.</span><span class="ttl">Distances in 2, 10, 100 and 1,000 dimensions</span><span class="tools"></span></div>
+  <div class="viz"><svg viewBox="0 0 960 400" role="img" aria-labelledby="fig8-desc"><desc id="fig8-desc">Histograms of distances between random points in unit cubes of 2, 10, 100 and 1000 dimensions, divided by the mean distance, becoming ever narrower; then a curve of relative contrast against dimension on logarithmic axes, with points for the 64-dimensional shape images and for points on a 2-D plane embedded in 1000 dimensions.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 8.</b> 400 points drawn uniformly in [0, 1]<sup>d</sup>; distances from 40 of them to all others. The shape images are the first 400 images of Figure 7; the embedded plane uses two random orthonormal directions in 1,000-D.</figcaption>
+</div></figure>
+
+<h2 id="s9"><span class="n">9</span>Choosing a technique</h2>
+<div style="overflow-x:auto"><table class="cmp" aria-label="Comparison of multidimensional visualization techniques">
+<thead><tr><th>Technique</th><th>Attributes</th><th>Records</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+<tbody>
+<tr><td><b>Scatterplot + colour/size</b></td><td>2 precise, +1–2</td><td>many (with aggregation)</td><td>familiar, accurate positions</td><td>few attributes</td></tr>
+<tr><td><b>Scatterplot matrix</b></td><td>≈ 3–10</td><td>hundreds to thousands per panel</td><td>all pairs; brushing</td><td>space grows as d²; only pairwise views</td></tr>
+<tr><td><b>Parallel coordinates</b></td><td>≈ 5–20</td><td>hundreds; thousands with density</td><td>all attributes at once; range brushing</td><td>clutter; only neighbouring axes compared; order matters</td></tr>
+<tr><td><b>Glyphs (stars, faces)</b></td><td>≈ 4–12</td><td>tens to hundreds</td><td>records as wholes; good for comparison</td><td>mapping biases perception; no precise values</td></tr>
+<tr><td><b>Andrews curves</b></td><td>any</td><td>hundreds</td><td>distance-preserving; groups as bundles</td><td>abstract; attribute order matters</td></tr>
+<tr><td><b>Clustered heat map</b></td><td>tens to thousands</td><td>tens to thousands</td><td>whole table visible; blocks reveal clusters</td><td>colour less precise; clustering always finds a tree</td></tr>
+<tr><td><b>PCA / biplot</b></td><td>any</td><td>any (linear cost)</td><td>fast, interpretable axes, variance explained</td><td>linear; can hide nonlinear structure</td></tr>
+<tr><td><b>RadViz / star coordinates</b></td><td>≈ 3–20</td><td>thousands</td><td>interactive steering of projections</td><td>ambiguity; patterns depend on anchor layout</td></tr>
+<tr><td><b>t-SNE / UMAP</b></td><td>any</td><td>thousands to millions (approximate)</td><td>reveal local clusters very well</td><td>distances and sizes unreliable; parameters and randomness matter</td></tr>
+</tbody></table></div>
+
+<h2 id="s10"><span class="n">10</span>Check your understanding</h2>
+<p>Choose an answer to see immediate feedback.</p>
+<div id="quiz" class="quiz"></div>
+
+<h2 id="s11"><span class="n">11</span>Summary</h2>
+<ol>
+<li>Only two attributes can use precise planar position; more attributes need multiple views, new axis layouts, glyphs, matrices or projections.</li>
+<li>A scatterplot matrix shows all pairs; brushing links the panels so a selection in one is highlighted everywhere.</li>
+<li>In parallel coordinates, positive correlation gives parallel segments and negative correlation crossing segments; reordering and flipping axes changes what can be seen.</li>
+<li>Glyphs show records as wholes, but the assignment of attributes to glyph parts changes the message.</li>
+<li>Heat maps become informative when rows and columns are reordered, for example by hierarchical clustering.</li>
+<li>PCA gives the best linear 2-D view; standardise attributes with different units, and check the scree plot and what each attribute keeps.</li>
+<li>t-SNE preserves neighbourhoods and separates clusters well, but cluster sizes and distances between clusters are not reliable.</li>
+<li>In high dimensions distances concentrate; real data usually have a much lower intrinsic dimension.</li>
+</ol>
+
+<h3 id="glossary">Glossary</h3>
+<dl class="gloss">
+<dt>Attribute (dimension)</dt><dd>One column of a data table; a record with d attributes is a point in d-dimensional space.</dd>
+<dt>Scatterplot matrix (SPLOM)</dt><dd>A grid of scatterplots of all attribute pairs.</dd>
+<dt>Brushing and linking</dt><dd>Selecting records in one view and highlighting them in all linked views.</dd>
+<dt>Parallel coordinates</dt><dd>Parallel vertical axes, one per attribute, with each record drawn as a polyline.</dd>
+<dt>Glyph</dt><dd>A small composite symbol whose parts encode several attributes of one record.</dd>
+<dt>Chernoff face</dt><dd>A glyph that maps attributes to facial features.</dd>
+<dt>Andrews curve</dt><dd>A curve f(t) = x₁/√2 + x₂ sin t + x₃ cos t + …, one per record.</dd>
+<dt>Reorderable matrix</dt><dd>A table drawn as a coloured grid whose rows and columns may be permuted to reveal structure.</dd>
+<dt>Dendrogram</dt><dd>A tree diagram of the merges made by hierarchical clustering.</dd>
+<dt>Principal component</dt><dd>A direction of maximal variance, orthogonal to the previous components.</dd>
+<dt>Biplot</dt><dd>A plot of records and attribute directions in the same principal-component space.</dd>
+<dt>Scree plot</dt><dd>A bar chart of the variance explained by each component.</dd>
+<dt>RadViz</dt><dd>A radial layout in which records are pulled towards attribute anchors by springs.</dd>
+<dt>Star coordinates</dt><dd>A linear projection in which each attribute is a movable axis vector.</dd>
+<dt>t-SNE</dt><dd>A nonlinear embedding that preserves neighbour probabilities.</dd>
+<dt>Perplexity</dt><dd>The t-SNE parameter that sets the effective number of neighbours of each point.</dd>
+<dt>Intrinsic dimension</dt><dd>The number of degrees of freedom actually needed to describe the data.</dd>
+</dl>
+
+<h2 id="refs">Further reading</h2>
+<ol class="refs">
+<li>Pearson, K. (1901). On lines and planes of closest fit to systems of points in space. <i>Philosophical Magazine</i>, 2(11), 559–572.</li>
+<li>Hotelling, H. (1933). Analysis of a complex of statistical variables into principal components. <i>Journal of Educational Psychology</i>, 24(6), 417–441.</li>
+<li>Bellman, R. (1961). <i>Adaptive Control Processes: A Guided Tour</i>. Princeton: Princeton University Press.</li>
+<li>Bertin, J. (1967). <i>Sémiologie graphique</i>. Paris: Gauthier-Villars. English translation (1983): <i>Semiology of Graphics</i>. Madison: University of Wisconsin Press.</li>
+<li>Gabriel, K. R. (1971). The biplot graphic display of matrices with application to principal component analysis. <i>Biometrika</i>, 58(3), 453–467.</li>
+<li>Andrews, D. F. (1972). Plots of high-dimensional data. <i>Biometrics</i>, 28(1), 125–136.</li>
+<li>Chernoff, H. (1973). The use of faces to represent points in k-dimensional space graphically. <i>Journal of the American Statistical Association</i>, 68(342), 361–368.</li>
+<li>Inselberg, A. (1985). The plane with parallel coordinates. <i>The Visual Computer</i>, 1(2), 69–91.</li>
+<li>Becker, R. A., &amp; Cleveland, W. S. (1987). Brushing scatterplots. <i>Technometrics</i>, 29(2), 127–142.</li>
+<li>Wegman, E. J. (1990). Hyperdimensional data analysis using parallel coordinates. <i>Journal of the American Statistical Association</i>, 85(411), 664–675.</li>
+<li>Hoffman, P., Grinstein, G., Marx, K., Grosse, I., &amp; Stanley, E. (1997). DNA visual and analytic data mining. In <i>Proceedings of IEEE Visualization 1997</i>, 437–441.</li>
+<li>Eisen, M. B., Spellman, P. T., Brown, P. O., &amp; Botstein, D. (1998). Cluster analysis and display of genome-wide expression patterns. <i>Proceedings of the National Academy of Sciences</i>, 95(25), 14863–14868.</li>
+<li>Beyer, K., Goldstein, J., Ramakrishnan, R., &amp; Shaft, U. (1999). When is “nearest neighbor” meaningful? In <i>Database Theory — ICDT’99</i>, LNCS 1540, 217–235. Springer.</li>
+<li>Kandogan, E. (2001). Visualizing multi-dimensional clusters, trends, and outliers using star coordinates. In <i>Proceedings of ACM SIGKDD 2001</i>, 107–116.</li>
+<li>Ward, M. O. (2008). Multivariate data glyphs: Principles and practice. In C. Chen, W. Härdle &amp; A. Unwin (Eds.), <i>Handbook of Data Visualization</i>, 179–198. Springer.</li>
+<li>van der Maaten, L., &amp; Hinton, G. (2008). Visualizing data using t-SNE. <i>Journal of Machine Learning Research</i>, 9, 2579–2605.</li>
+<li>Munzner, T. (2014). <i>Visualization Analysis and Design</i>. Boca Raton: A K Peters/CRC Press.</li>
+<li>Ward, M. O., Grinstein, G., &amp; Keim, D. (2015). <i>Interactive Data Visualization: Foundations, Techniques, and Applications</i> (2nd ed.). Boca Raton: A K Peters/CRC Press.</li>
+<li>Behrisch, M., Bach, B., Henry Riche, N., Schreck, T., &amp; Fekete, J.-D. (2016). Matrix reordering methods for table and network visualization. <i>Computer Graphics Forum</i>, 35(3), 693–716.</li>
+<li>Wattenberg, M., Viégas, F., &amp; Johnson, I. (2016). How to use t-SNE effectively. <i>Distill</i>. https://distill.pub/2016/misread-tsne/</li>
+<li>McInnes, L., Healy, J., &amp; Melville, J. (2018). UMAP: Uniform manifold approximation and projection for dimension reduction. arXiv:1802.03426.</li>
+</ol>
+<p style="font-size:15px;color:var(--muted)">All data sets are synthetic and generated in your browser; no data leave your device.</p>
+</main>
+</div>
+<footer>Visualizing Multidimensional Data — a hands-on tutorial · One self-contained file, works offline · Tip: click a figure, then use ← / → to step and Space to play or pause.</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* ===================== Training core: vanilla RNN & LSTM with exact BPTT ===================== */
+const Train = (() => {
+  function rngFrom(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function gauss(r) { let u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  const sig = z => 1 / (1 + Math.exp(-z));
+
+  // Delayed-recall task: x_0 = [b, 1], x_t = [eps_t, 0] (eps ~ U(-1,1)), target = (b+1)/2 at final step.
+  function makeBatch(r, n, T) {
+    const X = [], Y = [];
+    for (let s = 0; s < n; s++) {
+      const b = r() < 0.5 ? -1 : 1, seq = new Float64Array(2 * T);
+      seq[0] = b; seq[1] = 1;
+      for (let t = 1; t < T; t++) seq[2 * t] = 2 * r() - 1;
+      X.push(seq); Y.push(b > 0 ? 1 : 0);
+    }
+    return { X, Y };
+  }
+
+  // ---------- Vanilla RNN ----------
+  function initRNN(r, H) {
+    const D = 2, P = { Wx: new Float64Array(H * D), Wh: new Float64Array(H * H), bh: new Float64Array(H), wy: new Float64Array(H), by: new Float64Array(1) };
+    for (let i = 0; i < H * D; i++) P.Wx[i] = gauss(r) * Math.sqrt(1 / D);
+    for (let i = 0; i < H * H; i++) P.Wh[i] = gauss(r) * Math.sqrt(1 / H);
+    for (let i = 0; i < H; i++) P.wy[i] = gauss(r) * Math.sqrt(1 / H);
+    return { kind: 'rnn', H, D, P };
+  }
+  function rnnSample(M, x, T, y, G) {
+    const { H, D, P } = M, hs = new Float64Array((T + 1) * H);
+    for (let t = 0; t < T; t++) {
+      for (let i = 0; i < H; i++) {
+        let z = P.bh[i];
+        for (let d = 0; d < D; d++) z += P.Wx[i * D + d] * x[t * D + d];
+        for (let j = 0; j < H; j++) z += P.Wh[i * H + j] * hs[t * H + j];
+        hs[(t + 1) * H + i] = Math.tanh(z);
+      }
+    }
+    let s = P.by[0]; for (let i = 0; i < H; i++) s += P.wy[i] * hs[T * H + i];
+    const p = sig(s), loss = -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
+    if (G) {
+      const ds = p - y; G.by[0] += ds;
+      let dh = new Float64Array(H), dz = new Float64Array(H);
+      for (let i = 0; i < H; i++) { G.wy[i] += ds * hs[T * H + i]; dh[i] = ds * P.wy[i]; }
+      for (let t = T - 1; t >= 0; t--) {
+        for (let i = 0; i < H; i++) { const h = hs[(t + 1) * H + i]; dz[i] = dh[i] * (1 - h * h); }
+        const nh = new Float64Array(H);
+        for (let i = 0; i < H; i++) {
+          G.bh[i] += dz[i];
+          for (let d = 0; d < D; d++) G.Wx[i * D + d] += dz[i] * x[t * D + d];
+          for (let j = 0; j < H; j++) { G.Wh[i * H + j] += dz[i] * hs[t * H + j]; nh[j] += P.Wh[i * H + j] * dz[i]; }
+        }
+        dh = nh;
+      }
+    }
+    return { loss, p };
+  }
+
+  // ---------- LSTM (gate order i, f, g, o) ----------
+  function initLSTM(r, H, forgetBias = 1) {
+    const D = 2, P = { Wx: new Float64Array(4 * H * D), Wh: new Float64Array(4 * H * H), b: new Float64Array(4 * H), wy: new Float64Array(H), by: new Float64Array(1) };
+    for (let i = 0; i < 4 * H * D; i++) P.Wx[i] = gauss(r) * Math.sqrt(1 / D);
+    for (let i = 0; i < 4 * H * H; i++) P.Wh[i] = gauss(r) * Math.sqrt(1 / H);
+    for (let i = 0; i < H; i++) { P.b[H + i] = forgetBias; P.wy[i] = gauss(r) * Math.sqrt(1 / H); }
+    return { kind: 'lstm', H, D, P };
+  }
+  function lstmSample(M, x, T, y, G) {
+    const { H, D, P } = M, H4 = 4 * H;
+    const hs = new Float64Array((T + 1) * H), cs = new Float64Array((T + 1) * H), gates = new Float64Array(T * H4);
+    for (let t = 0; t < T; t++) {
+      for (let k = 0; k < H4; k++) {
+        let a = P.b[k];
+        for (let d = 0; d < D; d++) a += P.Wx[k * D + d] * x[t * D + d];
+        for (let j = 0; j < H; j++) a += P.Wh[k * H + j] * hs[t * H + j];
+        gates[t * H4 + k] = (k >= 2 * H && k < 3 * H) ? Math.tanh(a) : sig(a);
+      }
+      for (let i = 0; i < H; i++) {
+        const gi = gates[t * H4 + i], gf = gates[t * H4 + H + i], gg = gates[t * H4 + 2 * H + i], go = gates[t * H4 + 3 * H + i];
+        const c = gf * cs[t * H + i] + gi * gg;
+        cs[(t + 1) * H + i] = c; hs[(t + 1) * H + i] = go * Math.tanh(c);
+      }
+    }
+    let s = P.by[0]; for (let i = 0; i < H; i++) s += P.wy[i] * hs[T * H + i];
+    const p = sig(s), loss = -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
+    if (G) {
+      const ds = p - y; G.by[0] += ds;
+      let dh = new Float64Array(H), dc = new Float64Array(H);
+      const da = new Float64Array(H4);
+      for (let i = 0; i < H; i++) { G.wy[i] += ds * hs[T * H + i]; dh[i] = ds * P.wy[i]; }
+      for (let t = T - 1; t >= 0; t--) {
+        const ndc = new Float64Array(H);
+        for (let i = 0; i < H; i++) {
+          const gi = gates[t * H4 + i], gf = gates[t * H4 + H + i], gg = gates[t * H4 + 2 * H + i], go = gates[t * H4 + 3 * H + i];
+          const c = cs[(t + 1) * H + i], tc = Math.tanh(c);
+          const dO = dh[i] * tc;
+          const dC = dc[i] + dh[i] * go * (1 - tc * tc);
+          da[i] = dC * gg * gi * (1 - gi);
+          da[H + i] = dC * cs[t * H + i] * gf * (1 - gf);
+          da[2 * H + i] = dC * gi * (1 - gg * gg);
+          da[3 * H + i] = dO * go * (1 - go);
+          ndc[i] = dC * gf;
+        }
+        const nh = new Float64Array(H);
+        for (let k = 0; k < H4; k++) {
+          G.b[k] += da[k];
+          for (let d = 0; d < D; d++) G.Wx[k * D + d] += da[k] * x[t * D + d];
+          for (let j = 0; j < H; j++) { G.Wh[k * H + j] += da[k] * hs[t * H + j]; nh[j] += P.Wh[k * H + j] * da[k]; }
+        }
+        dh = nh; dc = ndc;
+      }
+    }
+    return { loss, p };
+  }
+
+  const sampleFn = M => (M.kind === 'rnn' ? rnnSample : lstmSample);
+  function zerosLike(P) { const G = {}; for (const k in P) G[k] = new Float64Array(P[k].length); return G; }
+
+  function gradBatch(M, batch, T) {
+    const G = zerosLike(M.P), f = sampleFn(M), n = batch.X.length; let L = 0;
+    for (let s = 0; s < n; s++) L += f(M, batch.X[s], T, batch.Y[s], G).loss;
+    for (const k in G) for (let i = 0; i < G[k].length; i++) G[k][i] /= n;
+    return { loss: L / n, G };
+  }
+  function evaluate(M, batch, T) {
+    const f = sampleFn(M); let L = 0, acc = 0;
+    for (let s = 0; s < batch.X.length; s++) { const o = f(M, batch.X[s], T, batch.Y[s], null); L += o.loss; acc += ((o.p > 0.5 ? 1 : 0) === batch.Y[s]) ? 1 : 0; }
+    return { loss: L / batch.X.length, acc: acc / batch.X.length };
+  }
+
+  class Adam {
+    constructor(P, lr, clip = 1) { this.lr = lr; this.clip = clip; this.t = 0; this.m = zerosLike(P); this.v = zerosLike(P); }
+    step(P, G) {
+      let nrm = 0; for (const k in G) for (const g of G[k]) nrm += g * g; nrm = Math.sqrt(nrm);
+      const sc = nrm > this.clip ? this.clip / nrm : 1; this.t++;
+      const b1 = 0.9, b2 = 0.999, c1 = 1 - Math.pow(b1, this.t), c2 = 1 - Math.pow(b2, this.t);
+      for (const k in P) {
+        const p = P[k], g = G[k], m = this.m[k], v = this.v[k];
+        for (let i = 0; i < p.length; i++) {
+          const gi = g[i] * sc; m[i] = b1 * m[i] + (1 - b1) * gi; v[i] = b2 * v[i] + (1 - b2) * gi * gi;
+          p[i] -= this.lr * (m[i] / c1) / (Math.sqrt(v[i] / c2) + 1e-8);
+        }
+      }
+      return nrm;
+    }
+  }
+  const countParams = M => Object.values(M.P).reduce((a, p) => a + p.length, 0);
+  return { rngFrom, gauss, sig, makeBatch, initRNN, initLSTM, rnnSample, lstmSample, gradBatch, evaluate, Adam, zerosLike, countParams };
+})();
+if (typeof module !== 'undefined') module.exports = Train;
+/* ============================ Bertin engine: colour science, colormaps, synthetic data ============================ */
+const BM = (() => {
+  const rng = s => Train.rngFrom(s), gauss = Train.gauss;
+  /* ---------- sRGB <-> CIELAB (D65) ---------- */
+  const s2l = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const l2s = c => 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+  const Xn = 0.95047, Zn = 1.08883;
+  const f = t => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+  const fi = t => (t * t * t > 216 / 24389 ? t * t * t : (116 * t - 16) * 27 / 24389);
+  function rgb2lab(c) {
+    const R = s2l(c[0]), G = s2l(c[1]), B = s2l(c[2]);
+    const X = 0.4124 * R + 0.3576 * G + 0.1805 * B, Y = 0.2126 * R + 0.7152 * G + 0.0722 * B, Z = 0.0193 * R + 0.1192 * G + 0.9505 * B;
+    const fx = f(X / Xn), fy = f(Y), fz = f(Z / Zn);
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+  }
+  function lab2rgb(lab) {
+    const fy = (lab[0] + 16) / 116, fx = fy + lab[1] / 500, fz = fy - lab[2] / 200;
+    const X = Xn * fi(fx), Y = fi(fy), Z = Zn * fi(fz);
+    const R = 3.2406 * X - 1.5372 * Y - 0.4986 * Z, G = -0.9689 * X + 1.8758 * Y + 0.0415 * Z, B = 0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+    return [R, G, B].map(v => Math.round(Math.max(0, Math.min(255, l2s(Math.max(0, v))))));
+  }
+  const Lstar = c => rgb2lab(c)[0];
+  const greyOfL = L => lab2rgb([L, 0, 0]);
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const ramp = stops => { const S = stops.map(hex); return t => { t = Math.max(0, Math.min(1, t)) * (S.length - 1); const i = Math.min(S.length - 2, Math.floor(t)), u = t - i; return [0, 1, 2].map(k => Math.round(S[i][k] + (S[i + 1][k] - S[i][k]) * u)); }; };
+  /* ---------- colormaps: t in [0,1] -> [r,g,b] ---------- */
+  const cl = v => Math.max(0, Math.min(1, v));
+  const CMAPS = {
+    grey: { name: 'grey (value only)', fn: t => greyOfL(10 + 85 * cl(t)) },
+    jet: { name: 'rainbow “jet” (hue)', fn: t => [cl(1.5 - Math.abs(4 * t - 3)), cl(1.5 - Math.abs(4 * t - 2)), cl(1.5 - Math.abs(4 * t - 1))].map(v => Math.round(255 * v)) },
+    viridis: { name: 'viridis (value + hue)', fn: ramp(['#440154', '#482475', '#414487', '#355f8d', '#2a788e', '#21918c', '#22a884', '#44bf70', '#7ad151', '#bddf26', '#fde725']) },
+    rdbu: { name: 'diverging blue–white–red', fn: ramp(['#053061', '#2166ac', '#4393c3', '#92c5de', '#d1e5f0', '#f7f7f7', '#fddbc7', '#f4a582', '#d6604d', '#b2182b', '#67001f']) },
+    isolum: { name: 'isoluminant hue (L* = 65)', fn: t => lab2rgb([65, 38 * Math.cos(Math.PI * (0.15 + 1.6 * cl(t))), 38 * Math.sin(Math.PI * (0.15 + 1.6 * cl(t)))]) }
+  };
+  const cmap = (k, t, classes) => { if (classes > 1) t = (Math.min(classes - 1, Math.floor(cl(t) * classes)) + 0.5) / classes; return CMAPS[k].fn(t); };
+  /* categorical hues (ColorBrewer-like, distinct) */
+  const CAT = ['#1b9e77', '#d95f02', '#7570b3', '#e7298a', '#66a61e', '#e6ab02'].map(hex);
+  /* ---------- Bertin's properties (levels of organisation) ---------- */
+  const VARS = [
+    { k: 'pos', name: 'Position (x, y)', a: 1, s: 1, o: 1, q: 1 },
+    { k: 'size', name: 'Size', a: 0, s: 1, o: 1, q: 1 },
+    { k: 'value', name: 'Value (lightness)', a: 0, s: 1, o: 1, q: 0 },
+    { k: 'texture', name: 'Texture (grain)', a: 1, s: 1, o: 1, q: 0 },
+    { k: 'hue', name: 'Colour (hue)', a: 1, s: 1, o: 0, q: 0 },
+    { k: 'orient', name: 'Orientation', a: 1, s: 2, o: 0, q: 0 },
+    { k: 'shape', name: 'Shape', a: 1, s: 0, o: 0, q: 0 }
+  ];
+  const VAR = Object.fromEntries(VARS.map(v => [v.k, v]));
+  /* ---------- Figure 4: synthetic star catalogue (HR diagram) ---------- */
+  function stars(seed = 7, n = 170) {
+    const r = rng(seed), out = [];
+    for (let i = 0; i < n; i++) {
+      const u = r(); let cls, T, logL;
+      if (u < 0.68) { cls = 0; const lt = 3.5 + 0.9 * Math.pow(r(), 1.6); T = Math.pow(10, lt); logL = 7.2 * Math.log10(T / 5772) + 0.22 * gauss(r); }
+      else if (u < 0.88) { cls = 1; T = 3600 + 1900 * r(); logL = 1.4 + 1.6 * (1 - (T - 3600) / 1900) * r() + 0.3 * r(); }
+      else if (u < 0.93) { cls = 2; T = 3500 + 16000 * r(); logL = 4.4 + 1.0 * r(); }
+      else { cls = 3; T = 6000 + 19000 * r(); const R = 0.009 + 0.006 * r(); logL = 2 * Math.log10(R) + 4 * Math.log10(T / 5772); }
+      const logR = 0.5 * logL - 2 * Math.log10(T / 5772); // Stefan–Boltzmann in solar units
+      out.push({ i, cls, T, logL, logR });
+    }
+    return out;
+  }
+  const CLASSES = ['main sequence', 'giant', 'supergiant', 'white dwarf'];
+  /* ---------- Figure 5: synthetic scalar field (temperature anomaly, °C) ---------- */
+  function field(kind, W = 150, H = 90) {
+    const v = new Float64Array(W * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const x = i / (W - 1), y = j / (H - 1);
+      let z = 1.6 * (x - 0.5) + 0.5 * Math.sin(3.1 * y + 1.2 * x);
+      z += 2.2 * Math.exp(-((x - 0.3) ** 2 + (y - 0.4) ** 2) / 0.012);
+      z -= 1.6 * Math.exp(-((x - 0.72) ** 2 + (y - 0.62) ** 2) / 0.02);
+      z += 0.35 * Math.exp(-((x - 0.62) ** 2 + (y - 0.25) ** 2) / 0.0025); // small, weak feature
+      if (kind === 'ramp') z = 4 * x - 2;
+      v[j * W + i] = z;
+    }
+    return { W, H, v, lo: -2.5, hi: 2.5 };
+  }
+  /* ---------- Figure 6: wind field around a vortex ---------- */
+  function wind(x, y) { // x in [0,300], y in [0,180] (y up); m/s
+    const cx = 160, cy = 95, dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy) + 1e-9, r0 = 32, G = 22;
+    const vt = r < r0 ? G * r / r0 : G * r0 / r;
+    return [-dy / r * vt + 4, dx / r * vt + 1];
+  }
+  /* ---------- Figure 7: districts (Voronoi) with counts, density, land use ---------- */
+  function clipHalf(poly, a, b, c) { // keep a*x + b*y <= c
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const P = poly[i], Q = poly[(i + 1) % poly.length], fp = a * P[0] + b * P[1] - c, fq = a * Q[0] + b * Q[1] - c;
+      if (fp <= 0) out.push(P);
+      if ((fp < 0 && fq > 0) || (fp > 0 && fq < 0)) { const t = fp / (fp - fq); out.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]); }
+    }
+    return out;
+  }
+  const polyArea = p => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; };
+  const centroid = p => { let A = 0, x = 0, y = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], c = a[0] * b[1] - b[0] * a[1]; A += c; x += (a[0] + b[0]) * c; y += (a[1] + b[1]) * c; } return [x / (3 * A), y / (3 * A)]; };
+  function districts(seed = 11, W = 100, H = 60) {
+    const r = rng(seed), seeds = [];
+    // dense near the "city" at (30, 35), sparse elsewhere: small urban districts, large rural ones
+    while (seeds.length < 34) {
+      const near = seeds.length < 12, x = near ? 30 + 13 * gauss(r) : 3 + (W - 6) * r(), y = near ? 33 + 9 * gauss(r) : 3 + (H - 6) * r();
+      if (x < 2 || x > W - 2 || y < 2 || y > H - 2) continue;
+      if (seeds.some(s => Math.hypot(s[0] - x, s[1] - y) < (near ? 5 : 9))) continue;
+      seeds.push([x, y]);
+    }
+    const D = seeds.map((s, i) => {
+      let poly = [[0, 0], [W, 0], [W, H], [0, H]];
+      seeds.forEach((t, j) => { if (j === i) return; const a = t[0] - s[0], b = t[1] - s[1], c = (t[0] * t[0] + t[1] * t[1] - s[0] * s[0] - s[1] * s[1]) / 2; poly = clipHalf(poly, a, b, c); });
+      return { i, seed: s, poly, area: polyArea(poly) };
+    });
+    D.forEach(d => {
+      const c = centroid(d.poly); d.c = c;
+      const dc = Math.hypot(c[0] - 30, c[1] - 33);
+      d.density = Math.round(Math.exp(Math.log(4000) - dc / 11 + 0.35 * gauss(r))); // people per km² (1 unit² = 1 km²)
+      d.pop = Math.round(d.density * d.area);
+      const u = r();
+      d.use = dc < 12 ? 2 : (c[0] > 62 && c[1] > 28 ? (u < 0.75 ? 0 : 1) : c[1] < 14 && c[0] > 55 ? 3 : (u < 0.25 ? 0 : 1));
+      d.forest = d.use === 0 ? 55 + 30 * r() : d.use === 3 ? 20 + 20 * r() : d.use === 2 ? 2 + 8 * r() : 8 + 22 * r();
+    });
+    return { W, H, D };
+  }
+  const USES = ['forest', 'farmland', 'urban', 'wetland'];
+  function classBreaks(vals, k, method) {
+    const s = vals.slice().sort((a, b) => a - b), lo = s[0], hi = s[s.length - 1], br = [];
+    for (let i = 1; i < k; i++) br.push(method === 'equal' ? lo + (hi - lo) * i / k : method === 'log' ? Math.exp(Math.log(lo) + (Math.log(hi) - Math.log(lo)) * i / k) : s[Math.floor(i * s.length / k)]);
+    return br;
+  }
+  const classOf = (v, br) => { let c = 0; while (c < br.length && v >= br[c]) c++; return c; };
+  /* ---------- Figure 8: ocean temperature at several depths ---------- */
+  const DEPTHS = [0, 25, 50, 100, 200, 400];
+  function ocean(seed = 5, months = 36) {
+    const r = rng(seed);
+    return DEPTHS.map(d => {
+      const A = 6 * Math.exp(-d / 70), lag = d / 45, base = 4 + 14 * Math.exp(-d / 160);
+      const pts = []; for (let m = 0; m <= months; m += 0.5) pts.push([m, base + A * Math.sin(2 * Math.PI * (m - 2.5 - lag) / 12) + 0.18 * gauss(r)]);
+      return { d, pts };
+    });
+  }
+  /* ---------- Figure 3: magnitude judgement trials ---------- */
+  function trial(seed) {
+    const r = rng(seed), vals = [];
+    for (let i = 0; i < 5; i++) vals.push(10 + Math.round(85 * r()));
+    let a = Math.floor(r() * 5), b = (a + 1 + Math.floor(r() * 4)) % 5;
+    if (vals[a] === vals[b]) vals[b] = vals[a] - 7;
+    if (vals[a] < vals[b]) [a, b] = [b, a];
+    return { vals, a, b, truth: 100 * vals[b] / vals[a] };
+  }
+  const cmErr = (judged, truth) => Math.log2(Math.abs(judged - truth) + 1 / 8);
+  return { rgb2lab, lab2rgb, Lstar, greyOfL, hex, CMAPS, cmap, CAT, VARS, VAR, stars, CLASSES, field, wind, districts, USES, classBreaks, classOf, polyArea, DEPTHS, ocean, trial, cmErr };
+})();
+/* ============================ Multidimensional data engine ============================ */
+const MD = (() => {
+  function normals(r) { let spare = null; return () => { if (spare !== null) { const s = spare; spare = null; return s; } let u = 0; while (u === 0) u = r(); const v = r(), m = Math.sqrt(-2 * Math.log(u)); spare = m * Math.sin(2 * Math.PI * v); return m * Math.cos(2 * Math.PI * v); }; }
+  /* ---------- synthetic car catalogue (8 attributes) ---------- */
+  const DIMS = [
+    { k: 'mpg', name: 'fuel economy', unit: 'mpg', f: 0 },
+    { k: 'cyl', name: 'cylinders', unit: '', f: 0 },
+    { k: 'disp', name: 'displacement', unit: 'L', f: 1 },
+    { k: 'hp', name: 'horsepower', unit: 'hp', f: 0 },
+    { k: 'weight', name: 'weight', unit: 'kg', f: 0 },
+    { k: 'accel', name: '0–100 km/h', unit: 's', f: 1 },
+    { k: 'year', name: 'model year', unit: '', f: 0 }
+  ];
+  const ORIGINS = ['region A', 'region B', 'region C'];
+  let cars = null;
+  function getCars() {
+    if (cars) return cars;
+    const r = Train.rngFrom(1970), g = normals(r), out = [];
+    for (let i = 0; i < 300; i++) {
+      const u = r(), o = u < 0.6 ? 0 : u < 0.8 ? 1 : 2;
+      const z = [0.55, -0.55, -0.8][o] + 0.75 * g(), year = 1970 + Math.floor(13 * r());
+      const zz = z - 0.03 * (year - 1976);
+      const cyl = zz > 0.75 ? 8 : zz > -0.15 ? 6 : 4;
+      const disp = Math.max(1.2, 0.62 * cyl - 0.6 + 0.35 * zz + 0.42 * g());
+      const weight = Math.round(700 + 330 * disp + 160 * g());
+      const hp = Math.round(Math.max(48, 25 + 27 * disp + 0.02 * (weight - 1300) + 16 * g()));
+      const accel = Math.max(7.5, 25 - 0.075 * hp + 1.7 * g());
+      const mpg = Math.max(9, 49 - 0.0158 * weight + 0.55 * (year - 1970) + 2.2 * g());
+      out.push({ id: i, name: ['A', 'B', 'C'][o] + '-' + (100 + i), mpg, cyl, disp, hp, weight, accel, year, origin: o });
+    }
+    return (cars = out);
+  }
+  const ext = k => { const v = getCars().map(c => c[k]); return [Math.min(...v), Math.max(...v)]; };
+  const norm01 = (c, k) => { const [a, b] = ext(k); return (c[k] - a) / (b - a || 1); };
+  function corr(k1, k2) { const C = getCars(), n = C.length; let mx = 0, my = 0; C.forEach(c => { mx += c[k1]; my += c[k2]; }); mx /= n; my /= n; let sxy = 0, sxx = 0, syy = 0; C.forEach(c => { const a = c[k1] - mx, b = c[k2] - my; sxy += a * b; sxx += a * a; syy += b * b; }); return sxy / Math.sqrt(sxx * syy); }
+  function standardized(keys) { const C = getCars(), mu = {}, sd = {}; keys.forEach(k => { const v = C.map(c => c[k]); mu[k] = v.reduce((a, b) => a + b, 0) / v.length; sd[k] = Math.sqrt(v.reduce((a, b) => a + (b - mu[k]) ** 2, 0) / (v.length - 1)); }); return C.map(c => keys.map(k => (c[k] - mu[k]) / sd[k])); }
+  /* ---------- PCA via covariance + Jacobi ---------- */
+  function jacobi(A0) {
+    const n = A0.length, A = A0.map(r => Float64Array.from(r)), V = Array.from({ length: n }, (_, i) => { const r = new Float64Array(n); r[i] = 1; return r; });
+    for (let sweep = 0; sweep < 80; sweep++) {
+      let off = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) off += A[i][j] * A[i][j]; if (off < 1e-20) break;
+      for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
+        if (Math.abs(A[p][q]) < 1e-15) continue;
+        const th = (A[q][q] - A[p][p]) / (2 * A[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+        for (let k = 0; k < n; k++) { const a = A[k][p], b = A[k][q]; A[k][p] = c * a - s * b; A[k][q] = s * a + c * b; }
+        for (let k = 0; k < n; k++) { const a = A[p][k], b = A[q][k]; A[p][k] = c * a - s * b; A[q][k] = s * a + c * b; }
+        for (let k = 0; k < n; k++) { const a = V[k][p], b = V[k][q]; V[k][p] = c * a - s * b; V[k][q] = s * a + c * b; }
+      }
+    }
+    const idx = [...Array(n).keys()].sort((a, b) => A[b][b] - A[a][a]);
+    return { vals: idx.map(i => A[i][i]), vecs: idx.map(i => V.map(r => r[i])) };
+  }
+  function pca(X) { // X: array of rows (already centred or not)
+    const n = X.length, d = X[0].length, mu = new Array(d).fill(0); X.forEach(r => r.forEach((v, j) => { mu[j] += v / n; }));
+    const C = Array.from({ length: d }, () => new Array(d).fill(0));
+    X.forEach(r => { for (let i = 0; i < d; i++) { const a = r[i] - mu[i]; for (let j = i; j < d; j++) C[i][j] += a * (r[j] - mu[j]); } });
+    for (let i = 0; i < d; i++) for (let j = i; j < d; j++) { C[i][j] /= n - 1; C[j][i] = C[i][j]; }
+    const E = jacobi(C); E.vecs = E.vecs.map(v => { const s = v.reduce((a, b) => a + b, 0) >= 0 ? 1 : -1; return v.map(x => s * x); });
+    const scores = X.map(r => E.vecs.map(v => v.reduce((s, w, j) => s + w * (r[j] - mu[j]), 0)));
+    return { mu, vals: E.vals, vecs: E.vecs, scores };
+  }
+  /* ---------- gene-expression-like matrix with hidden blocks ---------- */
+  function genes(seed = 41) {
+    const r = Train.rngFrom(seed), g = normals(r), G = 40, Sm = 24, gm = [], sg = [];
+    for (let i = 0; i < G; i++) gm.push(i < 14 ? 0 : i < 26 ? 1 : i < 34 ? 2 : 3);
+    for (let j = 0; j < Sm; j++) sg.push(j < 9 ? 0 : j < 17 ? 1 : 2);
+    const eff = [[2.2, -1.6, -0.6], [-1.4, 2.0, -0.6], [-0.8, -0.8, 2.4], [0, 0, 0]];
+    const M = []; for (let i = 0; i < G; i++) { const base = 6 + 3 * r(), row = []; for (let j = 0; j < Sm; j++) row.push(base + eff[gm[i]][sg[j]] + 0.7 * g()); M.push(row); }
+    const perm = n => { const p = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const q = Math.floor(r() * (i + 1)); [p[i], p[q]] = [p[q], p[i]]; } return p; };
+    const rp = perm(G), cp = perm(Sm);
+    return { M: rp.map(i => cp.map(j => M[i][j])), gm: rp.map(i => gm[i]), sg: cp.map(j => sg[j]), G, Sm, names: rp.map(i => 'g' + String(i + 1).padStart(2, '0')), snames: cp.map(j => 's' + String(j + 1).padStart(2, '0')) };
+  }
+  // average-linkage hierarchical clustering with correlation distance; returns leaf order and merge tree
+  function hclust(rows) {
+    const n = rows.length, z = rows.map(r => { const m = r.reduce((a, b) => a + b, 0) / r.length, s = Math.sqrt(r.reduce((a, b) => a + (b - m) ** 2, 0)) || 1; return r.map(v => (v - m) / s); });
+    const D = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => 1 - z[i].reduce((s, v, k) => s + v * z[j][k], 0)));
+    let clusters = rows.map((_, i) => ({ id: i, members: [i], h: 0, leaf: true }));
+    const merges = [];
+    while (clusters.length > 1) {
+      let best = [0, 1], bd = Infinity;
+      for (let a = 0; a < clusters.length; a++) for (let b = a + 1; b < clusters.length; b++) { let s = 0; for (const p of clusters[a].members) for (const q of clusters[b].members) s += D[p][q]; const d = s / (clusters[a].members.length * clusters[b].members.length); if (d < bd) { bd = d; best = [a, b]; } }
+      const A = clusters[best[0]], B = clusters[best[1]], C = { left: A, right: B, members: A.members.concat(B.members), h: bd };
+      merges.push(C); clusters = clusters.filter((_, i) => i !== best[0] && i !== best[1]); clusters.push(C);
+    }
+    const order = []; (function walk(c) { if (c.leaf) order.push(c.id); else { walk(c.left); walk(c.right); } })(clusters[0]);
+    return { order, root: clusters[0] };
+  }
+  /* ---------- 8 x 8 images of simple shapes (64 dimensions) ---------- */
+  const SHAPES = ['horizontal bar', 'vertical bar', 'diagonal /', 'diagonal \\', 'ring', 'plus'];
+  let shapes = null;
+  function getShapes() {
+    if (shapes) return shapes;
+    const r = Train.rngFrom(64), g = normals(r), X = [], lab = [];
+    for (let i = 0; i < 600; i++) {
+      const c = i % 6, dx = (r() - 0.5) * 1.2, dy = (r() - 0.5) * 1.2, th = 1.2 + 0.6 * r(), img = new Float32Array(64);
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        const X0 = x - 3.5 - dx, Y0 = y - 3.5 - dy; let d;
+        if (c === 0) d = Math.abs(Y0); else if (c === 1) d = Math.abs(X0); else if (c === 2) d = Math.abs(X0 + Y0) / Math.SQRT2; else if (c === 3) d = Math.abs(X0 - Y0) / Math.SQRT2; else if (c === 4) d = Math.abs(Math.hypot(X0, Y0) - 2.6); else d = Math.min(Math.abs(X0), Math.abs(Y0)) + (Math.max(Math.abs(X0), Math.abs(Y0)) > 3 ? 1.5 : 0);
+        img[y * 8 + x] = clamp(1.2 - d / th, 0, 1) + 0.12 * g();
+      }
+      X.push(img); lab.push(c);
+    }
+    return (shapes = { X, lab, n: 600, d: 64 });
+  }
+  /* ---------- t-SNE (exact, O(n^2) per iteration) ---------- */
+  function tsne(X, perplexity, seed = 7) {
+    const n = X.length, d = X[0].length, D2 = new Float64Array(n * n);
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { let s = 0; for (let k = 0; k < d; k++) { const t = X[i][k] - X[j][k]; s += t * t; } D2[i * n + j] = D2[j * n + i] = s; }
+    const P = new Float64Array(n * n), H = Math.log(perplexity);
+    for (let i = 0; i < n; i++) {
+      let beta = 1, lo = -Infinity, hi = Infinity, row = new Float64Array(n);
+      for (let it = 0; it < 60; it++) {
+        let sum = 0, hs = 0; for (let j = 0; j < n; j++) { if (j === i) { row[j] = 0; continue; } row[j] = Math.exp(-D2[i * n + j] * beta); sum += row[j]; }
+        for (let j = 0; j < n; j++) { row[j] /= sum || 1; if (row[j] > 1e-12) hs -= row[j] * Math.log(row[j]); }
+        if (Math.abs(hs - H) < 1e-4) break;
+        if (hs > H) { lo = beta; beta = hi === Infinity ? beta * 2 : (beta + hi) / 2; } else { hi = beta; beta = lo === -Infinity ? beta / 2 : (beta + lo) / 2; }
+      }
+      for (let j = 0; j < n; j++) P[i * n + j] = row[j];
+    }
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const v = Math.max((P[i * n + j] + P[j * n + i]) / (2 * n), 1e-12); P[i * n + j] = P[j * n + i] = v; }
+    const r = Train.rngFrom(seed), g = normals(r), Y = new Float64Array(2 * n), U = new Float64Array(2 * n), G = new Float64Array(2 * n).fill(1);
+    for (let i = 0; i < 2 * n; i++) Y[i] = 1e-4 * g();
+    let iter = 0;
+    function step(k) {
+      const num = new Float64Array(n * n), grad = new Float64Array(2 * n);
+      for (let s = 0; s < k; s++, iter++) {
+        const ex = iter < 100 ? 12 : 1, mom = iter < 250 ? 0.5 : 0.8; let Z = 0;
+        for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const dx = Y[2 * i] - Y[2 * j], dy = Y[2 * i + 1] - Y[2 * j + 1], q = 1 / (1 + dx * dx + dy * dy); num[i * n + j] = num[j * n + i] = q; Z += 2 * q; }
+        grad.fill(0);
+        for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { if (i === j) continue; const q = num[i * n + j], m = 4 * (ex * P[i * n + j] - q / Z) * q; grad[2 * i] += m * (Y[2 * i] - Y[2 * j]); grad[2 * i + 1] += m * (Y[2 * i + 1] - Y[2 * j + 1]); }
+        let mx = 0, my = 0;
+        for (let i = 0; i < 2 * n; i++) { G[i] = Math.sign(grad[i]) !== Math.sign(U[i]) ? G[i] + 0.2 : Math.max(0.01, G[i] * 0.8); U[i] = mom * U[i] - 200 * G[i] * grad[i]; Y[i] += U[i]; }
+        for (let i = 0; i < n; i++) { mx += Y[2 * i] / n; my += Y[2 * i + 1] / n; } for (let i = 0; i < n; i++) { Y[2 * i] -= mx; Y[2 * i + 1] -= my; }
+      }
+      return Float64Array.from(Y);
+    }
+    return { step, n, get iter() { return iter; } };
+  }
+  // fraction of points whose k nearest neighbours in the 2-D map share their label
+  function knnPurity(Y, lab, k = 10) { const n = lab.length; let ok = 0; for (let i = 0; i < n; i++) { const d = []; for (let j = 0; j < n; j++) if (j !== i) d.push([(Y[2 * i] - Y[2 * j]) ** 2 + (Y[2 * i + 1] - Y[2 * j + 1]) ** 2, j]); d.sort((a, b) => a[0] - b[0]); for (let q = 0; q < k; q++) if (lab[d[q][1]] === lab[i]) ok++; } return ok / (n * k); }
+  /* ---------- distance concentration ---------- */
+  function distances(d, seed = 3, n = 400, nq = 40) {
+    const r = Train.rngFrom(seed + d), P = []; for (let i = 0; i < n; i++) { const p = new Float32Array(d); for (let k = 0; k < d; k++) p[k] = r(); P.push(p); }
+    return distStats(P, nq);
+  }
+  function distStats(P, nq = 40) {
+    const n = P.length, d = P[0].length, all = [], contrast = [];
+    for (let q = 0; q < nq; q++) { let mn = Infinity, mx = 0; for (let i = 0; i < n; i++) { if (i === q) continue; let s = 0; for (let k = 0; k < d; k++) { const t = P[q][k] - P[i][k]; s += t * t; } const v = Math.sqrt(s); all.push(v); mn = Math.min(mn, v); mx = Math.max(mx, v); } contrast.push((mx - mn) / mn); }
+    const mean = all.reduce((a, b) => a + b, 0) / all.length, sd = Math.sqrt(all.reduce((a, b) => a + (b - mean) ** 2, 0) / all.length);
+    // numbers kept in a typed array behind getters: plain double fields were observed to get mixed up between calls in one Chrome build
+    const v = Float64Array.of(mean, sd, contrast.reduce((a, b) => a + b, 0) / nq);
+    return { all, get mean() { return v[0]; }, get sd() { return v[1]; }, get contrast() { return v[2]; } };
+  }
+  return { DIMS, ORIGINS, getCars, ext, norm01, corr, standardized, pca, jacobi, genes, hclust, SHAPES, getShapes, tsne, knnPurity, distances, distStats, normals };
+})();
+/* ============================ Core utilities ============================ */
+const NS = 'http://www.w3.org/2000/svg';
+const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const fmt = (v, d = 2) => {
+  if (!isFinite(v)) return v > 0 ? '∞' : '−∞';
+  const s = (Math.abs(v) < 0.5 * Math.pow(10, -d) ? 0 : v).toFixed(d);
+  return s.replace('-', '−');
+};
+const sci = v => {
+  if (v === 0) return '0';
+  const e = Math.floor(Math.log10(Math.abs(v))), m = v / Math.pow(10, e);
+  if (e >= -2 && e <= 3) return fmt(v, e >= 2 ? 0 : 3 - Math.max(0, e));
+  return `${m.toFixed(2)}×10<sup>${String(e).replace('-', '−')}</sup>`;
+};
+const sciPlain = v => (v === 0 ? '0' : v.toExponential(2));
+
+function S(parent, tag, attrs = {}, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) if (attrs[k] !== undefined && attrs[k] !== null) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+/* math-ish labels: "W_{hh}", "h_t", "x^2", "h_{t−1}" -> tspans with sub/superscripts */
+function setMath(t, str) {
+  while (t.firstChild) t.removeChild(t.firstChild);
+  const re = /([_^])(\{([^}]*)\}|(.))/g;
+  let last = 0, m;
+  const add = (s, kind) => {
+    if (!s) return;
+    const sp = S(t, 'tspan', {}, s);
+    if (kind === '_') { sp.setAttribute('dy', '0.45em'); sp.setAttribute('font-size', '72%'); }
+    if (kind === '^') { sp.setAttribute('dy', '-0.7em'); sp.setAttribute('font-size', '72%'); }
+    if (kind === 'back_') sp.setAttribute('dy', '-0.324em');
+    if (kind === 'back^') sp.setAttribute('dy', '0.5em');
+  };
+  let pendingBack = null;
+  while ((m = re.exec(str))) {
+    const before = str.slice(last, m.index);
+    if (before) { add(before, pendingBack); pendingBack = null; }
+    else if (pendingBack) { add('​', pendingBack); pendingBack = null; }
+    add(m[3] !== undefined ? m[3] : m[4], m[1]);
+    pendingBack = 'back' + m[1];
+    last = re.lastIndex;
+  }
+  const rest = str.slice(last);
+  if (rest) add(rest, pendingBack); else if (pendingBack) add('​', pendingBack);
+  return t;
+}
+function T(parent, x, y, str, cls = 't', attrs = {}) {
+  const t = S(parent, 'text', Object.assign({ x, y, class: cls }, attrs));
+  if (/[_^]/.test(str)) setMath(t, str); else t.textContent = str;
+  return t;
+}
+function arrowDefs(svg, pre) {
+  const defs = S(svg, 'defs');
+  for (const c of ['f', 'm', 'x', 'h', 'y', 'w', 'g', 'c']) {
+    const mk = S(defs, 'marker', { id: `${pre}-ah-${c}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' });
+    S(mk, 'path', { d: 'M0,0.8 L10,5 L0,9.2 z', class: 'f' + c });
+  }
+  return c => `url(#${pre}-ah-${c})`;
+}
+function mulberry(seed) { return Train.rngFrom(seed); }
+function lerpState(a, b, p) {
+  if (typeof b === 'number') return typeof a === 'number' && isFinite(a) && isFinite(b) ? a + (b - a) * p : b;
+  if (Array.isArray(b)) return b.map((v, i) => lerpState(Array.isArray(a) ? a[i] : undefined, v, p));
+  if (b && typeof b === 'object') { const o = {}; for (const k in b) o[k] = lerpState(a ? a[k] : undefined, b[k], p); return o; }
+  return b;
+}
+const toastEl = () => document.getElementById('toast');
+let toastTimer = null;
+function toast(msg) { const t = toastEl(); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1600); }
+function download(name, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* ============================ Step controller ============================ */
+class Stepper {
+  constructor(fig, o) {
+    this.fig = fig; this.o = Object.assign({ dwell: 2200, dur: 750 }, o);
+    this.k = 0; this.playing = false; this.speed = 1; this.raf = null; this.timer = null;
+    this.textEl = fig.querySelector('.steptext');
+    this._buildUI();
+    this.cur = this.o.state(0);
+    this._render();
+  }
+  get n() { return this.o.count(); }
+  _btn(parent, label, aria, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.innerHTML = label; b.setAttribute('aria-label', aria); b.title = aria; b.addEventListener('click', fn); parent.appendChild(b); return b; }
+  _buildUI() {
+    const c = this.fig.querySelector('.ctrl'); c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Animation controls');
+    this.bPrev = this._btn(c, '&#9198;', 'Previous step', () => { this.pause(); this.goTo(this.k - 1); });
+    this.bPlay = this._btn(c, '&#9654;', 'Play', () => this.play());
+    this.bPause = this._btn(c, '&#10073;&#10073;', 'Pause', () => this.pause());
+    this.bNext = this._btn(c, '&#9197;', 'Next step', () => { this.pause(); this.goTo(this.k + 1); });
+    this.bReplay = this._btn(c, '&#8635;', 'Replay from the start', () => this.replay());
+    this.bReset = this._btn(c, 'Reset', 'Reset figure and parameters', () => this.reset());
+    this.ind = document.createElement('span'); this.ind.className = 'ind'; this.ind.setAttribute('aria-live', 'off'); c.appendChild(this.ind);
+    this.slider = document.createElement('input'); this.slider.type = 'range'; this.slider.min = 0; this.slider.step = 1; this.slider.setAttribute('aria-label', 'Step');
+    this.slider.addEventListener('input', () => { const v = +this.slider.value; this.pause(); this.goTo(v, { dur: 260 }); });
+    c.appendChild(this.slider);
+    const lab = document.createElement('label'); lab.textContent = 'Speed ';
+    this.sp = document.createElement('select'); this.sp.setAttribute('aria-label', 'Animation speed');
+    for (const v of [0.5, 1, 1.5, 2, 3]) { const op = document.createElement('option'); op.value = v; op.textContent = v + '×'; if (v === 1) op.selected = true; this.sp.appendChild(op); }
+    this.sp.addEventListener('change', () => { this.speed = +this.sp.value; if (this.playing) this._schedule(); });
+    lab.appendChild(this.sp); c.appendChild(lab);
+    const viz = this.fig.querySelector('.viz');
+    viz.tabIndex = 0;
+    viz.setAttribute('aria-label', (this.fig.querySelector('.fig-head .num') || {}).textContent + ' visualization. Use left and right arrow keys to step, space to play or pause.');
+    this.fig.addEventListener('keydown', e => {
+      const tg = e.target.tagName;
+      if (tg === 'INPUT' || tg === 'SELECT' || tg === 'TEXTAREA') return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); this.pause(); this.goTo(this.k + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); this.pause(); this.goTo(this.k - 1); }
+      else if ((e.key === ' ' || e.key === 'Spacebar') && tg !== 'BUTTON') { e.preventDefault(); this.playing ? this.pause() : this.play(); }
+    });
+  }
+  _ui() {
+    const n = this.n; this.k = clamp(this.k, 0, n - 1);
+    this.slider.max = Math.max(0, n - 1); this.slider.value = this.k;
+    this.ind.textContent = `Step ${this.k + 1} / ${n}`;
+    this.bPrev.disabled = this.k <= 0; this.bNext.disabled = this.k >= n - 1;
+    this.bPlay.setAttribute('aria-pressed', this.playing); this.bPause.setAttribute('aria-pressed', !this.playing);
+    const tx = this.o.text(this.k);
+    if (this.textEl) this.textEl.innerHTML = `<h4><span class="sn">${this.k + 1}/${n}</span>${tx.h}</h4><p>${tx.p}</p>`;
+  }
+  _render() { this.o.draw(this.cur, this.k); this._ui(); }
+  goTo(k, opt = {}) {
+    k = clamp(Math.round(k), 0, this.n - 1);
+    if (this.o.beforeStep) this.o.beforeStep(k);
+    const from = this.cur, to = this.o.state(k);
+    this.k = k; this._ui();
+    if (this.raf) cancelAnimationFrame(this.raf), (this.raf = null);
+    const dur = (opt.dur !== undefined ? opt.dur : this.o.dur) / this.speed;
+    if (REDUCED || opt.animate === false || dur <= 0) { this.cur = to; this.o.draw(to, k); return; }
+    const t0 = performance.now();
+    const tick = now => {
+      const p = clamp((now - t0) / dur, 0, 1);
+      this.cur = p >= 1 ? to : lerpState(from, to, ease(p));
+      this.o.draw(this.cur, k);
+      this.raf = p < 1 ? requestAnimationFrame(tick) : null;
+    };
+    this.raf = requestAnimationFrame(tick);
+  }
+  _schedule() {
+    clearTimeout(this.timer);
+    const wait = (this.o.dur + this.o.dwell) / this.speed;
+    this.timer = setTimeout(() => {
+      if (!this.playing) return;
+      if (this.k >= this.n - 1) { this.pause(); return; }
+      this.goTo(this.k + 1); this._schedule();
+    }, wait);
+  }
+  play() {
+    if (this.playing) return;
+    if (this.k >= this.n - 1) this.goTo(0, { animate: false });
+    this.playing = true; this._ui();
+    if (REDUCED) { this.pause(); this.goTo(this.n - 1, { animate: false }); return; }
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { if (!this.playing) return; if (this.k < this.n - 1) this.goTo(this.k + 1); this._schedule(); }, 250);
+  }
+  pause() { this.playing = false; clearTimeout(this.timer); this.timer = null; this._ui(); }
+  replay() { this.pause(); this.goTo(0, { animate: false }); this.play(); }
+  reset() { this.pause(); if (this.o.onReset) this.o.onReset(); this.cur = this.o.state(0); this.k = 0; this.goTo(0, { animate: false }); }
+  refresh(dur = 220) { this.k = clamp(this.k, 0, this.n - 1); this.goTo(this.k, { dur }); }
+}
+
+/* ============================ Parameters ============================ */
+function bindParams(fig, fmts, onChange) {
+  const P = {}, defaults = {}, inputs = {};
+  const read = inp => inp.type === 'checkbox' ? inp.checked : (inp.type === 'range' || inp.type === 'number') ? parseFloat(inp.value) : inp.value;
+  const show = (key) => {
+    const inp = inputs[key], out = inp.parentElement.querySelector('output');
+    if (out) out.textContent = fmts[key] ? fmts[key](P[key]) : String(P[key]);
+  };
+  fig.querySelectorAll('[data-p]').forEach(inp => {
+    const key = inp.dataset.p; inputs[key] = inp; P[key] = read(inp); defaults[key] = P[key]; show(key);
+    const ev = (inp.type === 'range' || inp.type === 'text') ? 'input' : 'change';
+    inp.addEventListener(ev, () => {
+      let v = read(inp);
+      if (inp.type === 'number') { const mn = +inp.min, mx = +inp.max; if (!isFinite(v)) v = defaults[key]; v = clamp(Math.round(v), mn, mx); inp.value = v; }
+      P[key] = v; show(key); onChange(key);
+    });
+  });
+  return {
+    P,
+    set(key, v) { P[key] = v; const inp = inputs[key]; if (inp.type === 'checkbox') inp.checked = v; else inp.value = v; show(key); },
+    reset() { for (const k in defaults) this.set(k, defaults[k]); }
+  };
+}
+
+/* ============================ Export & toolbar ============================ */
+const STYLE_PROPS = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'dominant-baseline', 'visibility', 'display', 'paint-order', 'stroke-linejoin', 'image-rendering'];
+function serializeSVG(svg) {
+  const clone = svg.cloneNode(true);
+  const src = svg.querySelectorAll('*'), dst = clone.querySelectorAll('*');
+  src.forEach((n, i) => {
+    const cs = getComputedStyle(n); let st = '';
+    for (const p of STYLE_PROPS) { const v = cs.getPropertyValue(p); if (v) st += `${p}:${v};`; }
+    dst[i].setAttribute('style', st); dst[i].removeAttribute('class');
+  });
+  const vb = svg.viewBox.baseVal;
+  clone.setAttribute('xmlns', NS); clone.setAttribute('width', vb.width); clone.setAttribute('height', vb.height);
+  const bg = document.createElementNS(NS, 'rect');
+  bg.setAttribute('x', vb.x - 10); bg.setAttribute('y', vb.y - 10); bg.setAttribute('width', vb.width + 20); bg.setAttribute('height', vb.height + 20);
+  bg.setAttribute('fill', getComputedStyle(document.body).backgroundColor);
+  clone.insertBefore(bg, clone.firstChild);
+  clone.setAttribute('viewBox', `${vb.x - 10} ${vb.y - 10} ${vb.width + 20} ${vb.height + 20}`);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+}
+function exportPNG(svg, name) {
+  const str = serializeSVG(svg), vb = svg.viewBox.baseVal, scale = 2;
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement('canvas'); cv.width = (vb.width + 20) * scale; cv.height = (vb.height + 20) * scale;
+    const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, cv.width, cv.height);
+    cv.toBlob(b => { if (b) download(name, b); else toast('PNG export failed'); }, 'image/png');
+  };
+  img.onerror = () => toast('PNG export failed in this browser');
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(str);
+}
+const CSV = {};
+function initToolbars() {
+  document.querySelectorAll('figure.fig').forEach(fig => {
+    const tools = fig.querySelector('.tools'), id = fig.id, svg = fig.querySelector('.viz svg');
+    const mk = (label, aria, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = label; b.title = aria; b.setAttribute('aria-label', aria); b.addEventListener('click', fn); tools.appendChild(b); };
+    if (document.fullscreenEnabled) mk('⛶ Full screen', 'Toggle full-screen view of this figure', () => { if (document.fullscreenElement) document.exitFullscreen(); else fig.requestFullscreen().catch(() => toast('Full screen not available')); });
+    mk('SVG', 'Download this figure as SVG', () => download(`multidim-${id}.svg`, new Blob([serializeSVG(svg)], { type: 'image/svg+xml' })));
+    mk('PNG', 'Download this figure as PNG', () => exportPNG(svg, `multidim-${id}.png`));
+    if (CSV[id]) mk('CSV', 'Download the simulation data as CSV', () => download(`multidim-${id}-data.csv`, new Blob([CSV[id]()], { type: 'text/csv' })));
+  });
+}
+
+/* ============================ Page chrome ============================ */
+function initChrome() {
+  // theme
+  const btn = document.getElementById('themeBtn'), root = document.documentElement;
+  let saved = null; try { saved = localStorage.getItem('rnn-theme'); } catch (e) {}
+  const apply = th => { root.dataset.theme = th; btn.setAttribute('aria-pressed', th === 'dark'); btn.textContent = th === 'dark' ? '◑ Light' : '◐ Dark'; };
+  apply(saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  btn.addEventListener('click', () => { const th = root.dataset.theme === 'dark' ? 'light' : 'dark'; apply(th); try { localStorage.setItem('rnn-theme', th); } catch (e) {} });
+  document.getElementById('printBtn').addEventListener('click', () => window.print());
+  // toc
+  const heads = [...document.querySelectorAll('main h2[id]')].filter(h => h.id !== 'abs-h');
+  for (const ol of [document.getElementById('tocSide'), document.getElementById('tocInline')]) {
+    const add = (id, label) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = '#' + id; a.textContent = label; a.dataset.t = id; li.appendChild(a); ol.appendChild(li); };
+    add('abstract', 'Abstract');
+    heads.forEach(h => add(h.id, h.textContent.replace(/^(\d+)/, '$1 ')));
+  }
+  const links = [...document.querySelectorAll('nav.toc a')], prog = document.getElementById('progress'), side = document.querySelector('.toc-side'), hero = document.querySelector('header.hero');
+  let ticking = false;
+  const onScroll = () => {
+    ticking = false;
+    const de = document.documentElement, max = de.scrollHeight - de.clientHeight, f = max > 0 ? de.scrollTop / max : 0;
+    prog.style.width = (f * 100).toFixed(2) + '%'; prog.setAttribute('aria-valuenow', Math.round(f * 100));
+    let cur = 'abstract';
+    for (const h of heads) if (h.getBoundingClientRect().top < 120) cur = h.id;
+    links.forEach(a => a.classList.toggle('active', a.dataset.t === cur));
+    side.classList.toggle('show', hero.getBoundingClientRect().bottom < 90);
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
+  // copyable equations
+  document.querySelectorAll('.eq[data-tex]').forEach(eq => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'copy'; b.textContent = 'copy TeX'; b.setAttribute('aria-label', 'Copy equation as LaTeX');
+    b.addEventListener('click', () => {
+      const tex = eq.dataset.tex;
+      const done = () => toast('LaTeX copied to clipboard');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(tex).then(done, () => fallback());
+      else fallback();
+      function fallback() { const ta = document.createElement('textarea'); ta.value = tex; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Copy failed'); } ta.remove(); }
+    });
+    eq.appendChild(b);
+    eq.setAttribute('role', 'math'); eq.setAttribute('aria-label', eq.textContent.replace('copy TeX', '').trim());
+  });
+}
+/* ============================ Plot helpers ============================ */
+let CLIPN = 0;
+function plotAxes(g, o) {
+  const px = v => o.x0 + (v - o.xr[0]) / (o.xr[1] - o.xr[0]) * o.w, py = v => o.y0 + o.h - (v - o.yr[0]) / (o.yr[1] - o.yr[0]) * o.h;
+  (o.xt || []).forEach(v => { S(g, 'line', { x1: px(v), x2: px(v), y1: o.y0, y2: o.y0 + o.h, class: 'grid' }); T(g, px(v), o.y0 + o.h + 17, (o.xf || String)(v), 'tm ts', { 'text-anchor': 'middle' }); });
+  (o.yt || []).forEach(v => { S(g, 'line', { x1: o.x0, x2: o.x0 + o.w, y1: py(v), y2: py(v), class: 'grid' }); T(g, o.x0 - 7, py(v) + 4, (o.yf || String)(v), 'tm ts', { 'text-anchor': 'end' }); });
+  S(g, 'rect', { x: o.x0, y: o.y0, width: o.w, height: o.h, class: 'nofill sm' });
+  if (o.xl) T(g, o.x0 + o.w, o.y0 + o.h + 36, o.xl, 'tm ts', { 'text-anchor': 'end' });
+  if (o.yl) T(g, o.x0, o.y0 - 10, o.yl, 'tm ts');
+  const id = 'clp' + (++CLIPN), defs = S(g, 'defs'), cp = S(defs, 'clipPath', { id }); S(cp, 'rect', { x: o.x0, y: o.y0, width: o.w, height: o.h });
+  return { px, py, clip: `url(#${id})`, inv: (X, Y) => [o.xr[0] + (X - o.x0) / o.w * (o.xr[1] - o.xr[0]), o.yr[0] + (o.y0 + o.h - Y) / o.h * (o.yr[1] - o.yr[0])], o };
+}
+function svgPt(svg, e) { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+function curvePath(f, px, py, x0, x1, n = 160) { let d = ''; for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = f(x); if (!isFinite(y)) continue; d += (d ? 'L' : 'M') + px(x).toFixed(1) + ',' + clamp(py(y), -4000, 4000).toFixed(1); } return d; }
+function clearG(g) { while (g.firstChild) g.removeChild(g.firstChild); }
+function dragify(el, svg, onMove, onEnd) {
+  el.style.cursor = 'grab'; el.style.touchAction = 'none';
+  let on = false;
+  el.addEventListener('pointerdown', e => { on = true; el.setPointerCapture(e.pointerId); e.preventDefault(); });
+  el.addEventListener('pointermove', e => { if (!on) return; const p = svgPt(svg, e); onMove(p.x, p.y); });
+  const end = () => { if (on && onEnd) onEnd(); on = false; };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+/* ---------- pixel images drawn through a canvas into an SVG <image> ---------- */
+const PAL = { orange: [232, 122, 20], blue: [45, 110, 225], green: [30, 160, 95], red: [215, 50, 70], purple: [135, 85, 205], yellow: [240, 190, 40], teal: [20, 160, 170], pink: [220, 90, 170], grey: [140, 140, 140] };
+const PAL_LIST = [PAL.orange, PAL.blue, PAL.green, PAL.red, PAL.purple, PAL.yellow, PAL.teal, PAL.pink, [120, 170, 60], [200, 120, 80], [90, 90, 200], [180, 60, 120]];
+const rgbStr = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+function pixImage(parent, x, y, w, h) {
+  const im = S(parent, 'image', { x, y, width: w, height: h, preserveAspectRatio: 'none', style: 'image-rendering:pixelated' });
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d');
+  return {
+    el: im,
+    set(W, H, fn) {
+      cv.width = W; cv.height = H; const d = cx.createImageData(W, H);
+      for (let i = 0; i < W * H; i++) { const c = fn(i); if (!c) continue; d.data[i * 4] = c[0]; d.data[i * 4 + 1] = c[1]; d.data[i * 4 + 2] = c[2]; d.data[i * 4 + 3] = c.length > 3 ? c[3] : 255; }
+      cx.putImageData(d, 0, 0); im.setAttribute('href', cv.toDataURL());
+    },
+    show(on) { im.setAttribute('display', on ? null : 'none'); }
+  };
+}
+const grayC = v => { const g = Math.max(0, Math.min(255, Math.round(v))); return [g, g, g]; };
+function panelTitle(svg, x, y, t) { return T(svg, x, y, t, 't', { 'font-weight': 700, 'font-size': 14 }); }
+/* ============================ Helpers for multidimensional figures ============================ */
+const ORIG = [PAL.blue, PAL.orange, PAL.green];
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+const DIM = k => MD.DIMS.find(d => d.k === k);
+const dfmt = (k, v) => (k === 'year' || k === 'cyl' ? String(Math.round(v)) : fmt(v, DIM(k).f));
+const ifmt = n => Math.round(n).toLocaleString('en-US');
+/* panel lines and wrapped text */
+function panelLines(g, x, y, rows, lh = 19) { rows.forEach((r, i) => { if (!r) return; const t = T(g, x, y + i * lh, r[0], r[1] || 't ts'); if (r[2]) t.setAttribute('font-weight', r[2]); if (r[3]) t.setAttribute('fill', r[3]); }); }
+function wrapText(g, x, y, str, maxChars, cls = 't ts', lh = 17) { const words = str.split(' '); let line = '', k = 0; for (const w of words) { if ((line + ' ' + w).trim().length > maxChars) { T(g, x, y + k * lh, line.trim(), cls); k++; line = w; } else line += ' ' + w; } if (line.trim()) { T(g, x, y + k * lh, line.trim(), cls); k++; } return k; }
+function originLegend(g, x, y, vert) { MD.ORIGINS.forEach((o, i) => { const dx = vert ? 0 : i * 100, dy = vert ? i * 18 : 0; S(g, 'circle', { cx: x + 6 + dx, cy: y - 4 + dy, r: 5, fill: rgbStr(ORIG[i]) }); T(g, x + 16 + dx, y + dy, o, 'tm ts'); }); }
+function colorbar(g, x, y, w, h, fn, o = {}) { const n = 64, dw = w / n; for (let i = 0; i < n; i++) S(g, 'rect', { x: x + i * dw, y, width: dw + 0.6, height: h, fill: rgbStr(fn((i + 0.5) / n)) }); S(g, 'rect', { x, y, width: w, height: h, class: 'nofill sm' }); (o.ticks || []).forEach(([t, lab]) => T(g, x + t * w, y + h + 15, lab, 'tm ts', { 'text-anchor': t === 0 ? 'start' : t === 1 ? 'end' : 'middle' })); if (o.label) T(g, x, y - 6, o.label, 'tm ts'); }
+/* ============================ Figure 1: from one scatterplot to a scatterplot matrix with brushing ============================ */
+function initFig1() {
+  const fig = document.getElementById('fig1'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  const C = MD.getCars(), KS = ['mpg', 'hp', 'weight', 'accel', 'year'], NK = KS.length;
+  const X0 = 50, Y0 = 30, CS = 82, GAP = 5;
+  let st = null, user = null, drag = null;
+  const PRE = [null, null, null, { a: 'weight', b: 'mpg', x: [1900, Infinity], y: [-Infinity, Infinity] }, { a: 'accel', b: 'hp', x: [-Infinity, 12], y: [-Infinity, Infinity] }, null];
+  const sel = k => user || PRE[k];
+  const inSel = (c, s) => s && c[s.a] >= s.x[0] && c[s.a] <= s.x[1] && c[s.b] >= s.y[0] && c[s.b] <= s.y[1];
+  const scale = (k, lo, hi) => { const [a, b] = MD.ext(k), p = 0.06 * (b - a); return v => lo + (v - a + p) / (b - a + 2 * p) * (hi - lo); };
+  const inv = (k, lo, hi) => { const [a, b] = MD.ext(k), p = 0.06 * (b - a); return q => a - p + (q - lo) / (hi - lo) * (b - a + 2 * p); };
+  function state(k) { return { k }; }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const SL = sel(k), any = !!SL;
+    if (k <= 1) {
+      const sx = scale('weight', X0 + 40, X0 + 440), sy = scale('mpg', Y0 + 400, Y0 + 10);
+      const A = plotAxes(g, { x0: X0 + 40, y0: Y0 + 10, w: 400, h: 390, xr: [inv('weight', X0 + 40, X0 + 440)(X0 + 40), inv('weight', X0 + 40, X0 + 440)(X0 + 440)], yr: [inv('mpg', Y0 + 400, Y0 + 10)(Y0 + 400), inv('mpg', Y0 + 400, Y0 + 10)(Y0 + 10)], xt: [1000, 1500, 2000, 2500], yt: [10, 20, 30, 40], xl: 'weight (kg)', yl: 'fuel economy (mpg)' });
+      void A;
+      C.slice().sort((p, q) => q.hp - p.hp).forEach(c => S(g, 'circle', { cx: sx(c.weight), cy: sy(c.mpg), r: k === 1 ? 2 + 7 * MD.norm01(c, 'hp') : 3.2, fill: k === 1 ? rgbStr(ORIG[c.origin]) : 'var(--fg)', 'fill-opacity': k === 1 ? 0.6 : 0.7, stroke: k === 1 ? 'var(--bg)' : 'none', 'stroke-width': 0.6 }));
+      T(g, X0, 18, k === 0 ? '2 dimensions: position' : '4 dimensions: position + colour (origin) + size (horsepower)', 't', { 'font-weight': 700 });
+      if (k === 1) { originLegend(panel, 520, 60); [60, 120, 200].forEach((h, i) => { const r = 2 + 7 * (h - 48) / (202 - 48); S(panel, 'circle', { cx: 530 + i * 70, cy: 100, r, fill: 'none', stroke: 'var(--fg)' }); T(panel, 545 + i * 70, 104, h + ' hp', 'tm ts'); }); }
+    } else {
+      for (let i = 0; i < NK; i++) for (let j = 0; j < NK; j++) {
+        const x0 = X0 + j * (CS + GAP), y0 = Y0 + i * (CS + GAP), kx = KS[j], ky = KS[i];
+        S(g, 'rect', { x: x0, y: y0, width: CS, height: CS, class: 'fp', 'data-cell': i * NK + j });
+        if (i === j) {
+          const [a, b] = MD.ext(kx), nb = 12, h = new Array(nb).fill(0), hs = new Array(nb).fill(0); C.forEach(c => { const q = Math.min(nb - 1, Math.floor((c[kx] - a) / (b - a) * nb)); h[q]++; if (inSel(c, SL)) hs[q]++; });
+          const mh = Math.max(...h); h.forEach((v, q) => { S(g, 'rect', { x: x0 + 4 + q * (CS - 8) / nb, y: y0 + CS - 4 - (CS - 30) * v / mh, width: (CS - 8) / nb - 1, height: (CS - 30) * v / mh, fill: 'var(--faint)' }); if (hs[q]) S(g, 'rect', { x: x0 + 4 + q * (CS - 8) / nb, y: y0 + CS - 4 - (CS - 30) * hs[q] / mh, width: (CS - 8) / nb - 1, height: (CS - 30) * hs[q] / mh, fill: 'var(--c-h)' }); });
+          T(g, x0 + CS / 2, y0 + 16, DIM(kx).name, 'tm ts', { 'text-anchor': 'middle', 'font-weight': 700 });
+          continue;
+        }
+        const sx = scale(kx, x0 + 3, x0 + CS - 3), sy = scale(ky, y0 + CS - 3, y0 + 3);
+        C.forEach(c => { const on = inSel(c, SL); if (any && on) return; S(g, 'circle', { cx: sx(c[kx]), cy: sy(c[ky]), r: 1.7, fill: any ? 'var(--faint)' : rgbStr(ORIG[c.origin]), 'pointer-events': 'none' }); });
+        if (any) C.forEach(c => { if (inSel(c, SL)) S(g, 'circle', { cx: sx(c[kx]), cy: sy(c[ky]), r: 2, fill: 'var(--c-h)', 'pointer-events': 'none' }); });
+        if (SL && SL.a === kx && SL.b === ky) { const X1 = sx(Math.max(SL.x[0], MD.ext(kx)[0])), X2 = sx(Math.min(SL.x[1], MD.ext(kx)[1])), Y1 = sy(Math.min(SL.y[1], MD.ext(ky)[1])), Y2 = sy(Math.max(SL.y[0], MD.ext(ky)[0])); S(g, 'rect', { x: Math.min(X1, X2), y: Math.min(Y1, Y2), width: Math.abs(X2 - X1), height: Math.abs(Y2 - Y1), fill: 'var(--c-h)', 'fill-opacity': 0.12, stroke: 'var(--c-h)', 'stroke-width': 1.5, 'pointer-events': 'none' }); }
+      }
+      T(g, X0, 18, `scatterplot matrix of ${NK} attributes: ${NK * (NK - 1) / 2} distinct pairs`, 't', { 'font-weight': 700 });
+      if (!any) originLegend(panel, 520, 60);
+    }
+    // selection summary
+    if (any && k >= 2) {
+      const S0 = C.filter(c => inSel(c, SL)); T(panel, 520, 50, `Selected: ${S0.length} of ${C.length} cars`, 't', { 'font-weight': 700, fill: 'var(--c-h)' });
+      ['mpg', 'cyl', 'disp', 'hp', 'weight', 'accel', 'year'].forEach((kk, i) => { const y = 80 + i * 30, all = C.reduce((a, c) => a + MD.norm01(c, kk), 0) / C.length, ss = S0.length ? S0.reduce((a, c) => a + MD.norm01(c, kk), 0) / S0.length : 0, ma = C.reduce((a, c) => a + c[kk], 0) / C.length, ms = S0.length ? S0.reduce((a, c) => a + c[kk], 0) / S0.length : NaN; T(panel, 520, y + 4, DIM(kk).name, 'tm ts'); S(panel, 'rect', { x: 640, y: y - 8, width: 180, height: 12, class: 'fp' }); S(panel, 'line', { x1: 640 + 180 * all, x2: 640 + 180 * all, y1: y - 11, y2: y + 7, stroke: 'var(--fg)', 'stroke-width': 2 }); if (S0.length) S(panel, 'circle', { cx: 640 + 180 * ss, cy: y - 2, r: 5, fill: 'var(--c-h)' }); T(panel, 830, y + 4, `${S0.length ? dfmt(kk, ms) : '–'} vs ${dfmt(kk, ma)}`, 'tm ts'); });
+      T(panel, 520, 300, 'Dot: mean of the selection; line: mean of all cars.', 'tm ts');
+      const cnt = [0, 0, 0]; S0.forEach(c => cnt[c.origin]++); T(panel, 520, 330, `origins: ${MD.ORIGINS.map((o, i) => `${o} ${cnt[i]}`).join(', ')}`, 'tm ts');
+    }
+    if (k === 5 && !user) T(panel, 520, 120, 'Drag a rectangle in any off-diagonal panel.', 't ts');
+  }
+  function text(k) {
+    const SL = sel(k), SS = SL ? C.filter(c => inSel(c, SL)) : [], n = SS.length, mean = (a, kk) => a.reduce((q, c) => q + c[kk], 0) / Math.max(1, a.length);
+    const cnt = [0, 1, 2].map(o => SS.filter(c => c.origin === o).length), top = cnt.indexOf(Math.max(...cnt));
+    const prof = { hp: `mean ${fmt(mean(SS, 'hp'), 0)} hp vs ${fmt(mean(C, 'hp'), 0)} for all cars`, accel: `${fmt(mean(SS, 'accel'), 1)} s vs ${fmt(mean(C, 'accel'), 1)} s`, dom: `${cnt[top]} of the ${n} come from ${MD.ORIGINS[top]}` };
+    if (user) return { h: 'Your selection', p: `${n} cars are inside your brush. They are highlighted in every panel and in the diagonal histograms, and the panel on the right compares their averages with all cars. Drag again to replace the brush.` };
+    return ([
+      { h: 'Two of seven attributes', p: 'A synthetic catalogue of 300 cars with seven numeric attributes and a region of origin. A scatterplot shows two attributes at once: heavier cars use more fuel (fewer miles per gallon). The other attributes are invisible.' },
+      { h: 'Adding retinal variables', p: 'Colour (region) and size (horsepower) add two more attributes to the same plot. This works for one or two extra attributes, but each added variable makes the plot harder to read, and size competes with the position of the points.' },
+      { h: 'The scatterplot matrix', p: `A <b>scatterplot matrix</b> (SPLOM) shows every pair of attributes in a grid, with a histogram of each attribute on the diagonal. Each pair appears twice, mirrored. With d attributes there are d(d − 1)/2 pairs, so the matrix grows quickly: ${NK} attributes give ${NK * (NK - 1) / 2} pairs; 20 would give 190.` },
+      { h: 'Brushing heavy cars', p: `<b>Brushing</b> links the panels: selecting points in one panel highlights the same records everywhere (Becker &amp; Cleveland, 1987). Here the ${n} cars heavier than 1,900 kg are selected in the weight–mpg panel. The other panels show that they have more horsepower (${prof.hp}), reach 100 km/h sooner (${prof.accel}) and that ${prof.dom}.` },
+      { h: 'Brushing quick cars', p: `Now the ${n} cars that reach 100 km/h in 12 s or less are brushed in the acceleration–horsepower panel: ${prof.dom}, and they average ${fmt(mean(SS, 'weight'), 0)} kg against ${fmt(mean(C, 'weight'), 0)} kg for all cars. Brushing turns the matrix into a tool for questions such as “what else is true of these records?”, which no single panel can answer.` },
+      { h: 'Your turn', p: 'Drag a rectangle in any off-diagonal panel to brush the records inside it.' }
+    ])[k];
+  }
+  // brushing
+  const cellAt = p => { const j = Math.floor((p.x - X0) / (CS + GAP)), i = Math.floor((p.y - Y0) / (CS + GAP)); if (i < 0 || j < 0 || i >= NK || j >= NK || i === j) return null; const x0 = X0 + j * (CS + GAP), y0 = Y0 + i * (CS + GAP); if (p.x > x0 + CS || p.y > y0 + CS) return null; return { i, j, x0, y0 }; };
+  svg.addEventListener('pointerdown', e => { if (st.k < 2) return; const p = svgPt(svg, e), c = cellAt(p); if (!c) return; st.pause(); drag = { c, p0: p }; svg.setPointerCapture(e.pointerId); });
+  svg.addEventListener('pointermove', e => { if (!drag) return; const p = svgPt(svg, e), c = drag.c, kx = KS[c.j], ky = KS[c.i], ix = inv(kx, c.x0 + 3, c.x0 + CS - 3), iy = inv(ky, c.y0 + CS - 3, c.y0 + 3); const xa = ix(drag.p0.x), xb = ix(clamp(p.x, c.x0, c.x0 + CS)), ya = iy(drag.p0.y), yb = iy(clamp(p.y, c.y0, c.y0 + CS)); user = { a: kx, b: ky, x: [Math.min(xa, xb), Math.max(xa, xb)], y: [Math.min(ya, yb), Math.max(ya, yb)] }; st.refresh(0); });
+  svg.addEventListener('pointerup', () => { drag = null; });
+  CSV.fig1 = () => { const SL = sel(st.k); return 'id,origin,' + MD.DIMS.map(d => d.k).join(',') + ',selected\n' + C.map(c => `${c.name},${MD.ORIGINS[c.origin]},` + MD.DIMS.map(d => dfmt(d.k, c[d.k])).join(',') + `,${inSel(c, SL) ? 1 : 0}`).join('\n') + '\n'; };
+  st = new Stepper(fig, { count: () => 6, state, draw, text, dwell: 4200, dur: 0, beforeStep: kk => { if (st && kk !== st.k) user = null; }, onReset: () => { user = null; } });
+  return st;
+}
+/* ============================ Figure 2: parallel coordinates ============================ */
+function initFig2() {
+  const fig = document.getElementById('fig2'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  const C = MD.getCars(), KS = MD.DIMS.map(d => d.k), AX0 = 70, AXW = 95, YT = 70, YB = 360;
+  let st = null, user = null, drag = null;
+  const prm = bindParams(fig, {}, () => st.refresh(0));
+  // greedy order: chain attributes by the strongest absolute correlation; flip to make neighbours positive
+  const corrOrder = (() => {
+    let best = [0, 1], bv = -1; KS.forEach((a, i) => KS.forEach((b, j) => { if (j > i && Math.abs(MD.corr(a, b)) > bv) { bv = Math.abs(MD.corr(a, b)); best = [i, j]; } }));
+    let chain = best.map(i => KS[i]);
+    while (chain.length < KS.length) { let cand = null, cv = -1, end = 0; KS.forEach(k => { if (chain.includes(k)) return; [0, 1].forEach(e => { const v = Math.abs(MD.corr(k, e ? chain[chain.length - 1] : chain[0])); if (v > cv) { cv = v; cand = k; end = e; } }); }); if (end) chain.push(cand); else chain.unshift(cand); }
+    const flip = { [chain[0]]: false }; for (let i = 1; i < chain.length; i++) { const r = MD.corr(chain[i - 1], chain[i]); flip[chain[i]] = (r < 0) !== flip[chain[i - 1]]; }
+    return { chain, flip };
+  })();
+  const PRE = [null, {}, { mpg: [30, Infinity] }, { cyl: [8, 8] }, {}, {}];
+  const layout = k => (k === 4 || (k === 5 && prm.P.order === 'corr') ? { order: corrOrder.chain, flip: corrOrder.flip } : { order: KS, flip: {} });
+  const brushes = k => user || PRE[k] || {};
+  const yOf = (key, v, flip) => { const [a, b] = MD.ext(key); let t = (v - a) / (b - a); if (flip) t = 1 - t; return YB - t * (YB - YT); };
+  const vOf = (key, y, flip) => { const [a, b] = MD.ext(key); let t = (YB - y) / (YB - YT); if (flip) t = 1 - t; return a + t * (b - a); };
+  const pass = (c, B) => Object.keys(B).every(k => c[k] >= B[k][0] - 1e-9 && c[k] <= B[k][1] + 1e-9);
+  function primer() {
+    const r = Train.rngFrom(5), gg = MD.normals(r);
+    [[0.95, 'r ≈ +0.95'], [0, 'r ≈ 0'], [-0.95, 'r ≈ −0.95']].forEach(([rho, lab], p) => {
+      const ox = 30 + p * 310, pts = []; for (let i = 0; i < 40; i++) { const a = gg(), b = rho * a + Math.sqrt(1 - rho * rho) * gg(); pts.push([a, b]); }
+      const sx = v => ox + 60 + v * 22, sy = v => 210 - v * 22;
+      S(g, 'rect', { x: ox, y: 120, width: 120, height: 180, class: 'fp' }); pts.forEach(([a, b]) => S(g, 'circle', { cx: sx(a), cy: sy(b), r: 2.6, fill: 'var(--fg)' }));
+      T(g, ox + 60, 110, 'scatterplot', 'tm ts', { 'text-anchor': 'middle' });
+      const xa = ox + 150, xb = ox + 270; S(g, 'line', { x1: xa, x2: xa, y1: 120, y2: 300, class: 'lnm' }); S(g, 'line', { x1: xb, x2: xb, y1: 120, y2: 300, class: 'lnm' });
+      pts.forEach(([a, b]) => S(g, 'line', { x1: xa, x2: xb, y1: sy(a), y2: sy(b), stroke: 'var(--c-x)', 'stroke-opacity': 0.55 }));
+      T(g, xa, 316, 'x', 'tm ts', { 'text-anchor': 'middle' }); T(g, xb, 316, 'y', 'tm ts', { 'text-anchor': 'middle' }); T(g, (xa + xb) / 2, 110, 'parallel coordinates', 'tm ts', { 'text-anchor': 'middle' });
+      T(g, ox + 135, 350, lab, 't', { 'text-anchor': 'middle', 'font-weight': 700 });
+    });
+    T(g, 30, 30, 'The same 40 points as a scatterplot and as two parallel axes', 't', { 'font-weight': 700 });
+  }
+  function state(k) { return { k }; }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) return primer();
+    const L = layout(k), B = brushes(k), active = Object.keys(B).length > 0, X = i => AX0 + i * AXW;
+    const line = c => L.order.map((key, i) => `${i ? 'L' : 'M'}${X(i)},${yOf(key, c[key], L.flip[key]).toFixed(1)}`).join('');
+    C.forEach(c => { if (active && pass(c, B)) return; S(g, 'path', { d: line(c), fill: 'none', stroke: active ? 'var(--faint)' : rgbStr(ORIG[c.origin]), 'stroke-opacity': active ? 0.5 : 0.4, 'stroke-width': 1 }); });
+    if (active) C.forEach(c => { if (pass(c, B)) S(g, 'path', { d: line(c), fill: 'none', stroke: 'var(--c-h)', 'stroke-opacity': 0.75, 'stroke-width': 1.3 }); });
+    L.order.forEach((key, i) => {
+      const x = X(i), fl = L.flip[key], [a, b] = MD.ext(key);
+      S(g, 'line', { x1: x, x2: x, y1: YT, y2: YB, stroke: 'var(--fg)', 'stroke-width': 1.5 });
+      S(g, 'rect', { x: x - 12, y: YT, width: 24, height: YB - YT, fill: 'transparent', style: 'cursor:ns-resize', 'data-axis': key });
+      T(g, x, YT - 26, DIM(key).name, 'tm ts', { 'text-anchor': 'middle', 'font-weight': 700 }); if (fl) T(g, x, YT - 12, '(flipped)', 'tm ts', { 'text-anchor': 'middle', fill: 'var(--c-h)' });
+      T(g, x + 5, fl ? YB + 14 : YT - 2, dfmt(key, b), 'tm ts'); T(g, x + 5, fl ? YT - 2 : YB + 14, dfmt(key, a), 'tm ts');
+      if (B[key]) { const y1 = yOf(key, Math.min(Math.max(B[key][0], a), b), fl), y2 = yOf(key, Math.max(Math.min(B[key][1], b), a), fl); S(g, 'rect', { x: x - 7, y: Math.min(y1, y2) - 2, width: 14, height: Math.abs(y2 - y1) + 4, fill: 'var(--c-h)', 'fill-opacity': 0.35, stroke: 'var(--c-h)', 'pointer-events': 'none' }); }
+      if (i > 0) { const r = MD.corr(L.order[i - 1], key) * (L.flip[key] !== L.flip[L.order[i - 1]] ? -1 : 1); T(g, x - AXW / 2, YB + 34, `r = ${fmt(r, 2)}`, 'tm ts', { 'text-anchor': 'middle', fill: r < 0 ? 'var(--c-h)' : 'var(--muted)' }); }
+    });
+    T(g, 30, 22, `${C.length} cars on ${KS.length} parallel axes${k === 4 || (k === 5 && prm.P.order === 'corr') ? ' (reordered by correlation)' : ''}`, 't', { 'font-weight': 700 });
+    const n = active ? C.filter(c => pass(c, B)).length : C.length;
+    panelLines(panel, 730, 60, [[active ? `Selected: ${n} cars` : 'All cars', 't', 700, active ? 'var(--c-h)' : null], ...(active ? Object.keys(B).map(kk => [`${DIM(kk).name}: ${dfmt(kk, Math.max(B[kk][0], MD.ext(kk)[0]))} – ${dfmt(kk, Math.min(B[kk][1], MD.ext(kk)[1]))}`, 'tm ts']) : [])], 20);
+    if (!active) originLegend(panel, 700, 110, true);
+    T(panel, 730, 380, 'r under each gap: correlation', 'tm ts'); T(panel, 730, 396, 'of the neighbouring axes as drawn', 'tm ts');
+    if (k === 5) wrapText(panel, 730, 200, 'Drag along an axis to brush a range; brushes on several axes combine. Double-click an axis to clear its brush.', 28, 'tm ts');
+  }
+  function text(k) {
+    const B = brushes(k), SS = C.filter(c => pass(c, B)), n = SS.length, mean = (a, kk) => a.reduce((q, c) => q + c[kk], 0) / Math.max(1, a.length), c4 = SS.filter(c => c.cyl === 4).length;
+    if (user) return { h: 'Your brushes', p: `${n} cars pass all brushes. Multi-axis brushing in parallel coordinates is a direct way to ask “which records satisfy these ranges, and what are they like on the other attributes?”.` };
+    return ([
+      { h: 'Points become lines', p: 'In <b>parallel coordinates</b> (Inselberg, 1985) every attribute gets a vertical axis and every record becomes a polyline crossing each axis at its value. Correlation becomes a line pattern: positive correlation gives nearly parallel segments, negative correlation makes the segments cross near a common point between the axes, and no correlation gives a tangle.' },
+      { h: 'Seven attributes at once', p: 'All 300 cars on seven axes, coloured by region. Between fuel economy and cylinders the lines cross (negative correlation); between displacement, horsepower and weight they run parallel (positive). Unlike a scatterplot matrix, the space needed grows only linearly with the number of attributes, but only neighbouring axes can be compared directly.' },
+      { h: 'Brush: economical cars', p: `Brushing an axis selects a range. The ${n} cars with at least 30 mpg are highlighted: ${c4} of them have 4 cylinders, they average ${fmt(mean(SS, 'hp'), 0)} hp and ${fmt(mean(SS, 'weight'), 0)} kg (all cars: ${fmt(mean(C, 'hp'), 0)} hp, ${fmt(mean(C, 'weight'), 0)} kg), and they are newer on average (${fmt(mean(SS, 'year'), 1)} vs ${fmt(mean(C, 'year'), 1)}). Following the orange band across the axes reads like a profile.` },
+      { h: 'Brush: eight cylinders', p: `The ${n} eight-cylinder cars occupy the opposite end on almost every axis. The year axis is less clear-cut (mean ${fmt(mean(SS, 'year'), 1)} vs ${fmt(mean(C, 'year'), 1)} for all): engine size and model year are only weakly related in this data set (r = ${fmt(MD.corr('cyl', 'year'), 2)}).` },
+      { h: 'Axis order matters', p: 'With d axes there are many possible orders, and each shows only d − 1 of the d(d − 1)/2 pairs. Here the axes are reordered so that the most strongly correlated attributes are neighbours, and axes are flipped so that all neighbours correlate positively. The tangle of crossings turns into bundles, and the weakly related model year moves to the end.' },
+      { h: 'Your turn', p: 'Drag along any axis to brush; choose the original or the correlation-based axis order above.' }
+    ])[k];
+  }
+  svg.addEventListener('pointerdown', e => { if (st.k < 1) return; const p = svgPt(svg, e), L = layout(st.k), i = Math.round((p.x - AX0) / AXW); if (i < 0 || i >= L.order.length || Math.abs(p.x - (AX0 + i * AXW)) > 12 || p.y < YT - 4 || p.y > YB + 4) return; st.pause(); const key = L.order[i]; if (!user) user = Object.assign({}, PRE[st.k] || {}); drag = { key, y0: p.y, flip: L.flip[key] }; svg.setPointerCapture(e.pointerId); });
+  svg.addEventListener('pointermove', e => { if (!drag) return; const p = svgPt(svg, e), y = clamp(p.y, YT, YB); if (Math.abs(y - drag.y0) < 3) return; const a = vOf(drag.key, drag.y0, drag.flip), b = vOf(drag.key, y, drag.flip); user[drag.key] = [Math.min(a, b), Math.max(a, b)]; st.refresh(0); });
+  svg.addEventListener('pointerup', () => { drag = null; });
+  svg.addEventListener('dblclick', e => { if (!user) return; const p = svgPt(svg, e), L = layout(st.k), i = Math.round((p.x - AX0) / AXW); if (i >= 0 && i < L.order.length) { delete user[L.order[i]]; st.refresh(0); } });
+  CSV.fig2 = () => { const B = brushes(st.k); return 'id,origin,' + KS.join(',') + ',selected\n' + C.map(c => `${c.name},${MD.ORIGINS[c.origin]},` + KS.map(k => dfmt(k, c[k])).join(',') + `,${pass(c, B) ? 1 : 0}`).join('\n') + '\n'; };
+  st = new Stepper(fig, { count: () => 6, state, draw, text, dwell: 4500, dur: 0, beforeStep: kk => { if (st && kk !== st.k) user = null; }, onReset: () => { user = null; prm.reset(); } });
+  return st;
+}
+/* ============================ Figure 3: glyphs — star plots, Chernoff faces and Andrews curves ============================ */
+function initFig3() {
+  const fig = document.getElementById('fig3'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  const C = MD.getCars(), GK = ['mpg', 'cyl', 'disp', 'hp', 'weight', 'accel'];
+  const byW = C.slice().sort((a, b) => a.weight - b.weight), PICK = Array.from({ length: 16 }, (_, i) => byW[Math.round(i * (byW.length - 1) / 15)]);
+  let st = null;
+  function star(gg, cx, cy, R, c, col, axes) {
+    const n = GK.length, pt = (i, t) => [cx + R * t * Math.sin(2 * Math.PI * i / n), cy - R * t * Math.cos(2 * Math.PI * i / n)];
+    if (axes) GK.forEach((_, i) => { const [x, y] = pt(i, 1); S(gg, 'line', { x1: cx, y1: cy, x2: x, y2: y, stroke: 'var(--faint)' }); });
+    S(gg, 'path', { d: 'M' + GK.map((k, i) => pt(i, 0.15 + 0.85 * MD.norm01(c, k)).map(v => v.toFixed(1)).join(',')).join('L') + 'Z', fill: col, 'fill-opacity': 0.35, stroke: col, 'stroke-width': 1.4 });
+  }
+  const MAPS = {
+    A: { width: 'weight', smile: 'mpg', brow: 'hp', eye: 'accel', nose: 'disp', mouth: 'cyl' },
+    B: { width: 'mpg', smile: 'weight', brow: 'accel', eye: 'hp', nose: 'cyl', mouth: 'disp' }
+  };
+  const FEAT = { width: 'face width', smile: 'smile', brow: 'frown (eyebrow slant)', eye: 'eye size', nose: 'nose length', mouth: 'mouth width' };
+  function face(gg, cx, cy, s, c, map) {
+    const v = f => MD.norm01(c, map[f]), w = s * (0.62 + 0.4 * v('width')), h = s * 1.05, col = 'var(--fg)';
+    S(gg, 'ellipse', { cx, cy, rx: w / 2, ry: h / 2, fill: 'var(--panel2)', stroke: col, 'stroke-width': 1.4 });
+    const ex = w * 0.2, ey = cy - h * 0.12, er = s * (0.04 + 0.08 * v('eye')), br = (v('brow') - 0.5) * 0.9;
+    [-1, 1].forEach(sd => { S(gg, 'circle', { cx: cx + sd * ex, cy: ey, r: er, fill: 'none', stroke: col, 'stroke-width': 1.2 }); S(gg, 'circle', { cx: cx + sd * ex, cy: ey, r: er * 0.4, fill: col }); const bx = cx + sd * ex, by = ey - er - s * 0.07, L = s * 0.13; S(gg, 'line', { x1: bx - L * Math.cos(br), y1: by + sd * L * Math.sin(br), x2: bx + L * Math.cos(br), y2: by - sd * L * Math.sin(br), stroke: col, 'stroke-width': 1.6 }); });
+    const nl = s * (0.08 + 0.22 * v('nose')); S(gg, 'line', { x1: cx, y1: cy - h * 0.04, x2: cx, y2: cy - h * 0.04 + nl, stroke: col, 'stroke-width': 1.4 });
+    const mw = s * (0.16 + 0.3 * v('mouth')), my = cy + h * 0.28, curv = (v('smile') - 0.5) * s * 0.36;
+    S(gg, 'path', { d: `M${cx - mw / 2},${my}Q${cx},${my + curv} ${cx + mw / 2},${my}`, fill: 'none', stroke: col, 'stroke-width': 1.6 });
+  }
+  function state(k) { return { k }; }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0 || k === 2 || k === 3) {
+      PICK.forEach((c, i) => { const cx = 75 + (i % 4) * 115, cy = 70 + Math.floor(i / 4) * 100; if (k === 0) star(g, cx, cy, 34, c, rgbStr(ORIG[c.origin]), true); else face(g, cx, cy, 72, c, k === 2 ? MAPS.A : MAPS.B); T(g, cx, cy + (k === 0 ? 48 : 53), `${dfmt('weight', c.weight)} kg`, 'tm ts', { 'text-anchor': 'middle' }); });
+      T(g, 20, 20, k === 0 ? '16 cars as star glyphs (sorted by weight)' : `The same 16 cars as Chernoff faces, mapping ${k === 2 ? 'A' : 'B'}`, 't', { 'font-weight': 700 });
+      if (k === 0) { star(panel, 640, 130, 70, PICK[8], 'var(--c-x)', true); GK.forEach((kk, i) => { const a = 2 * Math.PI * i / GK.length; T(panel, 640 + 92 * Math.sin(a), 134 - 88 * Math.cos(a), DIM(kk).name, 'tm ts', { 'text-anchor': Math.abs(Math.sin(a)) < 0.2 ? 'middle' : Math.sin(a) > 0 ? 'start' : 'end' }); }); T(panel, 520, 250, 'Spoke length: value scaled from minimum (short)', 'tm ts'); T(panel, 520, 266, 'to maximum (long) over all 300 cars. Colour: region.', 'tm ts'); originLegend(panel, 520, 300); }
+      else { const M = k === 2 ? MAPS.A : MAPS.B; T(panel, 520, 50, `Feature mapping ${k === 2 ? 'A' : 'B'}`, 't', { 'font-weight': 700 }); Object.keys(M).forEach((f, i) => T(panel, 520, 76 + i * 22, `${FEAT[f]} ← ${DIM(M[f]).name}`, 't ts')); }
+    }
+    if (k === 1) {
+      const r = Train.rngFrom(3), sub = C.filter(() => r() < 0.22);
+      const A = plotAxes(g, { x0: 60, y0: 52, w: 600, h: 340, xr: [1969.3, 1982.7], yr: [7, 44], xt: [1970, 1974, 1978, 1982], yt: [10, 20, 30, 40], xl: 'model year', yl: 'fuel economy (mpg)' });
+      sub.forEach((c, i) => star(g, A.px(c.year + (((i * 37) % 9) - 4) * 0.07), A.py(c.mpg), 11, c, rgbStr(ORIG[c.origin]), false));
+      T(g, 60, 18, `${sub.length} cars: position = year and mpg, glyph = six more attributes`, 't', { 'font-weight': 700 });
+      originLegend(panel, 700, 60, true); wrapText(panel, 700, 130, 'Large glyphs (big, heavy, powerful cars) sit low on the chart; small glyphs (economical cars) sit high and become more common in later years.', 30, 'tm ts');
+    }
+    if (k === 4) {
+      const Z = MD.standardized(MD.DIMS.map(d => d.k)), f = (z, t) => z[0] / Math.SQRT2 + z[1] * Math.sin(t) + z[2] * Math.cos(t) + z[3] * Math.sin(2 * t) + z[4] * Math.cos(2 * t) + z[5] * Math.sin(3 * t) + z[6] * Math.cos(3 * t);
+      const A = plotAxes(g, { x0: 60, y0: 52, w: 600, h: 340, xr: [-Math.PI, Math.PI], yr: [-8, 8], xt: [-Math.PI, -Math.PI / 2, 0, Math.PI / 2, Math.PI], xf: v => ({ [-Math.PI]: '−π', [-Math.PI / 2]: '−π/2', 0: '0', [Math.PI / 2]: 'π/2', [Math.PI]: 'π' })[v], yt: [-8, -4, 0, 4, 8], xl: 't', yl: 'f(t)' });
+      Z.forEach((z, i) => { let d = ''; for (let q = 0; q <= 120; q++) { const t = -Math.PI + 2 * Math.PI * q / 120; d += (q ? 'L' : 'M') + A.px(t).toFixed(1) + ',' + A.py(clamp(f(z, t), -8, 8)).toFixed(1); } S(g, 'path', { d, fill: 'none', stroke: rgbStr(ORIG[C[i].origin]), 'stroke-opacity': 0.35, 'stroke-width': 1 }); });
+      T(g, 60, 18, 'Andrews curves: all 300 cars, 7 standardised attributes', 't', { 'font-weight': 700 });
+      originLegend(panel, 700, 60, true);
+    }
+  }
+  function text(k) {
+    return ([
+      { h: 'Star glyphs', p: 'A <b>glyph</b> encodes many attributes in one small mark. In a star glyph (also called a radar or star plot), each attribute is a spoke and its value sets the spoke length. Sorted by weight, the 16 cars morph from small, slender stars (light, economical cars) into large ones; the long “fuel economy” and “0–100 km/h” spokes of light cars shrink as the others grow.' },
+      { h: 'Glyphs in a scatterplot', p: 'Glyphs can be placed by two attributes, here model year and fuel economy, to show two attributes by position and six by shape. Each glyph needs room, so this works for tens or hundreds of records, not thousands.' },
+      { h: 'Chernoff faces', p: 'Chernoff (1973) proposed drawing each record as a cartoon face whose features, such as the length of the nose or the curvature of the mouth, follow the attributes. People are very sensitive to faces, so similar records look like relatives. Heavy cars here get wide faces, frowning brows and sad mouths.' },
+      { h: 'The mapping changes the message', p: 'The same 16 cars with the features assigned differently. Now the economical cars have wide faces and the heavy cars smile. Facial features are not perceived equally (a smile is far more noticeable than a nose), and they carry emotional meaning, so the choice of mapping strongly affects what readers see. This is the main criticism of Chernoff faces.' },
+      { h: 'Andrews curves', p: 'Andrews (1972) mapped each record to a curve f(t) = x₁/√2 + x₂ sin t + x₃ cos t + x₄ sin 2t + …, a finite Fourier series whose coefficients are the attribute values. Records that are close in the attribute space have close curves, so groups appear as bundles. The order of the attributes matters: the first ones dominate the shape.' }
+    ])[k];
+  }
+  CSV.fig3 = () => 'id,origin,' + GK.join(',') + '\n' + PICK.map(c => `${c.name},${MD.ORIGINS[c.origin]},` + GK.map(k => dfmt(k, c[k])).join(',')).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 4500, dur: 0 });
+  return st;
+}
+/* ============================ Figure 4: the reorderable matrix — clustered heat maps ============================ */
+function initFig4() {
+  const fig = document.getElementById('fig4'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  const GN = MD.genes(41), G = GN.G, SM = GN.Sm, X0 = 160, Y0 = 92, CW = 15, CH = 7.6;
+  const Z = GN.M.map(r => { const m = r.reduce((a, b) => a + b, 0) / r.length, s = Math.sqrt(r.reduce((a, b) => a + (b - m) ** 2, 0) / (r.length - 1)); return r.map(v => (v - m) / s); });
+  const rowCl = MD.hclust(GN.M), colCl = MD.hclust(GN.M[0].map((_, j) => GN.M.map(r => r[j])));
+  let rawLo = Infinity, rawHi = -Infinity; GN.M.forEach(r => r.forEach(v => { rawLo = Math.min(rawLo, v); rawHi = Math.max(rawHi, v); }));
+  const MODC = [PAL.purple, PAL.teal, PAL.yellow, PAL.grey], GRC = [PAL.red, PAL.blue, PAL.green];
+  let st = null;
+  const prm = bindParams(fig, {}, () => st.refresh(0));
+  function dendro(root, order, pos, base, scale, vertical) { // vertical: leaves along y (row dendrogram, root to the left)
+    const at = new Map(order.map((id, i) => [id, i])), hmax = root.h || 1;
+    function rec(c) { if (c.leaf) return { p: pos(at.get(c.id)), h: 0 }; const a = rec(c.left), b = rec(c.right), h = c.h / hmax, p = (a.p + b.p) / 2;
+      const L = hh => base - hh * scale;
+      if (vertical) S(g, 'path', { d: `M${L(a.h)},${a.p}H${L(h)}V${b.p}H${L(b.h)}`, fill: 'none', stroke: 'var(--muted)', 'stroke-width': 1 });
+      else S(g, 'path', { d: `M${a.p},${L(a.h)}V${L(h)}H${b.p}V${L(b.h)}`, fill: 'none', stroke: 'var(--muted)', 'stroke-width': 1 });
+      return { p, h }; }
+    rec(root);
+  }
+  function state(k) { return { k }; }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const ro = k >= 2 ? rowCl.order : [...Array(G).keys()], co = k >= 3 ? colCl.order : [...Array(SM).keys()], z = k >= 1;
+    const div = prm.P.cmap === 'div', col = v => (z ? BM.cmap(div ? 'rdbu' : 'viridis', clamp((v + 2.5) / 5, 0, 1), 0) : BM.cmap('viridis', (v - rawLo) / (rawHi - rawLo), 0));
+    ro.forEach((i, r) => co.forEach((j, c) => S(g, 'rect', { x: X0 + c * CW, y: Y0 + r * CH, width: CW + 0.3, height: CH + 0.3, fill: rgbStr(col(z ? Z[i][j] : GN.M[i][j])) })));
+    S(g, 'rect', { x: X0, y: Y0, width: SM * CW, height: G * CH, class: 'nofill sm' });
+    T(g, X0 + SM * CW / 2, Y0 + G * CH + 18, `${SM} samples (columns)`, 'tm ts', { 'text-anchor': 'middle' });
+    T(g, X0 + SM * CW + 10, Y0 + G * CH / 2, `${G} genes`, 'tm ts');
+    if (k >= 2) dendro(rowCl.root, rowCl.order, i => Y0 + (i + 0.5) * CH, X0 - (k >= 4 ? 16 : 4), 100, true);
+    if (k >= 3) dendro(colCl.root, colCl.order, j => X0 + (j + 0.5) * CW, Y0 - (k >= 4 ? 14 : 4), k >= 4 ? 46 : 56, false);
+    if (k >= 4) { ro.forEach((i, r) => S(g, 'rect', { x: X0 - 12, y: Y0 + r * CH, width: 9, height: CH + 0.3, fill: rgbStr(MODC[GN.gm[i]]) })); co.forEach((j, c) => S(g, 'rect', { x: X0 + c * CW, y: Y0 - 11, width: CW + 0.3, height: 8, fill: rgbStr(GRC[GN.sg[j]]) })); }
+    T(g, 20, 22, ['Raw values, rows and columns in arbitrary order', 'Each row standardised (z-score)', 'Rows reordered by hierarchical clustering', 'Rows and columns reordered by clustering', 'Hidden truth revealed: gene modules and sample groups'][k], 't', { 'font-weight': 700 });
+    // key
+    colorbar(panel, 600, 70, 240, 14, t => (z ? BM.cmap(div ? 'rdbu' : 'viridis', t, 0) : BM.cmap('viridis', t, 0)), { ticks: z ? [[0, '−2.5'], [0.5, '0'], [1, '+2.5 SD']] : [[0, fmt(rawLo, 1)], [1, fmt(rawHi, 1)]], label: z ? 'expression, standardised per gene' : 'expression level (arbitrary units)' });
+    if (k >= 4) { T(panel, 600, 140, 'True gene modules', 'tm ts', { 'font-weight': 700 }); ['module 1', 'module 2', 'module 3', 'no pattern'].forEach((m, i) => { S(panel, 'rect', { x: 600 + (i % 2) * 120, y: 150 + Math.floor(i / 2) * 20, width: 12, height: 12, fill: rgbStr(MODC[i]) }); T(panel, 618 + (i % 2) * 120, 161 + Math.floor(i / 2) * 20, m, 'tm ts'); }); T(panel, 600, 214, 'True sample groups', 'tm ts', { 'font-weight': 700 }); ['group 1', 'group 2', 'group 3'].forEach((m, i) => { S(panel, 'rect', { x: 600 + i * 90, y: 224, width: 12, height: 12, fill: rgbStr(GRC[i]) }); T(panel, 618 + i * 90, 235, m, 'tm ts'); }); }
+    if (k >= 2) wrapText(panel, 600, 280, 'Distance: 1 − Pearson correlation; average linkage. Each merge in the dendrogram is drawn at the distance between the two clusters.', 40, 'tm ts');
+  }
+  const runs = (order, lab) => { let r = 1; for (let i = 1; i < order.length; i++) if (lab[order[i]] !== lab[order[i - 1]]) r++; return r; };
+  function text(k) {
+    return ([
+      { h: 'A table as colours', p: `A synthetic gene-expression table: ${G} genes × ${SM} samples, drawn as a <b>heat map</b> with one coloured cell per value. The rows and columns are in an arbitrary order, as they often are in a database. Each gene has its own baseline level, so the colours mostly show which genes are generally high or low.` },
+      { h: 'Standardise each row', p: 'Subtracting each gene’s mean and dividing by its standard deviation (a z-score) removes the baselines, so the colours now show whether a gene is above or below its own average in each sample. A diverging colour map is natural for such signed values. The patterns are there, but scattered.' },
+      { h: 'Reorder the rows', p: `Bertin called this a <b>reorderable matrix</b>: the order of rows and columns is free, so choose one that reveals structure. Hierarchical clustering merges the most similar genes step by step; drawing the rows in the order of the resulting tree (the dendrogram on the left) puts similar genes next to each other. Bands appear.` },
+      { h: 'Reorder the columns too', p: 'Clustering the samples as well turns the bands into blocks: groups of genes that are high in one group of samples and low in another. This clustered heat map, popularised for gene expression by Eisen et al. (1998), is one of the most widely used multidimensional displays in biology.' },
+      { h: 'Did it find the truth?', p: `The data were generated with three gene modules, one set of genes without any pattern, and three sample groups. With the clustered order, the true gene modules form ${runs(rowCl.order, GN.gm)} runs of colour (originally ${runs([...Array(G).keys()], GN.gm)}) and the sample groups form ${runs(colCl.order, GN.sg)} runs (originally ${runs([...Array(SM).keys()], GN.sg)}). Clustering always produces a tree, even for random data, so such results need checking.` }
+    ])[k];
+  }
+  CSV.fig4 = () => 'gene,' + GN.snames.join(',') + '\n' + GN.M.map((r, i) => GN.names[i] + ',' + r.map(v => v.toFixed(3)).join(',')).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 4500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 5: principal component analysis and the biplot ============================ */
+function initFig5() {
+  const fig = document.getElementById('fig5'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  const C = MD.getCars(), KS = MD.DIMS.map(d => d.k);
+  const RAW = MD.pca(C.map(c => KS.map(k => c[k]))), STD = MD.pca(MD.standardized(KS));
+  const tot = STD.vals.reduce((a, b) => a + b, 0), totR = RAW.vals.reduce((a, b) => a + b, 0);
+  let st = null;
+  function loadBars(gg, x0, y0, w, vec, title, share) {
+    T(gg, x0, y0 - 10, title, 'tm ts', { 'font-weight': 700 });
+    KS.forEach((k, i) => { const y = y0 + i * 24, v = vec[i]; T(gg, x0 + 110, y + 12, DIM(k).name, 'tm ts', { 'text-anchor': 'end' }); S(gg, 'line', { x1: x0 + 120 + w / 2, x2: x0 + 120 + w / 2, y1: y - 2, y2: y + 18, class: 'lnm' }); S(gg, 'rect', { x: x0 + 120 + w / 2 + Math.min(0, v) * w / 2, y: y + 2, width: Math.abs(v) * w / 2, height: 13, fill: v >= 0 ? 'var(--c-x)' : 'var(--c-h)' }); T(gg, x0 + 128 + w, y + 13, fmt(v, 2), 'tm ts'); });
+    T(gg, x0, y0 + KS.length * 24 + 12, `PC1 explains ${fmt(100 * share, 0)} % of the total variance`, 'tm ts');
+  }
+  function state(k) { return { k }; }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      loadBars(g, 20, 70, 160, RAW.vecs[0], 'PC1 weights, raw units', RAW.vals[0] / totR);
+      loadBars(g, 360, 70, 160, STD.vecs[0], 'PC1 weights, standardised attributes', STD.vals[0] / tot);
+      T(g, 20, 24, 'Units matter: the first principal component before and after standardising', 't', { 'font-weight': 700 });
+      return;
+    }
+    const sc = STD.scores, m = Math.max(...sc.map(r => Math.max(Math.abs(r[0]), Math.abs(r[1])))) * 1.08;
+    const A = plotAxes(g, { x0: 70, y0: 56, w: 350, h: 350, xr: [-m, m], yr: [-m, m], xt: [-4, -2, 0, 2, 4].filter(v => Math.abs(v) < m), yt: [-4, -2, 0, 2, 4].filter(v => Math.abs(v) < m), xl: `PC1 (${fmt(100 * STD.vals[0] / tot, 0)} %)`, yl: `PC2 (${fmt(100 * STD.vals[1] / tot, 0)} %)` });
+    if (k <= 3) sc.forEach((r, i) => S(g, 'circle', { cx: A.px(r[0]), cy: A.py(r[1]), r: 2.8, fill: rgbStr(ORIG[C[i].origin]), 'fill-opacity': k === 2 ? 0.35 : 0.7 }));
+    if (k === 2) { const L = m * 0.85, labs = []; KS.forEach((kk, j) => { const vx = STD.vecs[0][j] * Math.sqrt(STD.vals[0]), vy = STD.vecs[1][j] * Math.sqrt(STD.vals[1]), f = L; const x2 = A.px(vx * f), y2 = A.py(vy * f); S(g, 'line', { x1: A.px(0), y1: A.py(0), x2, y2, stroke: 'var(--fg)', 'stroke-width': 2 }); S(g, 'circle', { cx: x2, cy: y2, r: 3, fill: 'var(--fg)' }); labs.push({ x: x2 + (vx >= 0 ? 6 : -6), y: y2 + (vy >= 0 ? -6 : 14), side: vx >= 0, name: DIM(kk).name }); });
+      [true, false].forEach(sd => { const Lb = labs.filter(l => l.side === sd).sort((a, b) => a.y - b.y); for (let i = 1; i < Lb.length; i++) if (Lb[i].y - Lb[i - 1].y < 14) Lb[i].y = Lb[i - 1].y + 14; });
+      labs.forEach(l => T(g, l.x, l.y, l.name, 'tm ts', { 'text-anchor': l.side ? 'start' : 'end', 'font-weight': 700, stroke: 'var(--bg)', 'stroke-width': 3, 'paint-order': 'stroke' })); }
+    if (k === 4) { sc.forEach((r, i) => S(g, 'circle', { cx: A.px(r[0]), cy: A.py(r[1]), r: 2.8, fill: 'var(--faint)' })); }
+    T(g, 70, 20, ['', 'Scores on the first two principal components', 'Biplot: scores plus attribute directions', 'How many components are needed?', 'What two components keep of each attribute'][k], 't', { 'font-weight': 700 });
+    if (k === 1 || k === 2) originLegend(panel, 480, 60);
+    if (k === 3 || k === 4) {
+      const B = plotAxes(panel, { x0: 520, y0: 60, w: 400, h: k === 4 ? 150 : 220, xr: [0.4, KS.length + 0.6], yr: [0, 100], xt: KS.map((_, i) => i + 1), yt: [0, 50, 100], yf: v => v + ' %', xl: 'principal component', yl: 'variance explained' });
+      let cum = 0, d = ''; STD.vals.forEach((v, i) => { const p = 100 * v / tot; cum += p; S(panel, 'rect', { x: B.px(i + 1) - 14, y: B.py(p), width: 28, height: B.py(0) - B.py(p), fill: i < 2 ? 'var(--c-h)' : 'var(--c-x)' }); d += (i ? 'L' : 'M') + B.px(i + 1) + ',' + B.py(cum); });
+      S(panel, 'path', { d, fill: 'none', stroke: 'var(--fg)', 'stroke-width': 1.8 }); T(panel, B.px(KS.length) - 4, B.py(100) - 6, 'cumulative', 'tm ts', { 'text-anchor': 'end' });
+      if (k === 4) KS.forEach((kk, j) => { const q = STD.vals[0] * STD.vecs[0][j] ** 2 + STD.vals[1] * STD.vecs[1][j] ** 2, y = 290 + j * 18; T(panel, 640, y + 10, DIM(kk).name, 'tm ts', { 'text-anchor': 'end' }); S(panel, 'rect', { x: 650, y: y, width: 200 * q, height: 12, fill: 'var(--c-y)' }); T(panel, 656 + 200 * q, y + 10, fmt(100 * q, 0) + ' %', 'tm ts'); });
+    }
+  }
+  function text(k) {
+    const p1 = 100 * STD.vals[0] / tot, p2 = 100 * STD.vals[1] / tot, wj = KS.indexOf('weight'), yj = KS.indexOf('year');
+    const keep = KS.map((_, j) => STD.vals[0] * STD.vecs[0][j] ** 2 + STD.vals[1] * STD.vecs[1][j] ** 2), lo = keep.indexOf(Math.min(...keep));
+    return ([
+      { h: 'Units matter', p: `<b>Principal component analysis</b> (PCA) finds new axes, linear combinations of the attributes, ordered by how much of the data’s variance they capture. Computed on the raw numbers, the first component is almost exactly weight (weight ${fmt(RAW.vecs[0][wj], 2)}), simply because kilograms vary by hundreds while cylinders vary by a few. After standardising every attribute to mean 0 and standard deviation 1, all size-related attributes contribute.` },
+      { h: 'A map of the cars', p: `Projecting the standardised cars onto the first two components gives a 2-D map that keeps ${fmt(p1 + p2, 0)} % of the variance of all seven attributes. PC1 (${fmt(p1, 0)} %) runs from small, economical cars to large, powerful ones; the regions separate mostly along it.` },
+      { h: 'The biplot', p: `A <b>biplot</b> (Gabriel, 1971) adds an arrow for each attribute, showing how it contributes to the two components. Arrows pointing the same way are positively correlated (displacement, horsepower, weight, cylinders), opposite arrows negatively (fuel economy, 0–100 km/h time). Model year points almost straight along PC2: it is nearly independent of size (its PC2 weight is ${fmt(STD.vecs[1][yj], 2)}).` },
+      { h: 'The scree plot', p: `The variance explained by each component drops sharply: PC1 ${fmt(p1, 0)} %, PC2 ${fmt(p2, 0)} %, and the remaining five together only ${fmt(100 - p1 - p2, 0)} %. Two components summarise this data set well because its attributes are strongly correlated. With weakly correlated attributes, the bars would be more even and a 2-D map would lose much more.` },
+      { h: 'What the map hides', p: `Every 2-D projection loses something. The bars show the share of each attribute’s variance that the first two components keep. The least well represented attribute is ${DIM(KS[lo]).name} (${fmt(100 * keep[lo], 0)} %): differences in it are partly invisible in the map. Always check what a projection keeps before reading distances in it.` }
+    ])[k];
+  }
+  CSV.fig5 = () => 'id,origin,PC1,PC2,PC3\n' + STD.scores.map((r, i) => `${C[i].name},${MD.ORIGINS[C[i].origin]},${r[0].toFixed(4)},${r[1].toFixed(4)},${r[2].toFixed(4)}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 4500, dur: 0 });
+  return st;
+}
+/* ============================ Figure 6: RadViz and star coordinates with movable anchors ============================ */
+function initFig6() {
+  const fig = document.getElementById('fig6'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  const C = MD.getCars(), KS = MD.DIMS.map(d => d.k), d = KS.length, CX = 270, CY = 235, R = 175;
+  const V = C.map(c => KS.map(k => MD.norm01(c, k))), MEAN = KS.map((_, j) => V.reduce((a, v) => a + v[j], 0) / V.length);
+  const ringAng = order => { const a = new Array(d); order.forEach((j, i) => { a[j] = -Math.PI / 2 + 2 * Math.PI * i / d; }); return a; };
+  const ORD0 = [...Array(d).keys()], ORD1 = [0, 3, 6, 1, 5, 2, 4]; // a different order around the circle
+  const starInit = () => ringAng(ORD0).map(a => [Math.cos(a) * 0.9, Math.sin(a) * 0.9]);
+  const TUNE = { mpg: 0.4, cyl: 1.45, disp: 1.45, hp: 0.4, weight: 0.4, accel: 0.97, year: 0.4 }; // axis lengths found by a simple hill climb on the separation score (directions kept, lengths 0.4–1.45)
+  const starTuned = () => starInit().map((a, j) => [a[0] / 0.9 * TUNE[KS[j]], a[1] / 0.9 * TUNE[KS[j]]]);
+  const GS = 0.62; // display gain for star coordinates so that the cloud fits
+  let st = null, anchors = null, drag = null; // anchors: angles (radviz) or vectors (star), set by steps or by dragging
+  const prm = bindParams(fig, {}, () => { anchors = null; st.refresh(0); });
+  const STEPS = [{ m: 'radviz', o: ORD0 }, { m: 'radviz', o: ORD1 }, { m: 'star', v: starInit }, { m: 'star', v: starTuned }, { m: 'user' }];
+  const method = k => (STEPS[k].m === 'user' ? prm.P.method : STEPS[k].m);
+  function current(k) {
+    if (anchors && anchors.m === method(k)) return anchors;
+    const s = STEPS[k];
+    if (method(k) === 'radviz') return { m: 'radviz', ang: ringAng(s.o || ORD0) };
+    return { m: 'star', vec: (s.v || starInit)() };
+  }
+  function project(A, v) {
+    if (A.m === 'radviz') { let sx = 0, sy = 0, sw = 0; v.forEach((w, j) => { sx += w * Math.cos(A.ang[j]); sy += w * Math.sin(A.ang[j]); sw += w; }); return sw > 0 ? [CX + R * sx / sw, CY + R * sy / sw] : [CX, CY]; }
+    let x = 0, y = 0; v.forEach((w, j) => { x += (w - MEAN[j]) * A.vec[j][0]; y += (w - MEAN[j]) * A.vec[j][1]; }); return [CX + R * GS * x, CY + R * GS * y];
+  }
+  function anchorPos(A, j) { return A.m === 'radviz' ? [CX + R * Math.cos(A.ang[j]), CY + R * Math.sin(A.ang[j])] : [CX + R * GS * A.vec[j][0], CY + R * GS * A.vec[j][1]]; }
+  function sep(A) { // ratio of between-region to total spread in the projection
+    const P = V.map(v => project(A, v)), m = [0, 0]; P.forEach(p => { m[0] += p[0] / P.length; m[1] += p[1] / P.length; });
+    let tot = 0, bw = 0; [0, 1, 2].forEach(o => { const Q = P.filter((_, i) => C[i].origin === o); if (!Q.length) return; const c = [Q.reduce((a, p) => a + p[0], 0) / Q.length, Q.reduce((a, p) => a + p[1], 0) / Q.length]; bw += Q.length * ((c[0] - m[0]) ** 2 + (c[1] - m[1]) ** 2); });
+    P.forEach(p => { tot += (p[0] - m[0]) ** 2 + (p[1] - m[1]) ** 2; }); return bw / tot;
+  }
+  function state(k) { return { k }; }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    const A = current(k);
+    if (A.m === 'radviz') S(g, 'circle', { cx: CX, cy: CY, r: R, fill: 'none', stroke: 'var(--faint)', 'stroke-width': 1.5 });
+    KS.forEach((kk, j) => { const [x, y] = anchorPos(A, j); S(g, 'line', { x1: CX, y1: CY, x2: x, y2: y, stroke: 'var(--faint)', 'stroke-dasharray': A.m === 'radviz' ? '3 4' : null }); });
+    V.forEach((v, i) => { const [x, y] = project(A, v); S(g, 'circle', { cx: x, cy: y, r: 2.6, fill: rgbStr(ORIG[C[i].origin]), 'fill-opacity': 0.75 }); });
+    KS.forEach((kk, j) => { const [x, y] = anchorPos(A, j), dx = x - CX, dy = y - CY, L = Math.hypot(dx, dy) || 1; S(g, 'circle', { cx: x, cy: y, r: 8, fill: 'var(--c-h)', stroke: 'var(--bg)', 'stroke-width': 2, style: 'cursor:grab' }); T(g, x + 14 * dx / L, y + 14 * dy / L + 4, DIM(kk).name, 'tm ts', { 'text-anchor': dx > 5 ? 'start' : dx < -5 ? 'end' : 'middle', 'font-weight': 700, stroke: 'var(--bg)', 'stroke-width': 3, 'paint-order': 'stroke' }); });
+    T(g, 20, 22, A.m === 'radviz' ? 'RadViz: each record is pulled towards the anchors by springs' : 'Star coordinates: each attribute is a movable axis vector', 't', { 'font-weight': 700 });
+    originLegend(panel, 580, 60);
+    panelLines(panel, 580, 100, [[`region separation: ${fmt(100 * sep(A), 0)} %`, 't ts', 700], ['(share of the spread in this view that lies', 'tm ts'], ['between the region centres)', 'tm ts']], 18);
+    wrapText(panel, 580, 180, A.m === 'radviz' ? 'Drag an orange anchor around the circle to move that attribute.' : 'Drag an orange anchor anywhere: its direction and length set how much that attribute moves the points.', 38, 'tm ts');
+    wrapText(panel, 580, 250, A.m === 'radviz' ? 'Position = Σ vⱼ Aⱼ / Σ vⱼ, with values vⱼ scaled to [0, 1] and anchors Aⱼ on the circle.' : 'Position = Σ (vⱼ − v̄ⱼ) aⱼ, with values scaled to [0, 1] and axis vectors aⱼ.', 38, 'tm ts');
+  }
+  function text(k) {
+    const A = current(k), sp = fmt(100 * sep(A), 0);
+    if (anchors) return { h: 'Your projection', p: `Region separation is now ${sp} %. Moving anchors is a way of searching the space of linear projections by hand; it is fast, but it can also create patterns that are mostly due to the chosen layout.` };
+    return ([
+      { h: 'RadViz', p: `In <b>RadViz</b> (Hoffman et al., 1997) the attributes are anchors on a circle and each record sits where springs to all anchors balance, each spring as strong as the record’s (scaled) value. Records with one dominant attribute lie near its anchor. Region separation in this view: ${sp} %.` },
+      { h: 'Anchor order changes the picture', p: `The same data with the anchors in another order around the circle: the clusters move and change shape (separation ${sp} %). RadViz is also ambiguous: a record with all values equal lands in the centre whatever the values are, because only the proportions between attributes matter.` },
+      { h: 'Star coordinates', p: `<b>Star coordinates</b> (Kandogan, 2001) treat each attribute as an axis vector starting at the centre; a record is placed at the vector sum of its values times the axes. Unlike RadViz, it is a plain linear projection, so it keeps straight lines straight and does not depend on proportions. Separation: ${sp} %.` },
+      { h: 'Tuning the axes', p: k !== 3 ? '' : (() => { const s0 = sep({ m: 'star', vec: starInit() }), L = KS.map((kk, j) => [Math.hypot(...A.vec[j]), kk]).sort((p, q) => q[0] - p[0]); return `Here the axis directions are kept, but their lengths were tuned (by a simple automatic search) to separate the regions: the ${DIM(L[0][1]).name} and ${DIM(L[1][1]).name} axes become much longer and most others shrink. Region separation ${sep(A) > s0 ? 'rises' : 'changes'} from ${fmt(100 * s0, 0)} % to ${sp} %. Region A now stands apart; regions B and C have almost the same averages on every attribute, so no projection can pull them apart. Users do the same by dragging anchors, and see which attributes drive a pattern.`; })() },
+      { h: 'Your turn', p: 'Choose RadViz or star coordinates above and drag the anchors. Reset restores the default layout.' }
+    ])[k];
+  }
+  svg.addEventListener('pointerdown', e => { const p = svgPt(svg, e), A = current(st.k); let best = -1, bd = 14; KS.forEach((_, j) => { const [x, y] = anchorPos(A, j), dd = Math.hypot(p.x - x, p.y - y); if (dd < bd) { bd = dd; best = j; } }); if (best < 0) return; st.pause(); anchors = JSON.parse(JSON.stringify(A)); drag = best; svg.setPointerCapture(e.pointerId); });
+  svg.addEventListener('pointermove', e => { if (drag === null) return; const p = svgPt(svg, e); if (anchors.m === 'radviz') anchors.ang[drag] = Math.atan2(p.y - CY, p.x - CX); else anchors.vec[drag] = [(p.x - CX) / (R * GS), (p.y - CY) / (R * GS)]; st.refresh(0); });
+  svg.addEventListener('pointerup', () => { drag = null; });
+  CSV.fig6 = () => { const A = current(st.k); return 'id,origin,x,y\n' + V.map((v, i) => { const [x, y] = project(A, v); return `${C[i].name},${MD.ORIGINS[C[i].origin]},${(x - CX).toFixed(2)},${(CY - y).toFixed(2)}`; }).join('\n') + '\n'; };
+  st = new Stepper(fig, { count: () => STEPS.length, state, draw, text, dwell: 4500, dur: 0, beforeStep: kk => { if (st && kk !== st.k) anchors = null; }, onReset: () => { anchors = null; prm.reset(); } });
+  return st;
+}
+/* ============================ Figure 7: t-SNE versus PCA on 64-dimensional images ============================ */
+function initFig7() {
+  const fig = document.getElementById('fig7'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  const SH = MD.getShapes(), N = 480, X = SH.X.slice(0, N).map(a => Array.from(a)), LAB = SH.lab.slice(0, N), CL = PAL_LIST;
+  const P = MD.pca(X), YP = new Float64Array(2 * N); P.scores.forEach((s, i) => { YP[2 * i] = s[0]; YP[2 * i + 1] = s[1]; });
+  const purPCA = MD.knnPurity(YP, LAB), varPCA = (P.vals[0] + P.vals[1]) / P.vals.reduce((a, b) => a + b, 0);
+  const FR = 40, PER = 10, MX = 30, MY = 40, MS = 400;
+  let st = null, run = null, snaps = [], pur = {}, hover = -1;
+  const prm = bindParams(fig, {}, () => { run = null; snaps = []; pur = {}; st.refresh(0); });
+  function snap(k) {
+    if (!run) { run = MD.tsne(X, +prm.P.perp, 7); snaps = [run.step(0)]; }
+    while (snaps.length <= k) snaps.push(run.step(PER));
+    return snaps[k];
+  }
+  const purity = k => (pur[k] != null ? pur[k] : (pur[k] = MD.knnPurity(snap(k), LAB)));
+  function thumb(gg, x, y, s, img) { for (let q = 0; q < 64; q++) { const v = clamp(img[q], 0, 1); if (v < 0.08) continue; S(gg, 'rect', { x: x + (q % 8) * s, y: y + Math.floor(q / 8) * s, width: s, height: s, fill: 'var(--fg)', 'fill-opacity': v.toFixed(2) }); } S(gg, 'rect', { x, y, width: 8 * s, height: 8 * s, class: 'nofill sm' }); }
+  function scatter(gg, Y, x0, y0, w, r, hoverable) {
+    let mx = 1e-9; for (let i = 0; i < 2 * N; i++) mx = Math.max(mx, Math.abs(Y[i])); mx *= 1.05;
+    S(gg, 'rect', { x: x0, y: y0, width: w, height: w, class: 'fp' });
+    for (let i = 0; i < N; i++) { const c = S(gg, 'circle', { cx: x0 + w / 2 + Y[2 * i] / mx * w / 2, cy: y0 + w / 2 - Y[2 * i + 1] / mx * w / 2, r: i === hover ? r + 3 : r, fill: rgbStr(CL[LAB[i]]), 'fill-opacity': 0.8, stroke: i === hover ? 'var(--fg)' : 'none' }); if (hoverable) c.addEventListener('pointerenter', () => { if (hover !== i) { hover = i; st.refresh(0); } }); }
+  }
+  function state(k) { return { k }; }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    k = Math.round(k); const Y = snap(k);
+    scatter(g, Y, MX, MY, MS, 3, true);
+    T(g, MX, 24, `t-SNE map of ${N} images (64 dimensions each), iteration ${k * PER}${k * PER < 100 && k > 0 ? ' · early exaggeration' : ''}`, 't', { 'font-weight': 700 });
+    scatter(panel, YP, 480, 60, 180, 1.8, false); T(panel, 480, 50, 'PCA (first two components) for comparison', 'tm ts', { 'font-weight': 700 });
+    panelLines(panel, 680, 80, [['Neighbour agreement', 't', 700], ['(share of each point’s 10 nearest', 'tm ts'], ['map neighbours with the same shape)', 'tm ts'], [`t-SNE now: ${k ? fmt(100 * purity(k), 0) + ' %' : '–'}`, 't ts', 700, 'var(--c-h)'], [`PCA: ${fmt(100 * purPCA, 0)} %`, 't ts']], 19);
+    T(panel, 480, 270, 'The six shapes (one example each)', 'tm ts', { 'font-weight': 700 });
+    MD.SHAPES.forEach((nm, c) => { const i = LAB.indexOf(c), x = 480 + (c % 3) * 150, y = 282 + Math.floor(c / 3) * 62; S(panel, 'circle', { cx: x + 6, cy: y + 18, r: 5, fill: rgbStr(CL[c]) }); thumb(panel, x + 16, y, 5, X[i]); T(panel, x + 62, y + 22, nm, 'tm ts'); });
+    if (hover >= 0) { T(panel, 680, 200, `pointed image (${MD.SHAPES[LAB[hover]]})`, 'tm ts', { 'font-weight': 700 }); thumb(panel, 860, 160, 7, X[hover]); }
+    else T(panel, 680, 200, 'Point at a dot to see its image.', 'tm ts');
+  }
+  function text(k) {
+    k = Math.round(k); const it = k * PER, p = k ? purity(k) : 0;
+    if (k === 0) return { h: 'Images as points in 64 dimensions', p: `Each of the ${N} synthetic images has 8 × 8 = 64 pixels, so it is a point in a 64-dimensional space. There are six shapes, each drawn with random shifts, thicknesses and noise. PCA (right) is linear: its two components keep ${fmt(100 * varPCA, 0)} % of the variance, and only ${fmt(100 * purPCA, 0)} % of each point’s 10 nearest neighbours in that map share its shape. Press ▶ to run <b>t-SNE</b>, starting from a tiny random layout.` };
+    if (it <= 100) return { h: 'Early exaggeration', p: `t-SNE (van der Maaten &amp; Hinton, 2008) turns distances between images into probabilities of being neighbours and moves the 2-D points until their neighbour probabilities match. For the first 100 iterations the attractions are exaggerated twelvefold, which pulls similar images into tight clumps. Iteration ${it}: neighbour agreement ${fmt(100 * p, 0)} %.` };
+    if (k < FR) return { h: 'Refining the map', p: `After the exaggeration ends, the clumps relax and spread. Iteration ${it}: ${fmt(100 * p, 0)} % of map neighbours share their shape, against ${fmt(100 * purPCA, 0)} % for PCA. Each iteration compares all pairs of points, so exact t-SNE costs time proportional to n²; large data sets use approximations such as Barnes–Hut.` };
+    return { h: 'Reading a t-SNE map', p: `Final map: ${fmt(100 * p, 0)} % neighbour agreement. t-SNE preserves <b>local neighbourhoods</b>, not global geometry: the sizes of the clusters and the distances between them carry little meaning, and the result depends on the <b>perplexity</b> (the effective number of neighbours) and the random start (Wattenberg, Viégas &amp; Johnson, 2016). Try perplexity 5 and 100 above.` };
+  }
+  svg.addEventListener('pointerleave', () => { if (hover >= 0) { hover = -1; st.refresh(0); } });
+  CSV.fig7 = () => { const Y = snap(Math.round(st.k)); return 'image,shape,tsne_x,tsne_y,pca_1,pca_2\n' + LAB.map((l, i) => `${i},${MD.SHAPES[l]},${Y[2 * i].toFixed(4)},${Y[2 * i + 1].toFixed(4)},${YP[2 * i].toFixed(4)},${YP[2 * i + 1].toFixed(4)}`).join('\n') + '\n'; };
+  st = new Stepper(fig, { count: () => FR + 1, state, draw, text, dwell: 160, dur: 0, onReset: () => { hover = -1; } });
+  return st;
+}
+/* ============================ Figure 8: the curse of dimensionality — distances lose contrast ============================ */
+function initFig8() {
+  const fig = document.getElementById('fig8'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  const DS = [1, 2, 3, 5, 10, 20, 50, 100, 200, 500, 1000], STEPD = [2, 10, 100, 1000];
+  const memo = {}; const stats = d => memo[d] || (memo[d] = MD.distances(d));
+  const SH = MD.getShapes(), shapeStats = MD.distStats(Array.from({ length: 400 }, (_, i) => SH.X[i]));
+  // points on a 2-D plane embedded in 1000-D space by a random orthonormal pair
+  const embedded = (() => { const r = Train.rngFrom(11), gg = MD.normals(r), D = 1000, u = Array.from({ length: D }, () => gg()), v = Array.from({ length: D }, () => gg()); const nu = Math.hypot(...u); for (let i = 0; i < D; i++) u[i] /= nu; const dp = u.reduce((s, x, i) => s + x * v[i], 0); for (let i = 0; i < D; i++) v[i] -= dp * u[i]; const nv = Math.hypot(...v); for (let i = 0; i < D; i++) v[i] /= nv; const r2 = Train.rngFrom(5), P = []; for (let i = 0; i < 400; i++) { const a = r2(), b = r2(), p = new Float32Array(D); for (let k = 0; k < D; k++) p[k] = a * u[k] + b * v[k]; P.push(p); } return MD.distStats(P); })();
+  let st = null;
+  function hist(gg, S0, x0, y0, w, h, col) {
+    const nb = 50, H = new Array(nb).fill(0); S0.all.forEach(v => { const b = Math.floor(v / S0.mean / 2 * nb); if (b >= 0 && b < nb) H[b]++; });
+    const mx = Math.max(...H); const A = plotAxes(gg, { x0, y0, w, h, xr: [0, 2], yr: [0, mx * 1.05], xt: [0, 0.5, 1, 1.5, 2], xf: v => fmt(v, 1), yt: [], xl: 'distance ÷ mean distance', yl: 'number of point pairs' });
+    H.forEach((v, b) => S(gg, 'rect', { x: A.px(2 * b / nb) + 0.5, y: A.py(v), width: w / nb - 1, height: A.py(0) - A.py(v), fill: col }));
+    return A;
+  }
+  function state(k) { return { k }; }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k < STEPD.length) {
+      const d = STEPD[k], S0 = stats(d);
+      hist(g, S0, 70, 50, 460, 300, 'var(--c-x)');
+      T(g, 70, 26, `${d}-dimensional unit cube: distances from 40 query points to 400 random points`, 't', { 'font-weight': 700 });
+      panelLines(panel, 590, 60, [[`d = ${d}`, 't', 700], [`mean distance: ${fmt(S0.mean, 2)}`, 't ts'], [`spread (SD ÷ mean): ${fmt(S0.sd / S0.mean, 3)}`, 't ts'], [`relative contrast (max − min) ÷ min: ${fmt(S0.contrast, 2)}`, 't ts', 700, 'var(--c-h)']], 22);
+      wrapText(panel, 590, 190, 'Relative contrast is averaged over the 40 query points. When it approaches 0, the nearest and the farthest point are almost equally far away.', 40, 'tm ts');
+    } else {
+      const A = plotAxes(g, { x0: 70, y0: 50, w: 460, h: 300, xr: [0, 3], yr: [-1.3, 3.6], xt: [0, 1, 2, 3], xf: v => (v ? '10^{' + v + '}' : '1'), yt: [-1, 0, 1, 2, 3], yf: v => (v === 0 ? '1' : '10^{' + String(v).replace('-', '−') + '}'), xl: 'number of dimensions d', yl: 'relative contrast (log scale)' });
+      let d0 = ''; DS.forEach((d, i) => { const c = stats(d).contrast; d0 += (i ? 'L' : 'M') + A.px(Math.log10(d)).toFixed(1) + ',' + A.py(Math.log10(c)).toFixed(1); S(g, 'circle', { cx: A.px(Math.log10(d)), cy: A.py(Math.log10(c)), r: 3.5, fill: 'var(--c-x)' }); });
+      S(g, 'path', { d: d0, fill: 'none', stroke: 'var(--c-x)', 'stroke-width': 2.2 });
+      const pShape = [A.px(Math.log10(64)), A.py(Math.log10(shapeStats.contrast))], pEmb = [A.px(3), A.py(Math.log10(embedded.contrast))];
+      S(g, 'circle', { cx: pShape[0], cy: pShape[1], r: 7, fill: 'var(--c-h)' }); T(g, pShape[0] + 10, pShape[1] - 8, 'shape images (64-D)', 'tm ts', { fill: 'var(--c-h)', 'font-weight': 700 });
+      S(g, 'rect', { x: pEmb[0] - 6, y: pEmb[1] - 6, width: 12, height: 12, fill: 'var(--c-y)' }); T(g, pEmb[0] - 10, pEmb[1] - 10, 'a 2-D plane inside 1000-D', 'tm ts', { fill: 'var(--c-y)', 'font-weight': 700, 'text-anchor': 'end' });
+      T(g, 70, 26, 'Relative contrast of distances against dimension', 't', { 'font-weight': 700 });
+      panelLines(panel, 590, 60, [['uniform random points (line)', 't ts', 700, 'var(--c-x)'], ...DS.filter((_, i) => i % 2 === 0).map(d => [`d = ${d}: ${fmt(stats(d).contrast, 2)}`, 'tm ts']), null, [`shape images, d = 64: ${fmt(shapeStats.contrast, 2)}`, 'tm ts', 700, 'var(--c-h)'], [`uniform, d = 50: ${fmt(stats(50).contrast, 2)}`, 'tm ts'], [`2-D plane in 1000-D: ${fmt(embedded.contrast, 2)}`, 'tm ts', 700, 'var(--c-y)'], [`uniform, d = 2: ${fmt(stats(2).contrast, 2)}`, 'tm ts']], 19);
+    }
+  }
+  function text(k) {
+    if (k < STEPD.length) {
+      const d = STEPD[k], S0 = stats(d);
+      return ([
+        { h: 'Distances in two dimensions', p: `Random points in a square: some pairs are very close, others far apart, and the distances spread widely around their mean (SD ÷ mean = ${fmt(S0.sd / S0.mean, 2)}). “Nearest neighbour” is a meaningful idea here.` },
+        { h: 'Ten dimensions', p: `In a 10-dimensional cube the histogram narrows: most distances lie close to the mean (SD ÷ mean = ${fmt(S0.sd / S0.mean, 2)}). The farthest point is on average ${fmt(1 + S0.contrast, 1)} times as far away as the nearest one; in 2-D it was ${fmt(1 + stats(2).contrast, 0)} times.` },
+        { h: 'A hundred dimensions', p: `With 100 dimensions almost all distances are within a few per cent of the mean. Every point is roughly equally far from every other point: relative contrast ${fmt(S0.contrast, 2)}.` },
+        { h: 'A thousand dimensions', p: `At d = 1,000 the relative contrast is ${fmt(S0.contrast, 2)}. Beyer et al. (1999) showed that, under broad conditions, the distance to the nearest neighbour approaches the distance to the farthest one as dimensionality grows. Distance-based methods (clustering, nearest neighbours, and the projections in Figures 5–7) lose their footing.` }
+      ])[k];
+    }
+    return { h: 'Real data is usually not that bad', p: `The curve shows the effect for uniformly random points. Real data rarely fill all dimensions: the shape images have 64 dimensions but keep a contrast of ${fmt(shapeStats.contrast, 2)} (uniform 50-D: ${fmt(stats(50).contrast, 2)}), because pixels are strongly correlated. Points on a 2-D plane inside a 1,000-D space have exactly the distances of 2-D data. What matters is the <b>intrinsic</b> dimensionality, which is why projections and embeddings can work at all.` };
+  }
+  CSV.fig8 = () => 'dimensions,mean_distance,sd_over_mean,relative_contrast\n' + DS.map(d => { const S0 = stats(d); return `${d},${S0.mean.toFixed(4)},${(S0.sd / S0.mean).toFixed(4)},${S0.contrast.toFixed(4)}`; }).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => STEPD.length + 1, state, draw, text, dwell: 4200, dur: 0 });
+  return st;
+}
+/* ============================ Quiz ============================ */
+function initQuiz() {
+  const Q = [
+    { q: 'A data set has 7 attributes. How many distinct off-diagonal pairs does a scatterplot matrix show (counting each pair once)?', o: ['7', '14', '21', '49'], a: 2, e: '7 × 6 / 2 = 21 pairs; the full matrix shows each pair twice, above and below the diagonal (Figure 1).' },
+    { q: 'What does brushing in a scatterplot matrix do?', o: ['Smooths the points', 'Highlights the selected records in every linked panel', 'Removes outliers', 'Reorders the panels'], a: 1, e: 'Becker & Cleveland (1987): a selection in one panel is shown in all panels.' },
+    { q: 'In parallel coordinates, two neighbouring attributes with strong negative correlation look like…', o: ['parallel line segments', 'segments crossing near one point between the axes', 'a single vertical line', 'random noise'], a: 1, e: 'High values on one axis connect to low values on the next, so the segments cross (Figure 2, step 1).' },
+    { q: 'Why does axis order matter in parallel coordinates?', o: ['Only neighbouring axes can be compared directly', 'The leftmost axis is always more accurate', 'Order changes the data values', 'It does not matter'], a: 0, e: 'Relationships between non-adjacent axes are hard to see; reordering and flipping help.' },
+    { q: 'What is a known weakness of Chernoff faces?', o: ['They need at least 18 attributes', 'Different facial features attract different attention, so the mapping changes the message', 'They cannot show more than 2 attributes', 'They only work in colour'], a: 1, e: 'Swapping the attribute-to-feature mapping changed which cars looked alike (Figure 3).' },
+    { q: 'Why are rows and columns of a heat map reordered, e.g. by hierarchical clustering?', o: ['To compress the file', 'To bring similar rows and columns together so that blocks become visible', 'To change the colour map', 'To remove noise'], a: 1, e: 'Bertin’s reorderable matrix: the same table reveals structure only in a good order (Figure 4).' },
+    { q: 'Attributes are measured in very different units (kg, seconds, years). What should you usually do before PCA?', o: ['Nothing', 'Standardise each attribute', 'Sort the records', 'Remove the largest attribute'], a: 1, e: 'Otherwise the attribute with the largest numeric variance dominates the first component (Figure 5, step 1).' },
+    { q: 'What does a scree plot show?', o: ['The variance explained by each principal component', 'The distance between clusters', 'The t-SNE cost per iteration', 'The correlation between two attributes'], a: 0, e: 'It shows how many components are needed to keep most of the variance.' },
+    { q: 'In a t-SNE map, cluster A looks twice as large as cluster B and far from cluster C. What can you safely conclude?', o: ['A is twice as spread out as B in the original data', 'A and C are very different', 'Points that are close neighbours in the map are probably similar; sizes and gaps are not reliable', 'Nothing at all'], a: 2, e: 't-SNE keeps neighbourhoods; it equalises densities and does not preserve global distances (Wattenberg et al., 2016).' },
+    { q: 'For points drawn uniformly at random in 1,000 dimensions, what happens to the nearest and farthest neighbour distances?', o: ['The nearest becomes 0', 'They become almost equal', 'The farthest grows without bound relative to the nearest', 'Nothing changes compared with 2-D'], a: 1, e: 'Distances concentrate around their mean, so relative contrast shrinks (Beyer et al., 1999; Figure 8).' }
+  ];
+
+  const root = document.getElementById('quiz'); let answered = {}, score = 0;
+  const scoreEl = document.createElement('div'); scoreEl.className = 'quiz-score';
+  const upd = () => { scoreEl.innerHTML = `<span>Score: ${score} / ${Q.length} (answered ${Object.keys(answered).length})</span>`; scoreEl.appendChild(resetBtn); };
+  const resetBtn = document.createElement('button'); resetBtn.type = 'button'; resetBtn.className = 'btn'; resetBtn.textContent = 'Reset quiz';
+  resetBtn.addEventListener('click', () => { answered = {}; score = 0; root.querySelectorAll('input').forEach(i => { i.checked = false; i.disabled = false; }); root.querySelectorAll('label').forEach(l => l.classList.remove('right', 'wrong')); root.querySelectorAll('.fb').forEach(f => (f.innerHTML = '')); upd(); });
+  Q.forEach((it, qi) => {
+    const fs = document.createElement('fieldset'), lg = document.createElement('legend'); lg.textContent = `${qi + 1}. ${it.q}`; fs.appendChild(lg);
+    const fb = document.createElement('div'); fb.className = 'fb'; fb.setAttribute('aria-live', 'polite');
+    it.o.forEach((op, oi) => {
+      const lab = document.createElement('label'), inp = document.createElement('input');
+      inp.type = 'radio'; inp.name = 'q' + qi; inp.value = oi;
+      inp.addEventListener('change', () => {
+        if (answered[qi] !== undefined) return;
+        answered[qi] = oi; const ok = oi === it.a; if (ok) score++;
+        fs.querySelectorAll('input').forEach(x => (x.disabled = true));
+        fs.querySelectorAll('label')[it.a].classList.add('right'); if (!ok) lab.classList.add('wrong');
+        fb.innerHTML = `<b>${ok ? 'Correct!' : 'Not quite.'}</b> ${it.e}`; upd();
+      });
+      lab.appendChild(inp); lab.appendChild(document.createTextNode(op)); fs.appendChild(lab);
+    });
+    fs.appendChild(fb); root.appendChild(fs);
+  });
+  root.appendChild(scoreEl); upd();
+}
+/* ============================ Boot ============================ */
+(function boot() {
+  initChrome();
+  const steppers = {};
+  [['fig1', initFig1], ['fig2', initFig2], ['fig3', initFig3], ['fig4', initFig4], ['fig5', initFig5], ['fig6', initFig6], ['fig7', initFig7], ['fig8', initFig8]].forEach(([id, f]) => {
+    try { steppers[id] = f(); } catch (e) { console.error('Figure init failed:', id, e); }
+  });
+  try { initQuiz(); } catch (e) { console.error('Quiz init failed', e); }
+  initToolbars();
+  document.getElementById('themeBtn').addEventListener('click', () => setTimeout(() => Object.values(steppers).forEach(st => st.refresh(0)), 30));
+  window.__RNN = steppers;
+})();
+</script>
+</body>
+</html>

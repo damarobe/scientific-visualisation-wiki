@@ -1,0 +1,1640 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Animation for Scientific Visualization — A Hands-on Tutorial</title>
+<meta name="description" content="A lightweight, hands-on tutorial on animation in scientific visualization: time as time vs small multiples, easing and frame rate, animated transitions and object constancy, multiple-object tracking, particles in unsteady flows, linked views of dynamical systems, change blindness, the kinetic depth effect and accessible motion.">
+<style>
+:root{
+  --bg:#ffffff; --fg:#1b1d22; --muted:#626873; --faint:#a9aeb7; --rule:#e3e5e9; --panel:#f7f8fa; --panel2:#eef0f4;
+  --accent:#1f5fbf;
+  --c-x:#2c6fd6;   /* inputs */
+  --c-h:#e07b16;   /* hidden state */
+  --c-y:#1f9a63;   /* outputs */
+  --c-w:#7b52c7;   /* weights / parameters */
+  --c-g:#cf3349;   /* gradients */
+  --c-c:#0e8f9c;   /* LSTM cell state */
+  --hl:#fff3d6;
+  --serif: "Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Times New Roman",serif;
+  --sans: system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono: ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --col: 700px; --wide: 1060px;
+}
+html[data-theme="dark"]{
+  --bg:#121418; --fg:#e7e9ee; --muted:#a3a9b4; --faint:#5d636e; --rule:#2b2f37; --panel:#1a1d23; --panel2:#23272f;
+  --accent:#7fb0ff; --c-x:#6ea4ff; --c-h:#ffa34d; --c-y:#4fd193; --c-w:#b493ff; --c-g:#ff6b80; --c-c:#3fd0dc; --hl:#3a321c;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{transition:none!important;animation:none!important} }
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--serif);font-size:19px;line-height:1.62;-webkit-font-smoothing:antialiased;transition:background .25s,color .25s}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+a:hover{border-bottom-color:var(--accent)}
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:var(--c-h);z-index:50}
+.topbar{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--rule);font-family:var(--sans);font-size:14px}
+.topbar .in{max-width:var(--wide);margin:0 auto;padding:8px 20px;display:flex;align-items:center;gap:14px}
+.topbar .brand{font-weight:650;letter-spacing:.01em;color:var(--fg)}
+.topbar .sp{flex:1}
+.btn{font:500 13px/1 var(--sans);color:var(--fg);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:7px 10px;cursor:pointer;min-height:32px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--panel2)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn[aria-pressed="true"]{background:var(--panel2);border-color:var(--faint)}
+header.hero{max-width:var(--wide);margin:0 auto;padding:64px 20px 24px}
+header.hero .kicker{font:600 13px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--c-h)}
+header.hero h1{font:700 clamp(36px,6vw,62px)/1.05 var(--sans);letter-spacing:-.02em;margin:10px 0 14px;max-width:900px}
+header.hero .sub{font:400 clamp(19px,2.4vw,24px)/1.4 var(--serif);color:var(--muted);max-width:820px;margin:0}
+header.hero .meta{font:13px var(--sans);color:var(--muted);margin-top:22px;display:flex;gap:18px;flex-wrap:wrap}
+.layout{position:relative}
+main{max-width:var(--col);margin:0 auto;padding:0 20px 80px}
+main > p, main > ul, main > ol{margin:0 0 1.05em}
+h2{font:700 30px/1.2 var(--sans);letter-spacing:-.01em;margin:2.4em 0 .6em;scroll-margin-top:70px}
+h2 .n{color:var(--faint);font-weight:600;margin-right:.45em}
+h3{font:650 21px/1.3 var(--sans);margin:1.8em 0 .5em;scroll-margin-top:70px}
+.abstract{border-left:3px solid var(--c-h);padding:4px 0 4px 20px;margin:18px 0 30px;color:var(--fg)}
+.abstract h2{margin:0 0 6px;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.callout{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:14px 18px;margin:1.4em 0;font-size:17px}
+.callout b.lead{font-family:var(--sans);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px}
+.steps-row{display:flex;gap:10px;flex-wrap:wrap;margin:-.2em 0 1.2em;font:600 13px var(--sans);color:var(--muted)}
+.steps-row span{border:1px solid var(--rule);border-radius:999px;padding:3px 11px}
+.steps-row span i{font-style:normal;color:var(--c-h);margin-right:5px}
+/* math */
+.m{font-family:var(--serif);font-style:italic;white-space:nowrap}
+.m .u, .eq .u{font-style:normal}
+.vb{font-weight:700;font-style:italic}
+.mb{font-weight:700;font-style:normal}
+sub,sup{font-size:.72em;line-height:0}
+.eq{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;margin:1.1em 0;padding:12px 70px 12px 16px;background:transparent;border-radius:6px;font-family:var(--serif);font-style:italic;font-size:20px;overflow-x:auto}
+.eq:hover{background:var(--panel)}
+.eq .eq-num{position:absolute;right:12px;font-style:normal;color:var(--muted);font-size:16px}
+.eq .copy{position:absolute;right:48px;opacity:0;font:500 11px var(--sans);font-style:normal;padding:3px 7px;border:1px solid var(--rule);background:var(--bg);color:var(--muted);border-radius:4px;cursor:pointer}
+.eq:hover .copy,.eq .copy:focus-visible{opacity:1}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .15em}
+.frac > span:first-child{border-bottom:1px solid currentColor;padding:0 .2em}
+.frac > span{line-height:1.25}
+.big{font-size:1.5em;font-style:normal;vertical-align:-.12em}
+.sm-stack{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 .1em}
+.sm-stack small{font-size:.55em;font-style:italic}
+/* legend chips */
+.chip{display:inline-block;width:.8em;height:.8em;border-radius:2px;vertical-align:-.05em;margin-right:.25em}
+.k-x{color:var(--c-x)} .k-h{color:var(--c-h)} .k-y{color:var(--c-y)} .k-w{color:var(--c-w)} .k-g{color:var(--c-g)} .k-c{color:var(--c-c)}
+/* figures */
+figure.fig{margin:2.2em calc(50% - min(50vw, var(--wide)/2) + 0px);padding:0 20px;max-width:none;scroll-margin-top:60px}
+figure.fig > .fi{max-width:var(--wide);margin:0 auto;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:14px 0 10px;background:var(--bg)}
+.fig-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-family:var(--sans)}
+.fig-head .num{font-weight:700;font-size:14px;color:var(--fg)}
+.fig-head .ttl{font-weight:600;font-size:15px;color:var(--muted)}
+.fig-head .tools{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.fig-head .tools .btn{font-size:12px;padding:5px 8px;min-height:28px}
+.params{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;font:13px var(--sans);color:var(--muted);margin:10px 0 4px;padding:8px 12px;background:var(--panel);border-radius:8px}
+.params label{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.params output{font-family:var(--mono);font-size:12.5px;color:var(--fg);min-width:3.6em;display:inline-block}
+.params input[type=range]{width:120px;accent-color:var(--c-h)}
+.params input[type=number]{width:72px;font:13px var(--mono);padding:4px 6px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg)}
+.params select{font:13px var(--sans);padding:4px 6px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);min-height:30px}
+.params .status{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.viz{width:100%;margin:6px 0 0;touch-action:manipulation}
+.viz svg{-webkit-user-select:none;user-select:none}
+.viz svg{width:100%;height:auto;display:block;overflow:visible}
+.below{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.steptext{font:15px/1.5 var(--sans);min-height:4.6em;padding:8px 2px 2px;color:var(--fg)}
+.steptext h4{margin:0 0 3px;font-size:15px;font-weight:650}
+.steptext h4 .sn{color:var(--c-h);font-variant-numeric:tabular-nums;margin-right:6px}
+.steptext p{margin:0;color:var(--muted)}
+.steptext p b{color:var(--fg);font-weight:600}
+.steptext .mono{font-family:var(--mono);font-size:13px;color:var(--fg)}
+.ctrl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:13px var(--sans);color:var(--muted);padding:6px 0 2px}
+.ctrl .btn{min-width:34px;justify-content:center}
+.ctrl .ind{font-variant-numeric:tabular-nums;min-width:6.5em;text-align:center;color:var(--fg)}
+.ctrl input[type=range]{flex:1;min-width:120px;accent-color:var(--c-h)}
+.ctrl select{font:13px var(--sans);padding:4px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);min-height:32px}
+figcaption{font:italic 15.5px/1.5 var(--serif);color:var(--muted);margin-top:8px;max-width:900px}
+figcaption b{font-style:normal;font-family:var(--sans);font-size:14px;color:var(--fg)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font:12.5px var(--sans);color:var(--muted);margin:4px 0 0}
+.fig:fullscreen{background:var(--bg);overflow:auto;margin:0;padding:20px}
+.fig:fullscreen > .fi{max-width:1400px}
+/* SVG semantic styles */
+svg text{font-family:var(--sans)}
+.t{fill:var(--fg);font-size:15px}
+.tm{fill:var(--muted);font-size:13px}
+.ts{font-size:12px}
+.tl{font-size:17px;font-weight:600}
+.tser{font-family:var(--serif)!important;font-style:italic}
+.mono{font-family:var(--mono)!important}
+.ln{stroke:var(--fg);stroke-width:1.5;fill:none}
+.lnm{stroke:var(--faint);stroke-width:1.2;fill:none}
+.grid{stroke:var(--rule);stroke-width:1;fill:none}
+.box{fill:var(--bg);stroke:var(--fg);stroke-width:1.5}
+.boxp{fill:var(--panel);stroke:var(--faint);stroke-width:1}
+.fx{fill:var(--c-x)} .fh{fill:var(--c-h)} .fy{fill:var(--c-y)} .fw{fill:var(--c-w)} .fg{fill:var(--c-g)} .fc{fill:var(--c-c)} .ff{fill:var(--fg)} .fm{fill:var(--muted)} .fb{fill:var(--bg)} .fp{fill:var(--panel)} .fhl{fill:var(--hl)}
+.sx{stroke:var(--c-x)} .sh{stroke:var(--c-h)} .sy{stroke:var(--c-y)} .sw{stroke:var(--c-w)} .sg{stroke:var(--c-g)} .sc{stroke:var(--c-c)} .sf{stroke:var(--fg)} .sm{stroke:var(--faint)}
+.nofill{fill:none}
+.halo{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.flow{stroke-dasharray:8 5;animation:dashflow .8s linear infinite}
+@keyframes dashflow{to{stroke-dashoffset:-13}}
+.hit{cursor:crosshair}
+/* layout: toc */
+nav.toc{font:14px/1.45 var(--sans)}
+nav.toc ol{list-style:none;margin:0;padding:0}
+nav.toc li{margin:0}
+nav.toc a{display:block;padding:3px 0 3px 10px;border:0;border-left:2px solid transparent;color:var(--muted)}
+nav.toc a.active{color:var(--fg);border-left-color:var(--c-h)}
+nav.toc .tt{font-weight:650;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.toc-side{position:fixed;top:90px;left:max(16px, calc(50% - var(--col)/2 - 280px));width:220px;max-height:calc(100vh - 120px);overflow:auto;display:none}
+@media (min-width:1360px){ .toc-side{display:block} .toc-inline{display:none} }
+.toc-side{opacity:0;pointer-events:none;transition:opacity .25s}
+.toc-side.show{opacity:1;pointer-events:auto}
+@media (max-width:780px){ .viz{overflow-x:auto;-webkit-overflow-scrolling:touch} .viz svg{min-width:740px} .topbar .brand{font-size:13px} }
+.toc-inline{margin:0 0 26px;border:1px solid var(--rule);border-radius:8px;padding:8px 14px}
+.toc-inline summary{cursor:pointer;font:600 14px var(--sans)}
+.refs{font-size:15.5px;line-height:1.5;padding-left:1.6em}
+.refs li{margin-bottom:.55em}
+.refs .doi{font-family:var(--mono);font-size:12.5px}
+table.cmp{border-collapse:collapse;width:100%;font:14.5px/1.4 var(--sans);margin:1.2em 0}
+table.cmp th,table.cmp td{border-bottom:1px solid var(--rule);padding:7px 8px;text-align:left;vertical-align:top}
+table.cmp th{font-weight:650;color:var(--muted);font-size:12.5px;letter-spacing:.05em;text-transform:uppercase}
+@media (max-width:560px){table.cmp{font-size:13px}table.cmp th,table.cmp td{padding:6px 4px}table.cmp th{font-size:11px;letter-spacing:0}}
+footer{border-top:1px solid var(--rule);font:13px var(--sans);color:var(--muted);text-align:center;padding:28px 20px 40px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);font:13px var(--sans);padding:8px 14px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
+.toast.on{opacity:1}
+@media (max-width:640px){
+  body{font-size:17.5px}
+  .eq{font-size:17px;padding-right:44px;justify-content:flex-start}
+  .eq .copy{display:none}
+  .params input[type=range]{width:100px}
+  .params label{white-space:normal;flex-wrap:wrap}
+  .params select{max-width:calc(100vw - 150px)}
+  .ctrl .btn{min-width:40px;min-height:38px}
+  h2{font-size:25px}
+}
+@media print{
+  .topbar,#progress,.toc-side,.toc-inline,.ctrl,.params,.fig-head .tools,.eq .copy,.toast{display:none!important}
+  body{font-size:11.5pt;background:#fff;color:#000}
+  figure.fig{margin:1.2em 0;padding:0;break-inside:avoid}
+  figure.fig > .fi{border:0}
+  a{border:0;color:#000}
+  h2{break-after:avoid}
+  .steptext{min-height:0}
+}
+
+.goals{margin:.3em 0 .6em;padding-left:1.2em}
+.goals li{margin:.15em 0}
+.hint{font:15px/1.5 var(--sans);color:var(--muted);margin:.4em 0 0}
+.code{font:13.5px/1.55 var(--mono);background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 16px;margin:1em 0;overflow-x:auto;white-space:pre}
+.eq-words{font:600 17px/1.5 var(--sans);text-align:center;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;margin:1em 0}
+.params input[type=text]{font:13px var(--mono);padding:5px 7px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);max-width:100%}
+.params label.wide{flex-basis:100%}
+.params [hidden]{display:none!important}
+.params label.wide input{flex:1}
+.gen{font:14px var(--sans);margin:6px 0 0;padding:10px 12px;border:1px solid var(--rule);border-radius:8px}
+.gen-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap;color:var(--muted)}
+.gen-row input[type=range]{width:120px;accent-color:var(--c-h)}
+.gen-row output{font:12.5px var(--mono);color:var(--fg)}
+.gen-out{font:15px/1.6 var(--mono);margin-top:8px;word-break:break-word;color:var(--fg);min-height:1.6em}
+.gen-out .gen-prefix{background:var(--hl);border-radius:3px;padding:0 2px}
+.quiz{display:grid;gap:14px;margin:1em 0}
+.quiz fieldset{border:1px solid var(--rule);border-radius:10px;padding:12px 16px 10px;margin:0;font:15.5px/1.45 var(--sans)}
+.quiz legend{font-weight:650;padding:0 6px}
+.quiz label{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border-radius:6px;cursor:pointer}
+.quiz label:hover{background:var(--panel)}
+.quiz input{margin-top:3px;accent-color:var(--c-h)}
+.quiz label.right{background:color-mix(in srgb,var(--c-y) 16%,transparent)}
+.quiz label.wrong{background:color-mix(in srgb,var(--c-g) 14%,transparent)}
+.quiz .fb{font-size:14.5px;color:var(--muted);margin:6px 8px 2px;min-height:0}
+.quiz .fb b{color:var(--fg)}
+.quiz-score{font:600 15px var(--sans);display:flex;gap:14px;align-items:center}
+dl.gloss{font-size:17px;margin:.6em 0}
+dl.gloss dt{font:650 15.5px var(--sans);margin-top:.7em}
+dl.gloss dd{margin:.1em 0 0 0;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="progress" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+<div class="topbar"><div class="in">
+  <span class="brand">Animation for Scientific Visualization</span><span class="sp"></span>
+  <button class="btn" id="themeBtn" aria-pressed="false" aria-label="Toggle dark mode">◐ Dark</button>
+  <button class="btn" id="printBtn" aria-label="Print or save as PDF">⎙ PDF</button>
+</div></div>
+
+<header class="hero">
+  <div class="kicker">Student tutorial · Scientific visualization</div>
+  <h1>Animation for Scientific Visualization</h1>
+  <p class="sub">When motion helps and when it hurts: showing time as time, timing and easing, animated transitions and object constancy, the limits of tracking moving objects, particles in unsteady flows, linked views of a dynamical system, change blindness, and structure from motion, with every example running live in your browser.</p>
+  <div class="meta"><span>No prerequisites</span><span>8 animated demos + quiz</span><span>≈ 45 min</span></div>
+</header>
+
+<div class="layout">
+<nav class="toc toc-side" aria-label="Table of contents"><div class="tt">Contents</div><ol id="tocSide"></ol></nav>
+<main id="main">
+<details class="toc-inline"><summary>Contents</summary><nav class="toc" aria-label="Table of contents (inline)"><ol id="tocInline"></ol></nav></details>
+
+<section class="abstract" id="abstract" aria-labelledby="abs-h">
+<h2 id="abs-h">What you will learn</h2>
+<ul class="goals">
+<li>The main <b>roles of animation</b> in scientific visualization, and the evidence on when it helps.</li>
+<li>How <b>timing</b>, <b>easing</b> and <b>frame rate</b> shape what viewers see, and why overshoot can misrepresent data.</li>
+<li>How to design <b>animated transitions</b> that keep <b>object constancy</b>, and why <b>staging</b> helps.</li>
+<li>The perceptual limits of animation: <b>tracking capacity</b> and <b>change blindness</b>.</li>
+<li>Where animation is hard to replace: <b>unsteady flows</b>, <b>dynamical systems</b> and <b>structure from motion</b> in 3-D.</li>
+<li>How to make animations <b>accessible</b>: pause controls, reduced motion and no harmful flashing.</li>
+</ul>
+<p class="hint">All data are synthetic and generated in your browser. Animations run only while a figure is on screen. Each animated figure has a “motion” switch to pause it; if your system asks for reduced motion, the figures show still frames instead.</p>
+</section>
+
+<h2 id="s1"><span class="n">1</span>What animation is for</h2>
+<p>Animation is any change of a graphic over time. In scientific visualization it plays several distinct roles: showing <b>time-varying data</b> by mapping data time to screen time; <b>transitions</b> between two views of the same data; showing a <b>process</b> such as a simulation or an algorithm; using <b>motion as a visual channel</b> to group or highlight (Bartram &amp; Ware, 2002); and <b>navigating 3-D</b> data by rotation. Each role has different strengths and risks.</p>
+<p>The evidence is mixed. Reviewing studies of educational graphics, Tversky, Morrison and Bétrancourt (2002) found that animations were often no better than equivalent static graphics, and proposed two principles: <b>congruence</b> (the change in the graphic should match the change in the concept) and <b>apprehension</b> (the animation must be slow and clear enough to be perceived and understood). Robertson et al. (2008) found animated trend displays engaging for presentation but the least effective form for analysis. Heer and Robertson (2007) found that well-designed transitions between statistical charts can improve graphical perception. The examples below show why all three findings are right.</p>
+
+<h2 id="s2"><span class="n">2</span>Time shown as time</h2>
+<p>Animating time-varying data is the most natural use of animation, but every frame replaces the previous one, so comparisons rely on memory. Static alternatives place moments next to each other (small multiples) or turn time into a spatial axis.</p>
+
+<figure class="fig" id="fig1"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 1.</span><span class="ttl">A pollutant pulse in a river: animation vs static views</span><span class="tools"></span></div>
+  <div class="params"><label><input type="checkbox" data-p="anim" checked> motion</label></div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig1-desc"><desc id="fig1-desc">An animated concentration profile of two pollutant releases moving down a river, six small-multiple snapshots, a space–time heat map with time on the vertical axis, line charts of peak position and peak concentration over time, and the animation linked to the space–time plot by a moving cursor.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 1.</b> Analytical solution of advection (4 km/h), diffusion (6 km²/h) and first-order decay (0.05 per hour) for two instantaneous releases. Peak speed fitted by least squares.</figcaption>
+</div></figure>
+
+<h2 id="s3"><span class="n">3</span>Timing, easing and frame rate</h2>
+<p>An animation has a duration, a pacing (how position changes over time, controlled by an <b>easing function</b>) and a frame rate. Traditional animators use “slow-in and slow-out” (Lasseter, 1987), and in a study of animated transitions slow-in/slow-out helped people track moving objects better than constant speed (Dragicevic et al., 2011). Some popular easings overshoot their target, which is harmless for a button but wrong for data.</p>
+
+<figure class="fig" id="fig2"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 2.</span><span class="ttl">The same motion with different timing</span><span class="tools"></span></div>
+  <div class="params">
+    <label><input type="checkbox" data-p="anim" checked> motion</label>
+    <label>Easing (last step) <select data-p="ease"><option value="linear">linear</option><option value="cubic" selected>slow-in / slow-out</option><option value="back">overshoot</option><option value="out">ease-out</option></select></label>
+    <label>Duration <input type="range" data-p="dur" min="0.2" max="3" step="0.1" value="1"><output></output></label>
+    <label>Frame rate <select data-p="fps"><option value="8">8 fps</option><option value="15">15 fps</option><option value="30">30 fps</option><option value="60" selected>60 fps</option></select></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig2-desc"><desc id="fig2-desc">An orange dot moving back and forth between two points with linear, slow-in/slow-out and overshoot easing, a row of grey dots marking its position at every frame, and a plot of position against time for each easing. One step shows a bar chart whose bars overshoot their true values during a transition, and another shows the motion at 8 frames per second.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 2.</b> Easing functions: linear, cubic in-out, “back” in-out (overshoot) and cubic ease-out. Peak speed and overshoot are computed from the easing function; frame jumps from duration and frame rate.</figcaption>
+</div></figure>
+
+<h2 id="s4"><span class="n">4</span>Animated transitions</h2>
+<p>When a chart changes (new data, a new sort order, a different chart type), an animated transition can show how the new view relates to the old one. Heer and Robertson (2007) proposed design principles for such transitions, among them keeping valid data graphics during the transition, respecting semantic correspondence, staging complex changes and keeping transitions simple. The key idea is <b>object constancy</b>: a mark that represents a data item should stay with that item throughout the motion.</p>
+
+<figure class="fig" id="fig3"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 3.</span><span class="ttl">Value change, re-sorting, staging and chart morphing</span><span class="tools"></span></div>
+  <div class="params"><label><input type="checkbox" data-p="anim" checked> motion</label></div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig3-desc"><desc id="fig3-desc">A bar chart of nitrate at ten stations animating between 2000 and 2020 values: bars changing height in place, bars re-sorting while changing height, a wrong transition that matches bars by position so that they morph into other stations, a staged transition, and bars turning into dots of a 2000-versus-2020 scatterplot.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 3.</b> Synthetic nitrate concentrations. All transitions use slow-in/slow-out timing and loop forward and back.</figcaption>
+</div></figure>
+
+<h2 id="s5"><span class="n">5</span>How many moving things can we follow?</h2>
+<p>Animations with many moving marks ask viewers to keep track of objects by their motion. In multiple-object tracking experiments, Pylyshyn and Storm (1988) showed that people can follow several identical targets among identical distractors, but only a limited number, and mistakes happen when targets pass close to distractors. Designers can reduce the load with highlighting, trails, slower motion or static traces.</p>
+
+<figure class="fig" id="fig4"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 4.</span><span class="ttl">Try it: multiple-object tracking</span><span class="tools"></span></div>
+  <div class="params">
+    <label><input type="checkbox" data-p="anim" checked> motion</label>
+    <label>Objects <input type="range" data-p="n" min="4" max="40" step="1" value="16"><output></output></label>
+    <label>Targets <input type="range" data-p="tg" min="1" max="8" step="1" value="4"><output></output></label>
+    <label>Speed <input type="range" data-p="spd" min="0.5" max="2" step="0.1" value="1"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig4-desc"><desc id="fig4-desc">Black discs moving smoothly in a box. Some are highlighted in orange, then become identical to the others for six seconds before being revealed again. Further steps add more discs and show trails behind the targets. A side panel reports how often targets pass close to other discs.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 4.</b> Smooth, deterministic paths; encounter rates are counted at 30 samples per second over one 10-second cycle.</figcaption>
+</div></figure>
+
+<h2 id="s6"><span class="n">6</span>Particles in unsteady flows</h2>
+<p>For time-dependent vector fields, animation is close to indispensable. In a steady flow, particles follow the streamlines of the field; in an unsteady flow they do not, so static streamlines of a single instant can mislead. Animated particles show where fluid actually goes. The double gyre (Shadden, Lekien &amp; Marsden, 2005) is a simple analytic flow used to study transport and mixing.</p>
+<div class="eq-words">ψ = A sin(π f(x,t)) sin(π y), f = a(t) x² + (1 − 2a(t)) x, a(t) = ε sin(ωt), on [0, 2] × [0, 1]; u = −∂ψ/∂y, v = ∂ψ/∂x</div>
+
+<figure class="fig" id="fig5"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 5.</span><span class="ttl">Field, particles, pathlines and a dye patch</span><span class="tools"></span></div>
+  <div class="params">
+    <label><input type="checkbox" data-p="anim" checked> motion</label>
+    <label>Unsteadiness ε <input type="range" data-p="eps" min="0" max="0.4" step="0.05" value="0.25"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig5-desc"><desc id="fig5-desc">The double-gyre velocity field drawn as arrows that change over time with a moving dividing line; 900 particles coloured by their starting half, mixing over time; streamlines of the field at one instant compared with the true particle paths; and a small dye patch stretched into a filament, animated and as four snapshots.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 5.</b> Fourth-order Runge–Kutta integration with step 0.05; A = 0.1, ω = 2π/10. Two time units pass per second of animation.</figcaption>
+</div></figure>
+
+<h2 id="s7"><span class="n">7</span>Processes and linked views</h2>
+<p>Simulations of dynamical systems produce states that evolve in time. Animation can show the state moving along its trajectory, and when several views show the same system, a shared clock links them. Static views with explicit time marks can carry the same information for print.</p>
+
+<figure class="fig" id="fig6"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 6.</span><span class="ttl">Predator–prey cycles in time and in the phase plane</span><span class="tools"></span></div>
+  <div class="params">
+    <label><input type="checkbox" data-p="anim" checked> motion</label>
+    <label>Initial prey <input type="range" data-p="x0" min="5" max="60" step="1" value="25"><output></output></label>
+    <label>Initial predators <input type="range" data-p="y0" min="2" max="30" step="1" value="6"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig6-desc"><desc id="fig6-desc">Lotka–Volterra predator–prey populations drawn progressively over time, a point moving around a closed orbit in the plane of prey against predators, both views animated together with a shared time cursor, and a static version with dots at equal time intervals along the orbit.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 6.</b> dx/dt = αx − βxy, dy/dt = δxy − γy with α = 1, β = 0.1, δ = 0.075, γ = 1.5; RK4 with step 0.01. Period and lag are measured from the computed peaks.</figcaption>
+</div></figure>
+
+<h2 id="s8"><span class="n">8</span>Showing change: animation vs difference</h2>
+<p>A common reason for animation is to show what changed between two states. Animation helps only if the visual system can detect the change as motion. Rensink, O’Regan and Clark (1997) showed that when a brief blank separates two images, even large changes become very hard to see (<b>change blindness</b>). If the change can be computed, showing it directly is often better.</p>
+
+<figure class="fig" id="fig7"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 7.</span><span class="ttl">Find the five changed cells</span><span class="tools"></span></div>
+  <div class="params">
+    <label><input type="checkbox" data-p="anim" checked> motion</label>
+    <label><input type="checkbox" data-p="reveal"> show changed cells</label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig7-desc"><desc id="fig7-desc">Two heat maps of a habitat index alternating with a blank in between, then alternating directly, then side by side, and finally a red-blue difference map in which the five changed cells are obvious.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 7.</b> The flicker alternates 0.5 s images with 0.25 s blanks of similar mean colour, well below three flashes per second.</figcaption>
+</div></figure>
+
+<h2 id="s9"><span class="n">9</span>Structure from motion in 3-D</h2>
+<p>A projection of 3-D data onto the screen loses depth. Motion restores it: when a point cloud rotates, viewers perceive its 3-D shape, the <b>kinetic depth effect</b> (Wallach &amp; O’Connell, 1953). Interactive 3-D scatterplots and volume renderings rely on this, often together with other depth cues.</p>
+
+<figure class="fig" id="fig8"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 8.</span><span class="ttl">Two hidden cylinders</span><span class="tools"></span></div>
+  <div class="params">
+    <label><input type="checkbox" data-p="anim" checked> motion</label>
+    <label>Mode (last step) <select data-p="mode"><option value="rotate" selected>rotate</option><option value="rock">rock</option><option value="static">static</option></select></label>
+    <label><input type="checkbox" data-p="cue" checked> depth cues</label>
+    <label>Speed <input type="range" data-p="spd" min="0.25" max="2" step="0.05" value="1"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig8-desc"><desc id="fig8-desc">A cloud of 700 points on two nested cylindrical shells, first as a static projection, then rotating, then rocking, then as front, side and top views, and finally rotating with depth cues of size and darkness.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 8.</b> Orthographic projection; rotation period 8 s, rocking period 4 s at speed ×1.</figcaption>
+</div></figure>
+
+<h2 id="s10"><span class="n">10</span>Guidelines and accessibility</h2>
+<div style="overflow-x:auto"><table class="cmp" aria-label="When to use animation in scientific visualization">
+<thead><tr><th>Purpose</th><th>Animation works well when…</th><th>Prefer a static view when…</th></tr></thead>
+<tbody>
+<tr><td><b>Time-varying data</b></td><td>presenting a process, giving an overview of dynamics</td><td>readers must compare moments or read values: small multiples, space–time plots, derived curves</td></tr>
+<tr><td><b>Transitions</b></td><td>the old and new views share data items and object constancy is kept</td><td>items cannot be matched, or many objects move in different directions at once</td></tr>
+<tr><td><b>Many moving items</b></td><td>items of interest are highlighted and few</td><td>readers must follow many identical items: use trails or static traces</td></tr>
+<tr><td><b>Flows and particles</b></td><td>the field is unsteady and transport or mixing matters</td><td>the flow is steady: streamlines show the same paths</td></tr>
+<tr><td><b>Processes and simulations</b></td><td>order and speed of events matter, with linked views</td><td>publishing in print: show snapshots or trajectories with time marks</td></tr>
+<tr><td><b>Showing change</b></td><td>two states alternate directly without masking</td><td>the change can be computed: show the difference</td></tr>
+<tr><td><b>3-D structure</b></td><td>the best viewing direction is unknown; use rocking for orientation</td><td>a natural axis gives an informative fixed projection</td></tr>
+</tbody></table></div>
+<div class="callout"><b class="lead">Practical checklist</b>
+1. Decide the role of the animation and whether a static view could do the same job. 2. Keep object constancy: match marks by data keys. 3. Use slow-in/slow-out and avoid overshoot on data marks. 4. Stage complex changes, and keep each stage short and simple. 5. Highlight what should be followed; limit the number of moving items. 6. Give users control: play, pause, step, scrub. 7. Respect reduced-motion settings and keep flashing below three per second. 8. For papers, provide key frames, a space–time view or a video link.</div>
+<p><b>Accessibility.</b> WCAG 2.2 requires that moving, blinking or scrolling content that starts automatically, lasts more than five seconds and is shown alongside other content can be paused, stopped or hidden (success criterion 2.2.2), and that content does not flash more than three times in any one second unless the flashes stay below the general and red flash thresholds (2.3.1). Browsers report a user’s “reduced motion” preference, which visualizations should respect, as this page does.</p>
+
+<h2 id="s11"><span class="n">11</span>Check your understanding</h2>
+<p>Choose an answer to see immediate feedback.</p>
+<div id="quiz" class="quiz"></div>
+
+<h2 id="s12"><span class="n">12</span>Summary</h2>
+<ol>
+<li>Animation has distinct roles: time as time, transitions, processes, motion as a channel and 3-D navigation.</li>
+<li>Animation is engaging but forces comparisons through memory; for analysis, small multiples and space–time plots are often faster and more accurate.</li>
+<li>Slow-in/slow-out timing helps tracking; easings that overshoot show values that do not exist.</li>
+<li>Animated transitions work when marks keep their identity (object constancy) and complex changes are staged.</li>
+<li>Viewers can track only a few identical moving objects; highlighting and trails reduce the load.</li>
+<li>In unsteady flows, particle animation or pathlines show transport that static streamlines miss.</li>
+<li>Change is hard to see when interrupted; a computed difference often shows it better than animation.</li>
+<li>Rotation reveals 3-D structure (kinetic depth effect); rocking keeps orientation, and depth cues resolve ambiguity.</li>
+<li>Always provide pause controls and honour reduced-motion preferences.</li>
+</ol>
+
+<h3 id="glossary">Glossary</h3>
+<dl class="gloss">
+<dt>Animated transition</dt><dd>An animation that interpolates between two states of a visualization.</dd>
+<dt>Object constancy</dt><dd>Keeping each mark attached to the same data item throughout a transition.</dd>
+<dt>Staging</dt><dd>Splitting a complex transition into a sequence of simpler steps.</dd>
+<dt>Easing function</dt><dd>A function that maps elapsed time to animation progress, controlling acceleration.</dd>
+<dt>Slow-in / slow-out</dt><dd>Easing that starts and ends slowly and moves fastest in the middle.</dd>
+<dt>Overshoot</dt><dd>Easing that moves past the target before settling.</dd>
+<dt>Frame rate</dt><dd>The number of images shown per second.</dd>
+<dt>Small multiples</dt><dd>A series of small static views of the same kind, one per moment or condition.</dd>
+<dt>Space–time plot</dt><dd>A plot with time as one spatial axis (kymograph, Hovmöller diagram).</dd>
+<dt>Multiple-object tracking</dt><dd>Following several identical moving objects among distractors by their motion.</dd>
+<dt>Streamline</dt><dd>A curve tangent to a velocity field at one instant.</dd>
+<dt>Pathline</dt><dd>The trajectory of a particle moving with an unsteady flow.</dd>
+<dt>Phase portrait</dt><dd>A plot of one state variable against another, showing trajectories of a dynamical system.</dd>
+<dt>Change blindness</dt><dd>Failure to notice changes between two views when the transition is interrupted.</dd>
+<dt>Kinetic depth effect</dt><dd>Perception of 3-D shape from the motion of a 2-D projection.</dd>
+<dt>Rocking</dt><dd>Rotating a 3-D view back and forth over a limited angle.</dd>
+<dt>Reduced motion</dt><dd>A user setting that asks software to minimise non-essential motion.</dd>
+</dl>
+
+<h2 id="refs">Further reading</h2>
+<ol class="refs">
+<li>Wallach, H., &amp; O’Connell, D. N. (1953). The kinetic depth effect. <i>Journal of Experimental Psychology</i>, 45(4), 205–217.</li>
+<li>Lasseter, J. (1987). Principles of traditional animation applied to 3D computer animation. <i>Computer Graphics (Proceedings of SIGGRAPH 87)</i>, 21(4), 35–44.</li>
+<li>Pylyshyn, Z. W., &amp; Storm, R. W. (1988). Tracking multiple independent targets: Evidence for a parallel tracking mechanism. <i>Spatial Vision</i>, 3(3), 179–197.</li>
+<li>Rensink, R. A., O’Regan, J. K., &amp; Clark, J. J. (1997). To see or not to see: The need for attention to perceive changes in scenes. <i>Psychological Science</i>, 8(5), 368–373.</li>
+<li>Bartram, L., &amp; Ware, C. (2002). Filtering and brushing with motion. <i>Information Visualization</i>, 1(1), 66–79.</li>
+<li>Tversky, B., Morrison, J. B., &amp; Bétrancourt, M. (2002). Animation: Can it facilitate? <i>International Journal of Human-Computer Studies</i>, 57(4), 247–262.</li>
+<li>Shadden, S. C., Lekien, F., &amp; Marsden, J. E. (2005). Definition and properties of Lagrangian coherent structures from finite-time Lyapunov exponents in two-dimensional aperiodic flows. <i>Physica D</i>, 212(3–4), 271–304.</li>
+<li>Heer, J., &amp; Robertson, G. (2007). Animated transitions in statistical data graphics. <i>IEEE Transactions on Visualization and Computer Graphics</i>, 13(6), 1240–1247.</li>
+<li>Robertson, G., Fernandez, R., Fisher, D., Lee, B., &amp; Stasko, J. (2008). Effectiveness of animation in trend visualization. <i>IEEE Transactions on Visualization and Computer Graphics</i>, 14(6), 1325–1332.</li>
+<li>Dragicevic, P., Bezerianos, A., Javed, W., Elmqvist, N., &amp; Fekete, J.-D. (2011). Temporal distortion for animated transitions. In <i>Proceedings of CHI 2011</i>, 2009–2018. ACM.</li>
+<li>W3C (2023). <i>Web Content Accessibility Guidelines (WCAG) 2.2</i>, success criteria 2.2.2 Pause, Stop, Hide and 2.3.1 Three Flashes or Below Threshold. https://www.w3.org/TR/WCAG22/</li>
+</ol>
+<p style="font-size:15px;color:var(--muted)">All data sets are synthetic and generated in your browser; no data leave your device.</p>
+</main>
+</div>
+<footer>Animation for Scientific Visualization — a hands-on tutorial · One self-contained file, works offline · Tip: click a figure, then use ← / → to step and Space to play or pause.</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* ===================== Training core: vanilla RNN & LSTM with exact BPTT ===================== */
+const Train = (() => {
+  function rngFrom(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function gauss(r) { let u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  const sig = z => 1 / (1 + Math.exp(-z));
+
+  // Delayed-recall task: x_0 = [b, 1], x_t = [eps_t, 0] (eps ~ U(-1,1)), target = (b+1)/2 at final step.
+  function makeBatch(r, n, T) {
+    const X = [], Y = [];
+    for (let s = 0; s < n; s++) {
+      const b = r() < 0.5 ? -1 : 1, seq = new Float64Array(2 * T);
+      seq[0] = b; seq[1] = 1;
+      for (let t = 1; t < T; t++) seq[2 * t] = 2 * r() - 1;
+      X.push(seq); Y.push(b > 0 ? 1 : 0);
+    }
+    return { X, Y };
+  }
+
+  // ---------- Vanilla RNN ----------
+  function initRNN(r, H) {
+    const D = 2, P = { Wx: new Float64Array(H * D), Wh: new Float64Array(H * H), bh: new Float64Array(H), wy: new Float64Array(H), by: new Float64Array(1) };
+    for (let i = 0; i < H * D; i++) P.Wx[i] = gauss(r) * Math.sqrt(1 / D);
+    for (let i = 0; i < H * H; i++) P.Wh[i] = gauss(r) * Math.sqrt(1 / H);
+    for (let i = 0; i < H; i++) P.wy[i] = gauss(r) * Math.sqrt(1 / H);
+    return { kind: 'rnn', H, D, P };
+  }
+  function rnnSample(M, x, T, y, G) {
+    const { H, D, P } = M, hs = new Float64Array((T + 1) * H);
+    for (let t = 0; t < T; t++) {
+      for (let i = 0; i < H; i++) {
+        let z = P.bh[i];
+        for (let d = 0; d < D; d++) z += P.Wx[i * D + d] * x[t * D + d];
+        for (let j = 0; j < H; j++) z += P.Wh[i * H + j] * hs[t * H + j];
+        hs[(t + 1) * H + i] = Math.tanh(z);
+      }
+    }
+    let s = P.by[0]; for (let i = 0; i < H; i++) s += P.wy[i] * hs[T * H + i];
+    const p = sig(s), loss = -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
+    if (G) {
+      const ds = p - y; G.by[0] += ds;
+      let dh = new Float64Array(H), dz = new Float64Array(H);
+      for (let i = 0; i < H; i++) { G.wy[i] += ds * hs[T * H + i]; dh[i] = ds * P.wy[i]; }
+      for (let t = T - 1; t >= 0; t--) {
+        for (let i = 0; i < H; i++) { const h = hs[(t + 1) * H + i]; dz[i] = dh[i] * (1 - h * h); }
+        const nh = new Float64Array(H);
+        for (let i = 0; i < H; i++) {
+          G.bh[i] += dz[i];
+          for (let d = 0; d < D; d++) G.Wx[i * D + d] += dz[i] * x[t * D + d];
+          for (let j = 0; j < H; j++) { G.Wh[i * H + j] += dz[i] * hs[t * H + j]; nh[j] += P.Wh[i * H + j] * dz[i]; }
+        }
+        dh = nh;
+      }
+    }
+    return { loss, p };
+  }
+
+  // ---------- LSTM (gate order i, f, g, o) ----------
+  function initLSTM(r, H, forgetBias = 1) {
+    const D = 2, P = { Wx: new Float64Array(4 * H * D), Wh: new Float64Array(4 * H * H), b: new Float64Array(4 * H), wy: new Float64Array(H), by: new Float64Array(1) };
+    for (let i = 0; i < 4 * H * D; i++) P.Wx[i] = gauss(r) * Math.sqrt(1 / D);
+    for (let i = 0; i < 4 * H * H; i++) P.Wh[i] = gauss(r) * Math.sqrt(1 / H);
+    for (let i = 0; i < H; i++) { P.b[H + i] = forgetBias; P.wy[i] = gauss(r) * Math.sqrt(1 / H); }
+    return { kind: 'lstm', H, D, P };
+  }
+  function lstmSample(M, x, T, y, G) {
+    const { H, D, P } = M, H4 = 4 * H;
+    const hs = new Float64Array((T + 1) * H), cs = new Float64Array((T + 1) * H), gates = new Float64Array(T * H4);
+    for (let t = 0; t < T; t++) {
+      for (let k = 0; k < H4; k++) {
+        let a = P.b[k];
+        for (let d = 0; d < D; d++) a += P.Wx[k * D + d] * x[t * D + d];
+        for (let j = 0; j < H; j++) a += P.Wh[k * H + j] * hs[t * H + j];
+        gates[t * H4 + k] = (k >= 2 * H && k < 3 * H) ? Math.tanh(a) : sig(a);
+      }
+      for (let i = 0; i < H; i++) {
+        const gi = gates[t * H4 + i], gf = gates[t * H4 + H + i], gg = gates[t * H4 + 2 * H + i], go = gates[t * H4 + 3 * H + i];
+        const c = gf * cs[t * H + i] + gi * gg;
+        cs[(t + 1) * H + i] = c; hs[(t + 1) * H + i] = go * Math.tanh(c);
+      }
+    }
+    let s = P.by[0]; for (let i = 0; i < H; i++) s += P.wy[i] * hs[T * H + i];
+    const p = sig(s), loss = -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
+    if (G) {
+      const ds = p - y; G.by[0] += ds;
+      let dh = new Float64Array(H), dc = new Float64Array(H);
+      const da = new Float64Array(H4);
+      for (let i = 0; i < H; i++) { G.wy[i] += ds * hs[T * H + i]; dh[i] = ds * P.wy[i]; }
+      for (let t = T - 1; t >= 0; t--) {
+        const ndc = new Float64Array(H);
+        for (let i = 0; i < H; i++) {
+          const gi = gates[t * H4 + i], gf = gates[t * H4 + H + i], gg = gates[t * H4 + 2 * H + i], go = gates[t * H4 + 3 * H + i];
+          const c = cs[(t + 1) * H + i], tc = Math.tanh(c);
+          const dO = dh[i] * tc;
+          const dC = dc[i] + dh[i] * go * (1 - tc * tc);
+          da[i] = dC * gg * gi * (1 - gi);
+          da[H + i] = dC * cs[t * H + i] * gf * (1 - gf);
+          da[2 * H + i] = dC * gi * (1 - gg * gg);
+          da[3 * H + i] = dO * go * (1 - go);
+          ndc[i] = dC * gf;
+        }
+        const nh = new Float64Array(H);
+        for (let k = 0; k < H4; k++) {
+          G.b[k] += da[k];
+          for (let d = 0; d < D; d++) G.Wx[k * D + d] += da[k] * x[t * D + d];
+          for (let j = 0; j < H; j++) { G.Wh[k * H + j] += da[k] * hs[t * H + j]; nh[j] += P.Wh[k * H + j] * da[k]; }
+        }
+        dh = nh; dc = ndc;
+      }
+    }
+    return { loss, p };
+  }
+
+  const sampleFn = M => (M.kind === 'rnn' ? rnnSample : lstmSample);
+  function zerosLike(P) { const G = {}; for (const k in P) G[k] = new Float64Array(P[k].length); return G; }
+
+  function gradBatch(M, batch, T) {
+    const G = zerosLike(M.P), f = sampleFn(M), n = batch.X.length; let L = 0;
+    for (let s = 0; s < n; s++) L += f(M, batch.X[s], T, batch.Y[s], G).loss;
+    for (const k in G) for (let i = 0; i < G[k].length; i++) G[k][i] /= n;
+    return { loss: L / n, G };
+  }
+  function evaluate(M, batch, T) {
+    const f = sampleFn(M); let L = 0, acc = 0;
+    for (let s = 0; s < batch.X.length; s++) { const o = f(M, batch.X[s], T, batch.Y[s], null); L += o.loss; acc += ((o.p > 0.5 ? 1 : 0) === batch.Y[s]) ? 1 : 0; }
+    return { loss: L / batch.X.length, acc: acc / batch.X.length };
+  }
+
+  class Adam {
+    constructor(P, lr, clip = 1) { this.lr = lr; this.clip = clip; this.t = 0; this.m = zerosLike(P); this.v = zerosLike(P); }
+    step(P, G) {
+      let nrm = 0; for (const k in G) for (const g of G[k]) nrm += g * g; nrm = Math.sqrt(nrm);
+      const sc = nrm > this.clip ? this.clip / nrm : 1; this.t++;
+      const b1 = 0.9, b2 = 0.999, c1 = 1 - Math.pow(b1, this.t), c2 = 1 - Math.pow(b2, this.t);
+      for (const k in P) {
+        const p = P[k], g = G[k], m = this.m[k], v = this.v[k];
+        for (let i = 0; i < p.length; i++) {
+          const gi = g[i] * sc; m[i] = b1 * m[i] + (1 - b1) * gi; v[i] = b2 * v[i] + (1 - b2) * gi * gi;
+          p[i] -= this.lr * (m[i] / c1) / (Math.sqrt(v[i] / c2) + 1e-8);
+        }
+      }
+      return nrm;
+    }
+  }
+  const countParams = M => Object.values(M.P).reduce((a, p) => a + p.length, 0);
+  return { rngFrom, gauss, sig, makeBatch, initRNN, initLSTM, rnnSample, lstmSample, gradBatch, evaluate, Adam, zerosLike, countParams };
+})();
+if (typeof module !== 'undefined') module.exports = Train;
+/* ============================ Bertin engine: colour science, colormaps, synthetic data ============================ */
+const BM = (() => {
+  const rng = s => Train.rngFrom(s), gauss = Train.gauss;
+  /* ---------- sRGB <-> CIELAB (D65) ---------- */
+  const s2l = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const l2s = c => 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+  const Xn = 0.95047, Zn = 1.08883;
+  const f = t => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+  const fi = t => (t * t * t > 216 / 24389 ? t * t * t : (116 * t - 16) * 27 / 24389);
+  function rgb2lab(c) {
+    const R = s2l(c[0]), G = s2l(c[1]), B = s2l(c[2]);
+    const X = 0.4124 * R + 0.3576 * G + 0.1805 * B, Y = 0.2126 * R + 0.7152 * G + 0.0722 * B, Z = 0.0193 * R + 0.1192 * G + 0.9505 * B;
+    const fx = f(X / Xn), fy = f(Y), fz = f(Z / Zn);
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+  }
+  function lab2rgb(lab) {
+    const fy = (lab[0] + 16) / 116, fx = fy + lab[1] / 500, fz = fy - lab[2] / 200;
+    const X = Xn * fi(fx), Y = fi(fy), Z = Zn * fi(fz);
+    const R = 3.2406 * X - 1.5372 * Y - 0.4986 * Z, G = -0.9689 * X + 1.8758 * Y + 0.0415 * Z, B = 0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+    return [R, G, B].map(v => Math.round(Math.max(0, Math.min(255, l2s(Math.max(0, v))))));
+  }
+  const Lstar = c => rgb2lab(c)[0];
+  const greyOfL = L => lab2rgb([L, 0, 0]);
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const ramp = stops => { const S = stops.map(hex); return t => { t = Math.max(0, Math.min(1, t)) * (S.length - 1); const i = Math.min(S.length - 2, Math.floor(t)), u = t - i; return [0, 1, 2].map(k => Math.round(S[i][k] + (S[i + 1][k] - S[i][k]) * u)); }; };
+  /* ---------- colormaps: t in [0,1] -> [r,g,b] ---------- */
+  const cl = v => Math.max(0, Math.min(1, v));
+  const CMAPS = {
+    grey: { name: 'grey (value only)', fn: t => greyOfL(10 + 85 * cl(t)) },
+    jet: { name: 'rainbow “jet” (hue)', fn: t => [cl(1.5 - Math.abs(4 * t - 3)), cl(1.5 - Math.abs(4 * t - 2)), cl(1.5 - Math.abs(4 * t - 1))].map(v => Math.round(255 * v)) },
+    viridis: { name: 'viridis (value + hue)', fn: ramp(['#440154', '#482475', '#414487', '#355f8d', '#2a788e', '#21918c', '#22a884', '#44bf70', '#7ad151', '#bddf26', '#fde725']) },
+    rdbu: { name: 'diverging blue–white–red', fn: ramp(['#053061', '#2166ac', '#4393c3', '#92c5de', '#d1e5f0', '#f7f7f7', '#fddbc7', '#f4a582', '#d6604d', '#b2182b', '#67001f']) },
+    isolum: { name: 'isoluminant hue (L* = 65)', fn: t => lab2rgb([65, 38 * Math.cos(Math.PI * (0.15 + 1.6 * cl(t))), 38 * Math.sin(Math.PI * (0.15 + 1.6 * cl(t)))]) }
+  };
+  const cmap = (k, t, classes) => { if (classes > 1) t = (Math.min(classes - 1, Math.floor(cl(t) * classes)) + 0.5) / classes; return CMAPS[k].fn(t); };
+  /* categorical hues (ColorBrewer-like, distinct) */
+  const CAT = ['#1b9e77', '#d95f02', '#7570b3', '#e7298a', '#66a61e', '#e6ab02'].map(hex);
+  /* ---------- Bertin's properties (levels of organisation) ---------- */
+  const VARS = [
+    { k: 'pos', name: 'Position (x, y)', a: 1, s: 1, o: 1, q: 1 },
+    { k: 'size', name: 'Size', a: 0, s: 1, o: 1, q: 1 },
+    { k: 'value', name: 'Value (lightness)', a: 0, s: 1, o: 1, q: 0 },
+    { k: 'texture', name: 'Texture (grain)', a: 1, s: 1, o: 1, q: 0 },
+    { k: 'hue', name: 'Colour (hue)', a: 1, s: 1, o: 0, q: 0 },
+    { k: 'orient', name: 'Orientation', a: 1, s: 2, o: 0, q: 0 },
+    { k: 'shape', name: 'Shape', a: 1, s: 0, o: 0, q: 0 }
+  ];
+  const VAR = Object.fromEntries(VARS.map(v => [v.k, v]));
+  /* ---------- Figure 4: synthetic star catalogue (HR diagram) ---------- */
+  function stars(seed = 7, n = 170) {
+    const r = rng(seed), out = [];
+    for (let i = 0; i < n; i++) {
+      const u = r(); let cls, T, logL;
+      if (u < 0.68) { cls = 0; const lt = 3.5 + 0.9 * Math.pow(r(), 1.6); T = Math.pow(10, lt); logL = 7.2 * Math.log10(T / 5772) + 0.22 * gauss(r); }
+      else if (u < 0.88) { cls = 1; T = 3600 + 1900 * r(); logL = 1.4 + 1.6 * (1 - (T - 3600) / 1900) * r() + 0.3 * r(); }
+      else if (u < 0.93) { cls = 2; T = 3500 + 16000 * r(); logL = 4.4 + 1.0 * r(); }
+      else { cls = 3; T = 6000 + 19000 * r(); const R = 0.009 + 0.006 * r(); logL = 2 * Math.log10(R) + 4 * Math.log10(T / 5772); }
+      const logR = 0.5 * logL - 2 * Math.log10(T / 5772); // Stefan–Boltzmann in solar units
+      out.push({ i, cls, T, logL, logR });
+    }
+    return out;
+  }
+  const CLASSES = ['main sequence', 'giant', 'supergiant', 'white dwarf'];
+  /* ---------- Figure 5: synthetic scalar field (temperature anomaly, °C) ---------- */
+  function field(kind, W = 150, H = 90) {
+    const v = new Float64Array(W * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const x = i / (W - 1), y = j / (H - 1);
+      let z = 1.6 * (x - 0.5) + 0.5 * Math.sin(3.1 * y + 1.2 * x);
+      z += 2.2 * Math.exp(-((x - 0.3) ** 2 + (y - 0.4) ** 2) / 0.012);
+      z -= 1.6 * Math.exp(-((x - 0.72) ** 2 + (y - 0.62) ** 2) / 0.02);
+      z += 0.35 * Math.exp(-((x - 0.62) ** 2 + (y - 0.25) ** 2) / 0.0025); // small, weak feature
+      if (kind === 'ramp') z = 4 * x - 2;
+      v[j * W + i] = z;
+    }
+    return { W, H, v, lo: -2.5, hi: 2.5 };
+  }
+  /* ---------- Figure 6: wind field around a vortex ---------- */
+  function wind(x, y) { // x in [0,300], y in [0,180] (y up); m/s
+    const cx = 160, cy = 95, dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy) + 1e-9, r0 = 32, G = 22;
+    const vt = r < r0 ? G * r / r0 : G * r0 / r;
+    return [-dy / r * vt + 4, dx / r * vt + 1];
+  }
+  /* ---------- Figure 7: districts (Voronoi) with counts, density, land use ---------- */
+  function clipHalf(poly, a, b, c) { // keep a*x + b*y <= c
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const P = poly[i], Q = poly[(i + 1) % poly.length], fp = a * P[0] + b * P[1] - c, fq = a * Q[0] + b * Q[1] - c;
+      if (fp <= 0) out.push(P);
+      if ((fp < 0 && fq > 0) || (fp > 0 && fq < 0)) { const t = fp / (fp - fq); out.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]); }
+    }
+    return out;
+  }
+  const polyArea = p => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; };
+  const centroid = p => { let A = 0, x = 0, y = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], c = a[0] * b[1] - b[0] * a[1]; A += c; x += (a[0] + b[0]) * c; y += (a[1] + b[1]) * c; } return [x / (3 * A), y / (3 * A)]; };
+  function districts(seed = 11, W = 100, H = 60) {
+    const r = rng(seed), seeds = [];
+    // dense near the "city" at (30, 35), sparse elsewhere: small urban districts, large rural ones
+    while (seeds.length < 34) {
+      const near = seeds.length < 12, x = near ? 30 + 13 * gauss(r) : 3 + (W - 6) * r(), y = near ? 33 + 9 * gauss(r) : 3 + (H - 6) * r();
+      if (x < 2 || x > W - 2 || y < 2 || y > H - 2) continue;
+      if (seeds.some(s => Math.hypot(s[0] - x, s[1] - y) < (near ? 5 : 9))) continue;
+      seeds.push([x, y]);
+    }
+    const D = seeds.map((s, i) => {
+      let poly = [[0, 0], [W, 0], [W, H], [0, H]];
+      seeds.forEach((t, j) => { if (j === i) return; const a = t[0] - s[0], b = t[1] - s[1], c = (t[0] * t[0] + t[1] * t[1] - s[0] * s[0] - s[1] * s[1]) / 2; poly = clipHalf(poly, a, b, c); });
+      return { i, seed: s, poly, area: polyArea(poly) };
+    });
+    D.forEach(d => {
+      const c = centroid(d.poly); d.c = c;
+      const dc = Math.hypot(c[0] - 30, c[1] - 33);
+      d.density = Math.round(Math.exp(Math.log(4000) - dc / 11 + 0.35 * gauss(r))); // people per km² (1 unit² = 1 km²)
+      d.pop = Math.round(d.density * d.area);
+      const u = r();
+      d.use = dc < 12 ? 2 : (c[0] > 62 && c[1] > 28 ? (u < 0.75 ? 0 : 1) : c[1] < 14 && c[0] > 55 ? 3 : (u < 0.25 ? 0 : 1));
+      d.forest = d.use === 0 ? 55 + 30 * r() : d.use === 3 ? 20 + 20 * r() : d.use === 2 ? 2 + 8 * r() : 8 + 22 * r();
+    });
+    return { W, H, D };
+  }
+  const USES = ['forest', 'farmland', 'urban', 'wetland'];
+  function classBreaks(vals, k, method) {
+    const s = vals.slice().sort((a, b) => a - b), lo = s[0], hi = s[s.length - 1], br = [];
+    for (let i = 1; i < k; i++) br.push(method === 'equal' ? lo + (hi - lo) * i / k : method === 'log' ? Math.exp(Math.log(lo) + (Math.log(hi) - Math.log(lo)) * i / k) : s[Math.floor(i * s.length / k)]);
+    return br;
+  }
+  const classOf = (v, br) => { let c = 0; while (c < br.length && v >= br[c]) c++; return c; };
+  /* ---------- Figure 8: ocean temperature at several depths ---------- */
+  const DEPTHS = [0, 25, 50, 100, 200, 400];
+  function ocean(seed = 5, months = 36) {
+    const r = rng(seed);
+    return DEPTHS.map(d => {
+      const A = 6 * Math.exp(-d / 70), lag = d / 45, base = 4 + 14 * Math.exp(-d / 160);
+      const pts = []; for (let m = 0; m <= months; m += 0.5) pts.push([m, base + A * Math.sin(2 * Math.PI * (m - 2.5 - lag) / 12) + 0.18 * gauss(r)]);
+      return { d, pts };
+    });
+  }
+  /* ---------- Figure 3: magnitude judgement trials ---------- */
+  function trial(seed) {
+    const r = rng(seed), vals = [];
+    for (let i = 0; i < 5; i++) vals.push(10 + Math.round(85 * r()));
+    let a = Math.floor(r() * 5), b = (a + 1 + Math.floor(r() * 4)) % 5;
+    if (vals[a] === vals[b]) vals[b] = vals[a] - 7;
+    if (vals[a] < vals[b]) [a, b] = [b, a];
+    return { vals, a, b, truth: 100 * vals[b] / vals[a] };
+  }
+  const cmErr = (judged, truth) => Math.log2(Math.abs(judged - truth) + 1 / 8);
+  return { rgb2lab, lab2rgb, Lstar, greyOfL, hex, CMAPS, cmap, CAT, VARS, VAR, stars, CLASSES, field, wind, districts, USES, classBreaks, classOf, polyArea, DEPTHS, ocean, trial, cmErr };
+})();
+/* ============================ Core utilities ============================ */
+const NS = 'http://www.w3.org/2000/svg';
+const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const fmt = (v, d = 2) => {
+  if (!isFinite(v)) return v > 0 ? '∞' : '−∞';
+  const s = (Math.abs(v) < 0.5 * Math.pow(10, -d) ? 0 : v).toFixed(d);
+  return s.replace('-', '−');
+};
+const sci = v => {
+  if (v === 0) return '0';
+  const e = Math.floor(Math.log10(Math.abs(v))), m = v / Math.pow(10, e);
+  if (e >= -2 && e <= 3) return fmt(v, e >= 2 ? 0 : 3 - Math.max(0, e));
+  return `${m.toFixed(2)}×10<sup>${String(e).replace('-', '−')}</sup>`;
+};
+const sciPlain = v => (v === 0 ? '0' : v.toExponential(2));
+
+function S(parent, tag, attrs = {}, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) if (attrs[k] !== undefined && attrs[k] !== null) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+/* math-ish labels: "W_{hh}", "h_t", "x^2", "h_{t−1}" -> tspans with sub/superscripts */
+function setMath(t, str) {
+  while (t.firstChild) t.removeChild(t.firstChild);
+  const re = /([_^])(\{([^}]*)\}|(.))/g;
+  let last = 0, m;
+  const add = (s, kind) => {
+    if (!s) return;
+    const sp = S(t, 'tspan', {}, s);
+    if (kind === '_') { sp.setAttribute('dy', '0.45em'); sp.setAttribute('font-size', '72%'); }
+    if (kind === '^') { sp.setAttribute('dy', '-0.7em'); sp.setAttribute('font-size', '72%'); }
+    if (kind === 'back_') sp.setAttribute('dy', '-0.324em');
+    if (kind === 'back^') sp.setAttribute('dy', '0.5em');
+  };
+  let pendingBack = null;
+  while ((m = re.exec(str))) {
+    const before = str.slice(last, m.index);
+    if (before) { add(before, pendingBack); pendingBack = null; }
+    else if (pendingBack) { add('​', pendingBack); pendingBack = null; }
+    add(m[3] !== undefined ? m[3] : m[4], m[1]);
+    pendingBack = 'back' + m[1];
+    last = re.lastIndex;
+  }
+  const rest = str.slice(last);
+  if (rest) add(rest, pendingBack); else if (pendingBack) add('​', pendingBack);
+  return t;
+}
+function T(parent, x, y, str, cls = 't', attrs = {}) {
+  const t = S(parent, 'text', Object.assign({ x, y, class: cls }, attrs));
+  if (/[_^]/.test(str)) setMath(t, str); else t.textContent = str;
+  return t;
+}
+function arrowDefs(svg, pre) {
+  const defs = S(svg, 'defs');
+  for (const c of ['f', 'm', 'x', 'h', 'y', 'w', 'g', 'c']) {
+    const mk = S(defs, 'marker', { id: `${pre}-ah-${c}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' });
+    S(mk, 'path', { d: 'M0,0.8 L10,5 L0,9.2 z', class: 'f' + c });
+  }
+  return c => `url(#${pre}-ah-${c})`;
+}
+function mulberry(seed) { return Train.rngFrom(seed); }
+function lerpState(a, b, p) {
+  if (typeof b === 'number') return typeof a === 'number' && isFinite(a) && isFinite(b) ? a + (b - a) * p : b;
+  if (Array.isArray(b)) return b.map((v, i) => lerpState(Array.isArray(a) ? a[i] : undefined, v, p));
+  if (b && typeof b === 'object') { const o = {}; for (const k in b) o[k] = lerpState(a ? a[k] : undefined, b[k], p); return o; }
+  return b;
+}
+const toastEl = () => document.getElementById('toast');
+let toastTimer = null;
+function toast(msg) { const t = toastEl(); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1600); }
+function download(name, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* ============================ Step controller ============================ */
+class Stepper {
+  constructor(fig, o) {
+    this.fig = fig; this.o = Object.assign({ dwell: 2200, dur: 750 }, o);
+    this.k = 0; this.playing = false; this.speed = 1; this.raf = null; this.timer = null;
+    this.textEl = fig.querySelector('.steptext');
+    this._buildUI();
+    this.cur = this.o.state(0);
+    this._render();
+  }
+  get n() { return this.o.count(); }
+  _btn(parent, label, aria, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.innerHTML = label; b.setAttribute('aria-label', aria); b.title = aria; b.addEventListener('click', fn); parent.appendChild(b); return b; }
+  _buildUI() {
+    const c = this.fig.querySelector('.ctrl'); c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Animation controls');
+    this.bPrev = this._btn(c, '&#9198;', 'Previous step', () => { this.pause(); this.goTo(this.k - 1); });
+    this.bPlay = this._btn(c, '&#9654;', 'Play', () => this.play());
+    this.bPause = this._btn(c, '&#10073;&#10073;', 'Pause', () => this.pause());
+    this.bNext = this._btn(c, '&#9197;', 'Next step', () => { this.pause(); this.goTo(this.k + 1); });
+    this.bReplay = this._btn(c, '&#8635;', 'Replay from the start', () => this.replay());
+    this.bReset = this._btn(c, 'Reset', 'Reset figure and parameters', () => this.reset());
+    this.ind = document.createElement('span'); this.ind.className = 'ind'; this.ind.setAttribute('aria-live', 'off'); c.appendChild(this.ind);
+    this.slider = document.createElement('input'); this.slider.type = 'range'; this.slider.min = 0; this.slider.step = 1; this.slider.setAttribute('aria-label', 'Step');
+    this.slider.addEventListener('input', () => { const v = +this.slider.value; this.pause(); this.goTo(v, { dur: 260 }); });
+    c.appendChild(this.slider);
+    const lab = document.createElement('label'); lab.textContent = 'Speed ';
+    this.sp = document.createElement('select'); this.sp.setAttribute('aria-label', 'Animation speed');
+    for (const v of [0.5, 1, 1.5, 2, 3]) { const op = document.createElement('option'); op.value = v; op.textContent = v + '×'; if (v === 1) op.selected = true; this.sp.appendChild(op); }
+    this.sp.addEventListener('change', () => { this.speed = +this.sp.value; if (this.playing) this._schedule(); });
+    lab.appendChild(this.sp); c.appendChild(lab);
+    const viz = this.fig.querySelector('.viz');
+    viz.tabIndex = 0;
+    viz.setAttribute('aria-label', (this.fig.querySelector('.fig-head .num') || {}).textContent + ' visualization. Use left and right arrow keys to step, space to play or pause.');
+    this.fig.addEventListener('keydown', e => {
+      const tg = e.target.tagName;
+      if (tg === 'INPUT' || tg === 'SELECT' || tg === 'TEXTAREA') return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); this.pause(); this.goTo(this.k + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); this.pause(); this.goTo(this.k - 1); }
+      else if ((e.key === ' ' || e.key === 'Spacebar') && tg !== 'BUTTON') { e.preventDefault(); this.playing ? this.pause() : this.play(); }
+    });
+  }
+  _ui() {
+    const n = this.n; this.k = clamp(this.k, 0, n - 1);
+    this.slider.max = Math.max(0, n - 1); this.slider.value = this.k;
+    this.ind.textContent = `Step ${this.k + 1} / ${n}`;
+    this.bPrev.disabled = this.k <= 0; this.bNext.disabled = this.k >= n - 1;
+    this.bPlay.setAttribute('aria-pressed', this.playing); this.bPause.setAttribute('aria-pressed', !this.playing);
+    const tx = this.o.text(this.k);
+    if (this.textEl) this.textEl.innerHTML = `<h4><span class="sn">${this.k + 1}/${n}</span>${tx.h}</h4><p>${tx.p}</p>`;
+  }
+  _render() { this.o.draw(this.cur, this.k); this._ui(); }
+  goTo(k, opt = {}) {
+    k = clamp(Math.round(k), 0, this.n - 1);
+    if (this.o.beforeStep) this.o.beforeStep(k);
+    const from = this.cur, to = this.o.state(k);
+    this.k = k; this._ui();
+    if (this.raf) cancelAnimationFrame(this.raf), (this.raf = null);
+    const dur = (opt.dur !== undefined ? opt.dur : this.o.dur) / this.speed;
+    if (REDUCED || opt.animate === false || dur <= 0) { this.cur = to; this.o.draw(to, k); return; }
+    const t0 = performance.now();
+    const tick = now => {
+      const p = clamp((now - t0) / dur, 0, 1);
+      this.cur = p >= 1 ? to : lerpState(from, to, ease(p));
+      this.o.draw(this.cur, k);
+      this.raf = p < 1 ? requestAnimationFrame(tick) : null;
+    };
+    this.raf = requestAnimationFrame(tick);
+  }
+  _schedule() {
+    clearTimeout(this.timer);
+    const wait = (this.o.dur + this.o.dwell) / this.speed;
+    this.timer = setTimeout(() => {
+      if (!this.playing) return;
+      if (this.k >= this.n - 1) { this.pause(); return; }
+      this.goTo(this.k + 1); this._schedule();
+    }, wait);
+  }
+  play() {
+    if (this.playing) return;
+    if (this.k >= this.n - 1) this.goTo(0, { animate: false });
+    this.playing = true; this._ui();
+    if (REDUCED) { this.pause(); this.goTo(this.n - 1, { animate: false }); return; }
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { if (!this.playing) return; if (this.k < this.n - 1) this.goTo(this.k + 1); this._schedule(); }, 250);
+  }
+  pause() { this.playing = false; clearTimeout(this.timer); this.timer = null; this._ui(); }
+  replay() { this.pause(); this.goTo(0, { animate: false }); this.play(); }
+  reset() { this.pause(); if (this.o.onReset) this.o.onReset(); this.cur = this.o.state(0); this.k = 0; this.goTo(0, { animate: false }); }
+  refresh(dur = 220) { this.k = clamp(this.k, 0, this.n - 1); this.goTo(this.k, { dur }); }
+}
+
+/* ============================ Parameters ============================ */
+function bindParams(fig, fmts, onChange) {
+  const P = {}, defaults = {}, inputs = {};
+  const read = inp => inp.type === 'checkbox' ? inp.checked : (inp.type === 'range' || inp.type === 'number') ? parseFloat(inp.value) : inp.value;
+  const show = (key) => {
+    const inp = inputs[key], out = inp.parentElement.querySelector('output');
+    if (out) out.textContent = fmts[key] ? fmts[key](P[key]) : String(P[key]);
+  };
+  fig.querySelectorAll('[data-p]').forEach(inp => {
+    const key = inp.dataset.p; inputs[key] = inp; P[key] = read(inp); defaults[key] = P[key]; show(key);
+    const ev = (inp.type === 'range' || inp.type === 'text') ? 'input' : 'change';
+    inp.addEventListener(ev, () => {
+      let v = read(inp);
+      if (inp.type === 'number') { const mn = +inp.min, mx = +inp.max; if (!isFinite(v)) v = defaults[key]; v = clamp(Math.round(v), mn, mx); inp.value = v; }
+      P[key] = v; show(key); onChange(key);
+    });
+  });
+  return {
+    P,
+    set(key, v) { P[key] = v; const inp = inputs[key]; if (inp.type === 'checkbox') inp.checked = v; else inp.value = v; show(key); },
+    reset() { for (const k in defaults) this.set(k, defaults[k]); }
+  };
+}
+
+/* ============================ Export & toolbar ============================ */
+const STYLE_PROPS = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'dominant-baseline', 'visibility', 'display', 'paint-order', 'stroke-linejoin', 'image-rendering'];
+function serializeSVG(svg) {
+  const clone = svg.cloneNode(true);
+  const src = svg.querySelectorAll('*'), dst = clone.querySelectorAll('*');
+  src.forEach((n, i) => {
+    const cs = getComputedStyle(n); let st = '';
+    for (const p of STYLE_PROPS) { const v = cs.getPropertyValue(p); if (v) st += `${p}:${v};`; }
+    dst[i].setAttribute('style', st); dst[i].removeAttribute('class');
+  });
+  const vb = svg.viewBox.baseVal;
+  clone.setAttribute('xmlns', NS); clone.setAttribute('width', vb.width); clone.setAttribute('height', vb.height);
+  const bg = document.createElementNS(NS, 'rect');
+  bg.setAttribute('x', vb.x - 10); bg.setAttribute('y', vb.y - 10); bg.setAttribute('width', vb.width + 20); bg.setAttribute('height', vb.height + 20);
+  bg.setAttribute('fill', getComputedStyle(document.body).backgroundColor);
+  clone.insertBefore(bg, clone.firstChild);
+  clone.setAttribute('viewBox', `${vb.x - 10} ${vb.y - 10} ${vb.width + 20} ${vb.height + 20}`);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+}
+function exportPNG(svg, name) {
+  const str = serializeSVG(svg), vb = svg.viewBox.baseVal, scale = 2;
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement('canvas'); cv.width = (vb.width + 20) * scale; cv.height = (vb.height + 20) * scale;
+    const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, cv.width, cv.height);
+    cv.toBlob(b => { if (b) download(name, b); else toast('PNG export failed'); }, 'image/png');
+  };
+  img.onerror = () => toast('PNG export failed in this browser');
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(str);
+}
+const CSV = {};
+function initToolbars() {
+  document.querySelectorAll('figure.fig').forEach(fig => {
+    const tools = fig.querySelector('.tools'), id = fig.id, svg = fig.querySelector('.viz svg');
+    const mk = (label, aria, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = label; b.title = aria; b.setAttribute('aria-label', aria); b.addEventListener('click', fn); tools.appendChild(b); };
+    if (document.fullscreenEnabled) mk('⛶ Full screen', 'Toggle full-screen view of this figure', () => { if (document.fullscreenElement) document.exitFullscreen(); else fig.requestFullscreen().catch(() => toast('Full screen not available')); });
+    mk('SVG', 'Download this figure as SVG', () => download(`animation-${id}.svg`, new Blob([serializeSVG(svg)], { type: 'image/svg+xml' })));
+    mk('PNG', 'Download this figure as PNG', () => exportPNG(svg, `animation-${id}.png`));
+    if (CSV[id]) mk('CSV', 'Download the simulation data as CSV', () => download(`animation-${id}-data.csv`, new Blob([CSV[id]()], { type: 'text/csv' })));
+  });
+}
+
+/* ============================ Page chrome ============================ */
+function initChrome() {
+  // theme
+  const btn = document.getElementById('themeBtn'), root = document.documentElement;
+  let saved = null; try { saved = localStorage.getItem('rnn-theme'); } catch (e) {}
+  const apply = th => { root.dataset.theme = th; btn.setAttribute('aria-pressed', th === 'dark'); btn.textContent = th === 'dark' ? '◑ Light' : '◐ Dark'; };
+  apply(saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  btn.addEventListener('click', () => { const th = root.dataset.theme === 'dark' ? 'light' : 'dark'; apply(th); try { localStorage.setItem('rnn-theme', th); } catch (e) {} });
+  document.getElementById('printBtn').addEventListener('click', () => window.print());
+  // toc
+  const heads = [...document.querySelectorAll('main h2[id]')].filter(h => h.id !== 'abs-h');
+  for (const ol of [document.getElementById('tocSide'), document.getElementById('tocInline')]) {
+    const add = (id, label) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = '#' + id; a.textContent = label; a.dataset.t = id; li.appendChild(a); ol.appendChild(li); };
+    add('abstract', 'Abstract');
+    heads.forEach(h => add(h.id, h.textContent.replace(/^(\d+)/, '$1 ')));
+  }
+  const links = [...document.querySelectorAll('nav.toc a')], prog = document.getElementById('progress'), side = document.querySelector('.toc-side'), hero = document.querySelector('header.hero');
+  let ticking = false;
+  const onScroll = () => {
+    ticking = false;
+    const de = document.documentElement, max = de.scrollHeight - de.clientHeight, f = max > 0 ? de.scrollTop / max : 0;
+    prog.style.width = (f * 100).toFixed(2) + '%'; prog.setAttribute('aria-valuenow', Math.round(f * 100));
+    let cur = 'abstract';
+    for (const h of heads) if (h.getBoundingClientRect().top < 120) cur = h.id;
+    links.forEach(a => a.classList.toggle('active', a.dataset.t === cur));
+    side.classList.toggle('show', hero.getBoundingClientRect().bottom < 90);
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
+  // copyable equations
+  document.querySelectorAll('.eq[data-tex]').forEach(eq => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'copy'; b.textContent = 'copy TeX'; b.setAttribute('aria-label', 'Copy equation as LaTeX');
+    b.addEventListener('click', () => {
+      const tex = eq.dataset.tex;
+      const done = () => toast('LaTeX copied to clipboard');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(tex).then(done, () => fallback());
+      else fallback();
+      function fallback() { const ta = document.createElement('textarea'); ta.value = tex; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Copy failed'); } ta.remove(); }
+    });
+    eq.appendChild(b);
+    eq.setAttribute('role', 'math'); eq.setAttribute('aria-label', eq.textContent.replace('copy TeX', '').trim());
+  });
+}
+/* ============================ Plot helpers ============================ */
+let CLIPN = 0;
+function plotAxes(g, o) {
+  const px = v => o.x0 + (v - o.xr[0]) / (o.xr[1] - o.xr[0]) * o.w, py = v => o.y0 + o.h - (v - o.yr[0]) / (o.yr[1] - o.yr[0]) * o.h;
+  (o.xt || []).forEach(v => { S(g, 'line', { x1: px(v), x2: px(v), y1: o.y0, y2: o.y0 + o.h, class: 'grid' }); T(g, px(v), o.y0 + o.h + 17, (o.xf || String)(v), 'tm ts', { 'text-anchor': 'middle' }); });
+  (o.yt || []).forEach(v => { S(g, 'line', { x1: o.x0, x2: o.x0 + o.w, y1: py(v), y2: py(v), class: 'grid' }); T(g, o.x0 - 7, py(v) + 4, (o.yf || String)(v), 'tm ts', { 'text-anchor': 'end' }); });
+  S(g, 'rect', { x: o.x0, y: o.y0, width: o.w, height: o.h, class: 'nofill sm' });
+  if (o.xl) T(g, o.x0 + o.w, o.y0 + o.h + 36, o.xl, 'tm ts', { 'text-anchor': 'end' });
+  if (o.yl) T(g, o.x0, o.y0 - 10, o.yl, 'tm ts');
+  const id = 'clp' + (++CLIPN), defs = S(g, 'defs'), cp = S(defs, 'clipPath', { id }); S(cp, 'rect', { x: o.x0, y: o.y0, width: o.w, height: o.h });
+  return { px, py, clip: `url(#${id})`, inv: (X, Y) => [o.xr[0] + (X - o.x0) / o.w * (o.xr[1] - o.xr[0]), o.yr[0] + (o.y0 + o.h - Y) / o.h * (o.yr[1] - o.yr[0])], o };
+}
+function svgPt(svg, e) { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+function curvePath(f, px, py, x0, x1, n = 160) { let d = ''; for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = f(x); if (!isFinite(y)) continue; d += (d ? 'L' : 'M') + px(x).toFixed(1) + ',' + clamp(py(y), -4000, 4000).toFixed(1); } return d; }
+function clearG(g) { while (g.firstChild) g.removeChild(g.firstChild); }
+function dragify(el, svg, onMove, onEnd) {
+  el.style.cursor = 'grab'; el.style.touchAction = 'none';
+  let on = false;
+  el.addEventListener('pointerdown', e => { on = true; el.setPointerCapture(e.pointerId); e.preventDefault(); });
+  el.addEventListener('pointermove', e => { if (!on) return; const p = svgPt(svg, e); onMove(p.x, p.y); });
+  const end = () => { if (on && onEnd) onEnd(); on = false; };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+/* ---------- pixel images drawn through a canvas into an SVG <image> ---------- */
+const PAL = { orange: [232, 122, 20], blue: [45, 110, 225], green: [30, 160, 95], red: [215, 50, 70], purple: [135, 85, 205], yellow: [240, 190, 40], teal: [20, 160, 170], pink: [220, 90, 170], grey: [140, 140, 140] };
+const PAL_LIST = [PAL.orange, PAL.blue, PAL.green, PAL.red, PAL.purple, PAL.yellow, PAL.teal, PAL.pink, [120, 170, 60], [200, 120, 80], [90, 90, 200], [180, 60, 120]];
+const rgbStr = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+function pixImage(parent, x, y, w, h) {
+  const im = S(parent, 'image', { x, y, width: w, height: h, preserveAspectRatio: 'none', style: 'image-rendering:pixelated' });
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d');
+  return {
+    el: im,
+    set(W, H, fn) {
+      cv.width = W; cv.height = H; const d = cx.createImageData(W, H);
+      for (let i = 0; i < W * H; i++) { const c = fn(i); if (!c) continue; d.data[i * 4] = c[0]; d.data[i * 4 + 1] = c[1]; d.data[i * 4 + 2] = c[2]; d.data[i * 4 + 3] = c.length > 3 ? c[3] : 255; }
+      cx.putImageData(d, 0, 0); im.setAttribute('href', cv.toDataURL());
+    },
+    show(on) { im.setAttribute('display', on ? null : 'none'); }
+  };
+}
+const grayC = v => { const g = Math.max(0, Math.min(255, Math.round(v))); return [g, g, g]; };
+function panelTitle(svg, x, y, t) { return T(svg, x, y, t, 't', { 'font-weight': 700, 'font-size': 14 }); }
+/* ============================ Helpers for Gestalt figures ============================ */
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+const rng = seed => Train.rngFrom(seed);
+const gauss = r => { let u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+const C3 = [PAL.blue, PAL.orange, PAL.green, PAL.purple, PAL.red, PAL.teal];
+const col = c => rgbStr(c);
+function panelLines(g, x, y, rows, lh = 19) { rows.forEach((r, i) => { if (!r) return; const t = T(g, x, y + i * lh, r[0], r[1] || 't ts'); if (r[2]) t.setAttribute('font-weight', r[2]); if (r[3]) t.setAttribute('fill', r[3]); }); }
+function wrapText(g, x, y, str, maxChars, cls = 't ts', lh = 17) { const words = str.split(' '); let line = '', k = 0; for (const w of words) { if ((line + ' ' + w).trim().length > maxChars) { T(g, x, y + k * lh, line.trim(), cls); k++; line = w; } else line += ' ' + w; } if (line.trim()) { T(g, x, y + k * lh, line.trim(), cls); k++; } return k; }
+const title = (g, x, y, s, o = {}) => T(g, x, y, s, 't', Object.assign({ 'font-weight': 700 }, o));
+const sub = (g, x, y, s, o = {}) => T(g, x, y, s, 'tm ts', o);
+/* a marker of a given shape */
+function mark(g, kind, x, y, s, fill, o = {}) {
+  const a = Object.assign({ fill }, o);
+  if (kind === 'circle') return S(g, 'circle', Object.assign({ cx: x, cy: y, r: s }, a));
+  if (kind === 'square') return S(g, 'rect', Object.assign({ x: x - s * 0.9, y: y - s * 0.9, width: s * 1.8, height: s * 1.8 }, a));
+  if (kind === 'triangle') return S(g, 'path', Object.assign({ d: `M${x},${y - s * 1.15}L${x + s * 1.05},${y + s * 0.8}L${x - s * 1.05},${y + s * 0.8}Z` }, a));
+  if (kind === 'diamond') return S(g, 'path', Object.assign({ d: `M${x},${y - s * 1.2}L${x + s * 1.2},${y}L${x},${y + s * 1.2}L${x - s * 1.2},${y}Z` }, a));
+  if (kind === 'cross') return S(g, 'path', Object.assign({ d: `M${x - s},${y - s}L${x + s},${y + s}M${x - s},${y + s}L${x + s},${y - s}`, stroke: fill, 'stroke-width': 2.2, fill: 'none' }, o));
+  return null;
+}
+const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'cross'];
+const mean = a => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
+const sum = a => a.reduce((s, v) => s + v, 0);
+/* a light frame for a sub-panel */
+const frame = (g, x, y, w, h) => S(g, 'rect', { x, y, width: w, height: h, class: 'fp', rx: 6 });
+/* ============================ Animation helpers ============================ */
+// A render loop that runs only while the figure is on screen, the page is visible, motion is allowed and the
+// figure's "motion" switch is on. frame(t) receives the animation time in seconds; t stops advancing while paused.
+function makeLoop(fig, frame, opts = {}) {
+  const svg = fig.querySelector('svg');
+  let raf = null, visible = false, on = true, acc = opts.start || 0, last = null;
+  const allowed = () => on && visible && !document.hidden && !REDUCED;
+  function tick(now) {
+    raf = null;
+    if (!allowed()) { last = null; return; }
+    if (last != null) acc += Math.min(0.1, (now - last) / 1000) * (opts.speed ? opts.speed() : 1);
+    last = now; frame(acc); raf = requestAnimationFrame(tick);
+  }
+  const kick = () => { if (!raf && allowed()) raf = requestAnimationFrame(tick); };
+  new IntersectionObserver(es => { visible = es[0].isIntersecting; kick(); }).observe(svg);
+  document.addEventListener('visibilitychange', kick);
+  return {
+    get t() { return acc; },
+    set t(v) { acc = v; },
+    setOn(v) { on = v; if (!v) last = null; kick(); },
+    redraw() { frame(acc); },
+    kick
+  };
+}
+const EASE = {
+  linear: t => t,
+  cubic: t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2,
+  back: t => { const c1 = 1.70158 * 1.525; return t < 0.5 ? (Math.pow(2 * t, 2) * ((c1 + 1) * 2 * t - c1)) / 2 : (Math.pow(2 * t - 2, 2) * ((c1 + 1) * (t * 2 - 2) + c1) + 2) / 2; },
+  out: t => 1 - Math.pow(1 - t, 3)
+};
+const EASE_NAME = { linear: 'linear (constant speed)', cubic: 'slow-in / slow-out (cubic)', back: 'overshoot (“back”)', out: 'ease-out (fast start)' };
+// a looping 0→1→0 schedule: move (m s), hold (h s), move back, hold
+function pingpong(t, m, h) { const P = 2 * (m + h), s = ((t % P) + P) % P; if (s < m) return { u: s / m, dir: 1 }; if (s < m + h) return { u: 1, dir: 0 }; if (s < 2 * m + h) return { u: 1 - (s - m - h) / m, dir: -1 }; return { u: 0, dir: 0 }; }
+const lerp = (a, b, u) => a + (b - a) * u;
+/* ============================ Figure 1: time as time vs time as space ============================ */
+function initFig1() {
+  const fig = document.getElementById('fig1'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), dyn = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, {}, (key) => { if (key === 'anim') loop.setOn(prm.P.anim); });
+  // advection–diffusion–decay of two pollutant releases in a river (x in km, t in h)
+  const U = 4, Dd = 6, K = 0.05, T0 = 1, T1 = 21, REL = [[0, 5, 1], [8, 5, 0.7]];
+  const conc = (x, t) => REL.reduce((s, [tr, x0, m]) => { const tt = t - tr; if (tt <= 0.3) return s; return s + m * 100 / Math.sqrt(4 * Math.PI * Dd * tt) * Math.exp(-((x - x0 - U * tt) ** 2) / (4 * Dd * tt)) * Math.exp(-K * tt); }, 0);
+  const XS = Array.from({ length: 201 }, (_, i) => i * 0.5), TS = Array.from({ length: 121 }, (_, i) => T0 + i * (T1 - T0) / 120);
+  const peak = t => { let bx = 0, bv = -1; XS.forEach(x => { if (x > 4 + U * Math.max(0, t - 8) * 0 && x > 0) { const v = REL[0][2] * 100 / Math.sqrt(4 * Math.PI * Dd * (t)) * Math.exp(-((x - 5 - U * t) ** 2) / (4 * Dd * t)) * Math.exp(-K * t); if (v > bv) { bv = v; bx = x; } } }); return [bx, bv]; };
+  const P1 = TS.map(t => [t, ...peak(t)]);
+  // least-squares speed of the first pulse from its peak positions while it is inside the reach
+  const inR = P1.filter(p => p[1] < 95), speed = (() => { const n = inR.length, mt = mean(inR.map(p => p[0])), mx = mean(inR.map(p => p[1])); return sum(inR.map(p => (p[0] - mt) * (p[1] - mx))) / sum(inR.map(p => (p[0] - mt) ** 2)); })();
+  const CMAX = conc(5 + U * 0.2, 1.2) * 0 + Math.max(...TS.flatMap(t => XS.map(x => conc(x, t))));
+  const MT = 8; // seconds of animation for the full time range
+  const tOf = s => T0 + ((s % MT) / MT) * (T1 - T0);
+  let A1 = null, A2 = null;
+  const state = k => ({ k });
+  function profile(x0, y0, w, h, t, ghost) {
+    const A = plotAxes(g, { x0, y0, w, h, xr: [0, 100], yr: [0, CMAX * 1.05], xt: [0, 25, 50, 75, 100], yt: [0, 2, 4, 6, 8], xl: 'distance downstream (km)', yl: 'concentration (mg/L)' });
+    return A;
+  }
+  function drawProfile(A, t, col_ = col(PAL.blue)) { S(dyn, 'path', { d: XS.map((x, i) => `${i ? 'L' : 'M'}${A.px(x).toFixed(1)},${A.py(conc(x, t)).toFixed(1)}`).join(''), fill: 'none', stroke: col_, 'stroke-width': 2.5 }); }
+  function spaceTime(x0, y0, w, h) {
+    const A = plotAxes(g, { x0, y0, w, h, xr: [0, 100], yr: [T0, T1], xt: [0, 25, 50, 75, 100], yt: [1, 6, 11, 16, 21], xl: 'distance downstream (km)', yl: 'time (h)' });
+    const W = 100, H = 60; pixImage(g, x0, y0, w, h).set(W, H, i => { const xi = i % W, yi = Math.floor(i / W), x = xi + 0.5, t = T1 - (yi + 0.5) / H * (T1 - T0), v = conc(x, t) / CMAX; return v < 0.01 ? null : BM.cmap('viridis', Math.pow(v, 0.6)); });
+    S(g, 'rect', { x: x0, y: y0, width: w, height: h, fill: 'none', stroke: 'var(--rule)' });
+    return A;
+  }
+  function frame(s) {
+    clearG(dyn); const k = st ? st.k : 0, t = tOf(s);
+    if (k === 0 && A1) { drawProfile(A1, t); T(dyn, 70 + 520, 70, `t = ${fmt(t, 1)} h`, 't', { 'text-anchor': 'end', 'font-weight': 700 }); }
+    if (k === 4 && A1 && A2) { drawProfile(A1, t); T(dyn, 330, 66, `t = ${fmt(t, 1)} h`, 't ts', { 'text-anchor': 'end', 'font-weight': 700 }); const y = A2.py(t); S(dyn, 'line', { x1: A2.px(0), x2: A2.px(100), y1: y, y2: y, stroke: col(PAL.orange), 'stroke-width': 2.5 }); }
+  }
+  const loop = makeLoop(fig, frame, { start: 3 });
+  function draw(s, k) {
+    clearG(g); clearG(panel); clearG(dyn); A1 = A2 = null;
+    if (k === 0) { A1 = profile(70, 50, 520, 300); title(g, 70, 26, 'Animation: the concentration profile moving downstream'); }
+    if (k === 1) { title(g, 30, 26, 'Small multiples: six moments of the same process'); const tt = [2, 5, 8, 11, 14, 17]; tt.forEach((t, i) => { const x0 = 40 + (i % 3) * 200, y0 = 55 + Math.floor(i / 3) * 175; const A = plotAxes(g, { x0, y0, w: 170, h: 120, xr: [0, 100], yr: [0, CMAX * 1.05], xt: [0, 50, 100], yt: [0, 5] }); S(g, 'path', { d: XS.map((x, j) => `${j ? 'L' : 'M'}${A.px(x).toFixed(1)},${A.py(conc(x, t)).toFixed(1)}`).join(''), fill: 'none', stroke: col(PAL.blue), 'stroke-width': 2 }); T(g, x0 + 165, y0 + 14, `t = ${t} h`, 'tm ts', { 'text-anchor': 'end', 'font-weight': 700 }); }); }
+    if (k === 2) { title(g, 70, 26, 'Space–time plot: time becomes a spatial axis'); A2 = spaceTime(70, 50, 520, 300); S(g, 'path', { d: inR.map((p, i) => `${i ? 'L' : 'M'}${A2.px(p[1]).toFixed(1)},${A2.py(p[0]).toFixed(1)}`).join(''), fill: 'none', stroke: col(PAL.orange), 'stroke-width': 1.8, 'stroke-dasharray': '5 4' }); }
+    if (k === 3) { title(g, 30, 26, 'Derived quantities over time'); const A = plotAxes(g, { x0: 60, y0: 60, w: 250, h: 260, xr: [T0, T1], yr: [0, 100], xt: [1, 6, 11, 16, 21], yt: [0, 25, 50, 75, 100], xl: 'time (h)', yl: 'position of first peak (km)' }); S(g, 'path', { d: P1.map((p, i) => `${i ? 'L' : 'M'}${A.px(p[0])},${A.py(Math.min(100, p[1]))}`).join(''), fill: 'none', stroke: col(PAL.orange), 'stroke-width': 2.2 }); const B = plotAxes(g, { x0: 360, y0: 60, w: 230, h: 260, xr: [T0, T1], yr: [0, CMAX * 1.05], xt: [1, 6, 11, 16, 21], yt: [0, 2, 4, 6], xl: 'time (h)', yl: 'peak concentration (mg/L)' }); S(g, 'path', { d: P1.map((p, i) => `${i ? 'L' : 'M'}${B.px(p[0])},${B.py(p[2])}`).join(''), fill: 'none', stroke: col(PAL.blue), 'stroke-width': 2.2 }); }
+    if (k === 4) { title(g, 30, 26, 'Animation linked to a static overview'); A1 = profile(40, 60, 280, 280); A2 = spaceTime(380, 60, 220, 280); }
+    const p5 = P1.find(p => p[0] >= 5), p15 = P1.find(p => p[0] >= 15);
+    panelLines(panel, 640, 60, [['The process', 't', 700], ['two releases at km 5 (t = 0 h and 8 h)', 'tm ts'], [`flow speed fitted from the peak: ${fmt(speed, 2)} km/h`, 'tm ts'], [`first peak: ${fmt(p5[2], 2)} mg/L at 5 h, ${fmt(p15[2], 2)} at 15 h`, 'tm ts']]);
+    if (k === 0 || k === 4) wrapText(panel, 640, 160, REDUCED ? 'Motion is reduced on your system, so the animation is shown at a single moment.' : 'Untick “motion” above to pause the animation (WCAG 2.2.2).', 38, 'tm ts');
+    frame(loop.t);
+  }
+  function text(k) {
+    const p5 = P1.find(p => p[0] >= 5), p15 = P1.find(p => p[0] >= 15);
+    return ([
+      { h: 'Time shown as time', p: 'The most direct use of animation maps time in the data to time on the screen: two pulses of a pollutant drift down a river, spread out and decay. Animation matches the content (Tversky, Morrison &amp; Bétrancourt, 2002, call this congruence), and it is engaging. But each frame disappears, so comparing two moments relies on memory.' },
+      { h: 'Small multiples', p: 'Six snapshots side by side show the same process statically. Now the eye can compare any two moments directly: the first pulse at 5 h and at 14 h, or the arrival of the second pulse. For analysis, Robertson et al. (2008) found static displays of trends faster than animation, and small multiples more accurate.' },
+      { h: 'Space–time plot', p: `Plotting time as a second spatial axis puts the whole history into one image. Each pulse becomes a ridge whose slope is its speed: fitting the peak positions gives ${fmt(speed, 2)} km/h. The widening of the ridges shows diffusion, the fading shows decay. Such plots (kymographs, Hovmöller diagrams) are standard in many sciences.` },
+      { h: 'Derive what matters', p: `Often the question is about a derived quantity. The first peak moves at a constant ${fmt(speed, 1)} km/h, and its concentration falls from ${fmt(p5[2], 2)} mg/L at 5 h to ${fmt(p15[2], 2)} at 15 h. A line chart answers this more precisely than any animation.` },
+      { h: 'Best of both: link them', p: 'Animation and static views can work together: the moving profile shows the process, and the orange cursor on the space–time plot shows where the current frame sits in the whole history. The reader can pause, compare and return to any moment.' }
+    ])[k];
+  }
+  CSV.fig1 = () => 'time_h,' + XS.filter((_, i) => i % 10 === 0).map(x => 'km' + x).join(',') + '\n' + TS.filter((_, i) => i % 6 === 0).map(t => fmt(t, 2) + ',' + XS.filter((_, i) => i % 10 === 0).map(x => conc(x, t).toFixed(4)).join(',')).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 7000, dur: 0, onReset: () => { prm.reset(); loop.setOn(true); } });
+  return st;
+}
+/* ============================ Figure 2: timing, easing and frame rate ============================ */
+function initFig2() {
+  const fig = document.getElementById('fig2'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), dyn = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { dur: v => fmt(v, 2) + ' s', fps: v => v + ' fps' }, key => { if (key === 'anim') return loop.setOn(prm.P.anim); if (st.k !== 5) st.goTo(5, { animate: false }); else st.refresh(0); });
+  const CONF = [{ e: 'linear', d: 1.2, f: 60 }, { e: 'cubic', d: 1.2, f: 60 }, { e: 'back', d: 1.2, f: 60 }, { e: 'back', d: 1.2, f: 60, bars: true }, { e: 'cubic', d: 1.2, f: 8 }];
+  const conf = k => k < 5 ? CONF[k] : { e: prm.P.ease, d: prm.P.dur, f: +prm.P.fps };
+  const HOLD = 0.8, X0 = 70, X1 = 540, BAR = [38, 61, 47, 72], BAR0 = [55, 30, 64, 40];
+  const maxSlope = f => { let m = 0; for (let i = 1; i <= 1000; i++) m = Math.max(m, Math.abs(f(i / 1000) - f((i - 1) / 1000)) * 1000); return m; };
+  const over = f => { let m = 0; for (let i = 0; i <= 1000; i++) m = Math.max(m, f(i / 1000) - 1); return m; };
+  const state = k => ({ k });
+  let A = null;
+  function frame(s) {
+    clearG(dyn); const k = st ? st.k : 0, c = conf(k), f = EASE[c.e];
+    let tq = s; if (c.f < 60) tq = Math.floor(s * c.f) / c.f; // sample-and-hold at the chosen frame rate
+    const p = pingpong(tq, c.d, HOLD), u = p.u > 0 && p.u < 1 ? f(p.dir >= 0 ? p.u : p.u) : p.u;
+    if (!c.bars) {
+      const x = lerp(X0, X1, u);
+      S(dyn, 'circle', { cx: x, cy: 110, r: 14, fill: col(PAL.orange) });
+      if (A && p.dir === 1) S(dyn, 'circle', { cx: A.px(p.u), cy: A.py(u), r: 5, fill: col(PAL.orange) });
+    } else {
+      const B = A; BAR.forEach((v, i) => { const h = lerp(BAR0[i], v, u); S(dyn, 'rect', { x: B.px(i + 0.2), y: B.py(h), width: B.px(0.6) - B.px(0), height: B.py(0) - B.py(h), fill: col(PAL.blue) }); });
+    }
+  }
+  const loop = makeLoop(fig, frame, { start: 0.4 });
+  function draw(s, k) {
+    clearG(g); clearG(panel); clearG(dyn); const c = conf(k), f = EASE[c.e];
+    if (!c.bars) {
+      title(g, 40, 26, `${EASE_NAME[c.e]}, ${fmt(c.d, 2)} s, ${c.f} frames per second`);
+      S(g, 'line', { x1: X0, x2: X1, y1: 110, y2: 110, stroke: 'var(--rule)', 'stroke-width': 2 }); T(g, X0, 146, 'start', 'tm ts', { 'text-anchor': 'middle' }); T(g, X1, 146, 'end', 'tm ts', { 'text-anchor': 'middle' });
+      // strobe: positions at every frame of one transition
+      const nF = Math.max(2, Math.round(c.d * c.f)); for (let i = 0; i <= nF; i++) S(g, 'circle', { cx: lerp(X0, X1, f(i / nF)), cy: 80, r: 2.6, fill: 'var(--muted)' }); T(g, X0, 64, `position at each of the ${nF} frames of one transition`, 'tm ts');
+      A = plotAxes(g, { x0: 110, y0: 180, w: 300, h: 180, xr: [0, 1], yr: [-0.15, 1.15], xt: [0, 0.5, 1], yt: [0, 0.5, 1], xl: 'time (fraction of duration)', yl: 'position' });
+      ['linear', 'cubic', 'back', 'out'].forEach(e => { if (e === c.e) return; S(g, 'path', { d: Array.from({ length: 101 }, (_, i) => `${i ? 'L' : 'M'}${A.px(i / 100).toFixed(1)},${A.py(EASE[e](i / 100)).toFixed(1)}`).join(''), fill: 'none', stroke: 'var(--faint)', 'stroke-width': 1.2 }); });
+      S(g, 'path', { d: Array.from({ length: 101 }, (_, i) => `${i ? 'L' : 'M'}${A.px(i / 100).toFixed(1)},${A.py(f(i / 100)).toFixed(1)}`).join(''), fill: 'none', stroke: col(PAL.orange), 'stroke-width': 2.6 });
+    } else {
+      title(g, 40, 26, 'A bar chart transition with overshoot easing');
+      A = plotAxes(g, { x0: 80, y0: 60, w: 460, h: 300, xr: [0, 4], yr: [0, 90], yt: [0, 20, 40, 60, 80], yl: 'value' });
+      BAR.forEach((v, i) => { S(g, 'line', { x1: A.px(i + 0.12), x2: A.px(i + 0.88), y1: A.py(v), y2: A.py(v), stroke: 'var(--fg)', 'stroke-dasharray': '4 3', 'stroke-width': 1.4 }); T(g, A.px(i + 0.5), 382, ['site A', 'site B', 'site C', 'site D'][i], 'tm ts', { 'text-anchor': 'middle' }); });
+      T(g, A.px(3.9), A.py(86), 'dashed: true final values', 'tm ts', { 'text-anchor': 'end' });
+    }
+    const ms = maxSlope(f), ov = over(f), lin = (X1 - X0) / c.d;
+    const jump = ms * (X1 - X0) / c.d / c.f;
+    panelLines(panel, 640, 60, [['This setting', 't', 700], [`peak speed: ${fmt(ms, 2)} × the average speed`, 'tm ts'], [`overshoot past the target: ${fmt(100 * ov, 0)} %`, 'tm ts'], [`largest jump between frames: ${fmt(jump, 0)} px`, 'tm ts'], [`average speed: ${fmt(lin, 0)} px/s`, 'tm ts']]);
+    if (c.bars) { const d = BAR.map((v, i) => v + (v - BAR0[i]) * ov); panelLines(panel, 640, 180, [['Most extreme value shown during the move', 't', 700], ...BAR.map((v, i) => [`site ${'ABCD'[i]}: ${fmt(d[i], 1)} (true ${v})`, 'tm ts'])]); }
+    frame(loop.t);
+  }
+  function text(k) {
+    const c = conf(k), f = EASE[c.e], ms = maxSlope(f), ov = over(f), jump = ms * (X1 - X0) / c.d / c.f;
+    return ([
+      { h: 'Constant speed', p: 'Every animation needs a timing. With linear timing the dot starts and stops abruptly at full speed, which looks mechanical, and the eye has to catch up at the start.' },
+      { h: 'Slow-in / slow-out', p: `Easing the start and end (here a cubic) mimics physical motion: the dot accelerates, then decelerates into place. The price is a higher peak speed (${fmt(ms, 2)} × the average). Slow-in/slow-out is a classic principle of animation (Lasseter, 1987), and Dragicevic et al. (2011) found that it helped people track objects in animated transitions better than constant speed.` },
+      { h: 'Overshoot', p: `“Back” easing overshoots the target by ${fmt(100 * ov, 0)} % and then settles. In cartoons this adds life; in a data graphic the overshoot briefly shows values that do not exist.` },
+      { h: 'Overshoot misrepresents data', p: `During this transition each bar grows ${fmt(100 * ov, 0)} % of its change beyond the true value before settling, so site D briefly appears to be ${fmt(BAR[3] + (BAR[3] - BAR0[3]) * ov, 1)} instead of ${BAR[3]}, and the falling bar of site A dips to ${fmt(BAR[0] + (BAR[0] - BAR0[0]) * ov, 1)} instead of ${BAR[0]}. Prefer easings that stay between the start and end values.` },
+      { h: 'Frame rate', p: `At ${c.f} frames per second the dot jumps up to ${fmt(jump, 0)} px between frames, and the motion looks jerky; the strobe line shows each frame’s position. Smooth apparent motion needs small steps between frames, so either a higher frame rate or slower movement.` },
+      { h: 'Your turn', p: `${EASE_NAME[c.e]}, ${fmt(c.d, 2)} s at ${c.f} fps: peak speed ${fmt(ms, 2)} × average, largest jump ${fmt(jump, 0)} px per frame, overshoot ${fmt(100 * ov, 0)} %. Try a 0.3 s transition at 10 fps, then 2 s at 60 fps.` }
+    ])[k];
+  }
+  CSV.fig2 = () => 'u,' + Object.keys(EASE).join(',') + '\n' + Array.from({ length: 51 }, (_, i) => (i / 50).toFixed(2) + ',' + Object.values(EASE).map(f => f(i / 50).toFixed(4)).join(',')).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 6, state, draw, text, dwell: 6000, dur: 0, onReset: () => { prm.reset(); loop.setOn(true); } });
+  return st;
+}
+/* ============================ Figure 3: animated transitions and object constancy ============================ */
+function initFig3() {
+  const fig = document.getElementById('fig3'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), dyn = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, {}, key => { if (key === 'anim') loop.setOn(prm.P.anim); });
+  const N = 10, NAMES = Array.from({ length: N }, (_, i) => 'ST' + String(i + 1).padStart(2, '0'));
+  const V = (() => { const r = rng(301), a = [], b = []; for (let i = 0; i < N; i++) { const v0 = 2 + 9 * r(); a.push(+v0.toFixed(1)); b.push(+Math.max(0.5, v0 + (r() - 0.5) * 7).toFixed(1)); } return [a, b]; })();
+  const ord = vals => vals.map((v, i) => i).sort((p, q) => vals[q] - vals[p]);
+  const O0 = ord(V[0]), O1 = ord(V[1]), R0 = new Array(N), R1 = new Array(N); O0.forEach((s, r) => R0[s] = r); O1.forEach((s, r) => R1[s] = r);
+  const moved = NAMES.filter((_, i) => R0[i] !== R1[i]).length;
+  const X0 = 70, W = 520, Y0 = 60, H = 280, YM = 14;
+  const bx = r => X0 + (r + 0.15) * W / N, bw = 0.7 * W / N, by = v => Y0 + H - v / YM * H;
+  const MOVE = 1.4, HOLD = 1.3;
+  const state = k => ({ k });
+  function frame(s) {
+    clearG(dyn); const k = st ? st.k : 0, p = pingpong(s, k === 3 || k === 4 ? 2 * MOVE : MOVE, HOLD), U = EASE.cubic;
+    const u = U(p.u), u1 = U(Math.min(1, p.u * 2)), u2 = U(Math.max(0, p.u * 2 - 1));
+    if (k <= 3) for (let i = 0; i < N; i++) {
+      let v, r, lab = NAMES[i];
+      if (k === 0) { v = lerp(V[0][i], V[1][i], u); r = R0[i]; }
+      if (k === 1) { v = lerp(V[0][i], V[1][i], u); r = lerp(R0[i], R1[i], u); }
+      if (k === 2) { const slot = i; v = lerp(V[0][O0[slot]], V[1][O1[slot]], u); r = slot; lab = (u < 0.5 ? NAMES[O0[slot]] : NAMES[O1[slot]]); }
+      if (k === 3) { v = lerp(V[0][i], V[1][i], u1); r = lerp(R0[i], R1[i], u2); }
+      const c = k === 2 ? col(PAL.grey) : `hsl(${i * 36 + 10},62%,${isDark() ? 62 : 48}%)`;
+      S(dyn, 'rect', { x: bx(r), y: by(v), width: bw, height: by(0) - by(v), fill: c });
+      T(dyn, bx(r) + bw / 2, Y0 + H + 16, lab, 'tm ts', { 'text-anchor': 'middle' });
+    }
+    if (k === 4) {
+      const A = { px: v => 380 + v / YM * 220, py: v => Y0 + H - v / YM * H };
+      g.querySelectorAll('.f3sc').forEach(e => e.setAttribute('opacity', u1.toFixed(2)));
+      for (let i = 0; i < N; i++) {
+        const bx0 = X0 * 0 + 40 + (R1[i] + 0.15) * 300 / N, bwid = 0.7 * 300 / N, top = by(V[1][i]);
+        const w = lerp(bwid, 12, u1), h = lerp(by(0) - top, 12, u1), rx = lerp(0, 6, u1);
+        const cx = lerp(bx0 + bwid / 2, A.px(V[0][i]), u2), cy = lerp(top + h / 2 - 6 * u1, A.py(V[1][i]), u2);
+        S(dyn, 'rect', { x: cx - w / 2, y: u2 > 0 ? cy - h / 2 : lerp(top, top - 6, u1), width: w, height: h, rx, fill: `hsl(${i * 36 + 10},62%,${isDark() ? 62 : 48}%)` });
+      }
+    }
+  }
+  const loop = makeLoop(fig, frame, { start: 0.5 });
+  function draw(s, k) {
+    clearG(g); clearG(panel); clearG(dyn);
+    if (k <= 3) {
+      plotAxes(g, { x0: X0, y0: Y0, w: W, h: H, xr: [0, N], yr: [0, YM], yt: [0, 4, 8, 12], yl: 'nitrate (mg/L)' });
+      title(g, X0, 26, ['Values change, positions stay', 'Values change and bars re-sort (key-based)', 'Wrong: bars matched by position, not by station', 'Staged: first the values, then the order'][k]);
+    } else {
+      title(g, 40, 26, 'From a bar chart (2020) to a scatterplot (2000 vs 2020)');
+      plotAxes(g, { x0: 40, y0: Y0, w: 300, h: H, xr: [0, N], yr: [0, YM], yt: [0, 4, 8, 12], yl: 'nitrate 2020' });
+      const sc = S(g, 'g', { class: 'f3sc', opacity: 0 }); plotAxes(sc, { x0: 380, y0: Y0, w: 220, h: H, xr: [0, YM], yr: [0, YM], xt: [0, 4, 8, 12], yt: [0, 4, 8, 12], xl: 'nitrate 2000', yl: 'nitrate 2020' });
+      S(sc, 'line', { x1: 380, y1: Y0 + H, x2: 600, y2: Y0, stroke: 'var(--faint)', 'stroke-dasharray': '4 4' });
+    }
+    panelLines(panel, 640, 60, [['Ten monitoring stations', 't', 700], ['nitrate in 2000 and 2020 (synthetic)', 'tm ts'], [`stations whose rank changes: ${moved} of ${N}`, 'tm ts'], [`largest rise: ${NAMES[V[1].map((v, i) => v - V[0][i]).indexOf(Math.max(...V[1].map((v, i) => v - V[0][i])))]}`, 'tm ts']]);
+    if (k === 2) wrapText(panel, 640, 160, 'Grey bars: identity is lost, so colour cannot follow the stations. Labels jump halfway through.', 38, 'tm ts');
+    frame(loop.t);
+  }
+  function text(k) {
+    return ([
+      { h: 'Interpolate the values', p: 'An animated transition interpolates between two states of the same chart: each bar grows or shrinks from its 2000 to its 2020 value. Because every bar stays in place, the eye can follow each station and see the direction and size of its change.' },
+      { h: 'Object constancy', p: `When the chart is re-sorted, each bar should move with its data: the bar for a station slides to its new rank while it changes height. ${moved} of ${N} stations change rank; following the coloured bars shows where each one goes. Matching marks by a key (the station name) keeps this object constancy.` },
+      { h: 'Matching by position breaks identity', p: `If the transition matches bars by their slot instead of their key, slot 1 morphs from the largest value of 2000 into the largest value of 2020, even when these belong to different stations. The motion now shows changes that never happened, for ${moved} of ${N} bars. Heer &amp; Robertson (2007) list respecting such semantic correspondence among their design principles.` },
+      { h: 'Staging', p: 'Doing everything at once (new heights and new order) makes many objects move in different ways at the same time. Staging splits the transition into simple steps: first the values change in place, then the bars re-sort. Each stage is easier to follow; the price is a longer animation.' },
+      { h: 'Changing the chart type', p: 'Transitions can also connect different charts: each 2020 bar shrinks to a dot, then moves to its position in a scatterplot of 2000 against 2020 values. Points above the dashed diagonal rose, points below fell. The animation tells the reader that the dots are the same stations as the bars.' }
+    ])[k];
+  }
+  CSV.fig3 = () => 'station,nitrate_2000,nitrate_2020,rank_2000,rank_2020\n' + NAMES.map((n, i) => `${n},${V[0][i]},${V[1][i]},${R0[i] + 1},${R1[i] + 1}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 7000, dur: 0, onReset: () => { prm.reset(); loop.setOn(true); } });
+  return st;
+}
+/* ============================ Figure 4: tracking moving objects ============================ */
+function initFig4() {
+  const fig = document.getElementById('fig4'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), dyn = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { n: v => String(Math.round(v)), tg: v => String(Math.round(v)), spd: v => '×' + fmt(v, 2) }, key => { if (key === 'anim') return loop.setOn(prm.P.anim); if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const BX = [40, 600], BY = [50, 370], RAD = 9, CYC = 10, HI = 2, REV = 8;
+  const PATHS = (() => { const r = rng(401); return Array.from({ length: 40 }, () => ({ a: [0.4 + 0.5 * r(), 0.3 + 0.6 * r()], b: [0.4 + 0.5 * r(), 0.3 + 0.6 * r()], p: [r() * 6.3, r() * 6.3, r() * 6.3, r() * 6.3], s: r() < 0.5 ? 1 : -1 })); })();
+  const pos = (i, t, sp) => { const q = PATHS[i], tt = t * sp; const fx = 0.5 + 0.27 * Math.sin(q.a[0] * tt + q.p[0]) + 0.18 * Math.sin(q.a[1] * tt * 1.7 + q.p[1]) * q.s, fy = 0.5 + 0.27 * Math.sin(q.b[0] * tt + q.p[2]) + 0.18 * Math.cos(q.b[1] * tt * 1.5 + q.p[3]); return [BX[0] + fx * (BX[1] - BX[0]), BY[0] + fy * (BY[1] - BY[0])]; };
+  const CONF = [{ n: 8, tg: 4, sp: 1, mode: 'show' }, { n: 8, tg: 4, sp: 1, mode: 'track' }, { n: 20, tg: 4, sp: 1, mode: 'track' }, { n: 20, tg: 4, sp: 1, mode: 'trail' }];
+  const conf = k => k < 4 ? CONF[k] : { n: Math.round(prm.P.n), tg: Math.min(Math.round(prm.P.tg), Math.round(prm.P.n)), sp: prm.P.spd, mode: 'track' };
+  const memo = {};
+  function encounters(c) {
+    const key = `${c.n}-${c.tg}-${c.sp}`; if (memo[key]) return memo[key];
+    let ev = 0; const near = new Set();
+    for (let f = 0; f < CYC * 30; f++) { const t = f / 30, P = Array.from({ length: c.n }, (_, i) => pos(i, t, c.sp)); for (let a = 0; a < c.tg; a++) for (let b = c.tg; b < c.n; b++) { const k2 = a * 100 + b, d = Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]) < 2.5 * RAD; if (d && !near.has(k2)) { ev++; near.add(k2); } if (!d) near.delete(k2); } }
+    return (memo[key] = ev / CYC);
+  }
+  const state = k => ({ k });
+  function frame(s) {
+    clearG(dyn); const k = st ? st.k : 0, c = conf(k), ph = s % CYC;
+    const showT = c.mode === 'show' || c.mode === 'trail' || ph < HI || ph >= REV;
+    if (c.mode === 'trail') for (let i = 0; i < c.tg; i++) { let d = ''; for (let j = 0; j <= 30; j++) { const p = pos(i, s - 1.5 * j / 30, c.sp); d += (j ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1); } S(dyn, 'path', { d, fill: 'none', stroke: col(PAL.orange), 'stroke-width': 3, 'stroke-opacity': 0.5 }); }
+    for (let i = 0; i < c.n; i++) { const [x, y] = pos(i, s, c.sp), tgt = i < c.tg; S(dyn, 'circle', { cx: x, cy: y, r: RAD, fill: tgt && showT && !(ph >= REV && c.mode === 'track') ? col(PAL.orange) : 'var(--fg)', stroke: tgt && ph >= REV && c.mode === 'track' ? col(PAL.orange) : 'none', 'stroke-width': 4 }); }
+    if (c.mode === 'track') { const lab = ph < HI ? 'remember the orange targets…' : ph < REV ? `track them (${fmt(REV - ph, 0)} s)` : 'targets revealed (orange ring)'; T(dyn, BX[1], 34, lab, 't ts', { 'text-anchor': 'end', 'font-weight': 700, fill: ph < REV && ph >= HI ? 'var(--fg)' : col(PAL.orange) }); }
+  }
+  const loop = makeLoop(fig, frame, { start: 1 });
+  function draw(s, k) {
+    clearG(g); clearG(panel); clearG(dyn); const c = conf(k), ev = encounters(c);
+    S(g, 'rect', { x: BX[0] - 12, y: BY[0] - 12, width: BX[1] - BX[0] + 24, height: BY[1] - BY[0] + 24, class: 'fp' });
+    title(g, BX[0], 26, [`${c.n} objects, ${c.tg} highlighted all the time`, `${c.n} objects: track ${c.tg} identical targets`, `${c.n} objects: track ${c.tg} targets`, 'Trails: recent paths of the targets stay visible', `${c.n} objects, ${c.tg} targets, speed ×${fmt(c.sp, 2)}`][k]);
+    panelLines(panel, 640, 60, [['This display', 't', 700], [`${c.n} objects, ${c.tg} targets`, 'tm ts'], [`target–distractor close encounters: ${fmt(ev, 1)} per second`, 'tm ts'], ['(centres closer than 2.5 radii)', 'tm ts']]);
+    if (c.mode === 'track') wrapText(panel, 640, 160, 'Cycle: 2 s highlight, 6 s tracking with all objects identical, 2 s reveal. Did you keep all targets?', 38, 'tm ts');
+    frame(loop.t);
+  }
+  function text(k) {
+    const c = conf(k), ev = encounters(c), e8 = encounters(CONF[1]), e20 = encounters(CONF[2]);
+    return ([
+      { h: 'Following highlighted objects is easy', p: 'Eight objects move smoothly; four are orange throughout. Colour makes the targets easy to follow, because they pop out in every frame.' },
+      { h: 'Tracking identical objects', p: `Now the targets turn black after two seconds. To keep them, the visual system must track them by motion alone. Pylyshyn &amp; Storm (1988) showed that people can track several identical targets in parallel, but the capacity is limited, and errors happen when targets pass close to distractors (here ${fmt(e8, 1)} such encounters per second).` },
+      { h: 'More objects, more confusion', p: `With 20 objects the targets meet distractors ${fmt(e20, 1)} times per second instead of ${fmt(e8, 1)}, and every close pass is a chance to swap identities. Animations of many moving data points (for example animated bubble charts) ask viewers for exactly this kind of tracking.` },
+      { h: 'Trails as memory aids', p: 'Short trails of the recent path, and keeping the items of interest highlighted, reduce the need to track. Robertson et al. (2008) tested static trend displays with such traces and found them faster for analysis than animation. When the path itself matters, consider showing it statically.' },
+      { h: 'Your turn', p: `${c.n} objects, ${c.tg} targets, speed ×${fmt(c.sp, 2)}: ${fmt(ev, 1)} target–distractor encounters per second. Find the number of targets at which you start to lose some.` }
+    ])[k];
+  }
+  CSV.fig4 = () => { const c = conf(st.k); let s = 't_s,' + Array.from({ length: c.n }, (_, i) => `x${i},y${i}`).join(',') + '\n'; for (let f = 0; f < 50; f++) { const t = f / 10; s += t.toFixed(1) + ',' + Array.from({ length: c.n }, (_, i) => pos(i, t, c.sp).map(v => v.toFixed(1)).join(',')).join(',') + '\n'; } return s; };
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 10000, dur: 0, onReset: () => { prm.reset(); loop.setOn(true); } });
+  return st;
+}
+/* ============================ Figure 5: particles in an unsteady flow (double gyre) ============================ */
+function initFig5() {
+  const fig = document.getElementById('fig5'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), dyn = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { eps: v => fmt(v, 2) }, key => { if (key === 'anim') return loop.setOn(prm.P.anim); resetP(); st.refresh(0); });
+  const Aamp = 0.1, OM = 2 * Math.PI / 10, SIM = 2; // SIM: simulated time units per second of animation
+  const X0 = 40, Y0 = 60, WW = 560, HH = 280, px = x => X0 + x / 2 * WW, py = y => Y0 + HH - y * HH;
+  const vel = (x, y, t, e) => { const a = e * Math.sin(OM * t), b = 1 - 2 * a, f = a * x * x + b * x, df = 2 * a * x + b; return [-Math.PI * Aamp * Math.sin(Math.PI * f) * Math.cos(Math.PI * y), Math.PI * Aamp * Math.cos(Math.PI * f) * Math.sin(Math.PI * y) * df]; };
+  function rk4(p, t, h, e) { const k1 = vel(p[0], p[1], t, e), k2 = vel(p[0] + h / 2 * k1[0], p[1] + h / 2 * k1[1], t + h / 2, e), k3 = vel(p[0] + h / 2 * k2[0], p[1] + h / 2 * k2[1], t + h / 2, e), k4 = vel(p[0] + h * k3[0], p[1] + h * k3[1], t + h, e); p[0] += h / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]); p[1] += h / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]); p[0] = Math.min(2, Math.max(0, p[0])); p[1] = Math.min(1, Math.max(0, p[1])); }
+  const sepX = (t, e) => { const a = e * Math.sin(OM * t), b = 1 - 2 * a; if (Math.abs(a) < 1e-9) return 1; const d = b * b + 4 * a; return (-b + Math.sqrt(d)) / (2 * a); };
+  const eps = () => prm.P.eps;
+  // share of particles that end on the other side of x = 1 after 20 time units (from a 20 x 10 grid of seeds)
+  const memo = {};
+  function crossing(e) { const key = e.toFixed(3); if (memo[key] != null) return memo[key]; let n = 0, c = 0; for (let i = 0; i < 20; i++) for (let j = 0; j < 10; j++) { const p = [0.05 + i * 0.1, 0.05 + j * 0.1], side = p[0] < 1; for (let t = 0; t < 20; t += 0.05) rk4(p, t, 0.05, e); n++; if ((p[0] < 1) !== side) c++; } return (memo[key] = c / n); }
+  function streamVsPath(e) {
+    const seeds = [[0.3, 0.5], [0.6, 0.3], [1.4, 0.7], [1.7, 0.4], [0.9, 0.8], [1.1, 0.2]], out = [];
+    seeds.forEach(s0 => { const a = s0.slice(), b = s0.slice(), sa = [a.slice()], sb = [b.slice()]; for (let t = 0; t < 7.5; t += 0.05) { rk4(a, 0, 0.05, e); rk4(b, t, 0.05, e); sa.push(a.slice()); sb.push(b.slice()); } out.push({ sa, sb, d: Math.hypot(a[0] - b[0], a[1] - b[1]) }); });
+    return out;
+  }
+  const DYE = [0, 10, 20, 30];
+  let parts = [], simT = 0, lastS = null;
+  function resetP() { const k = st ? st.k : 1, r = rng(501); parts = []; simT = 0; lastS = null; if (k === 3) for (let i = 0; i < 500; i++) parts.push({ p: [0.93 + 0.14 * r(), 0.45 + 0.14 * r()], c: 2 }); else for (let i = 0; i < 900; i++) { const p = [r() * 2, r()]; parts.push({ p, c: p[0] < 1 ? 0 : 1 }); } }
+  const state = k => ({ k });
+  function frame(s) {
+    clearG(dyn); const k = st ? st.k : 0, e = eps(), t = s * SIM;
+    if (k === 0) {
+      for (let i = 0; i < 24; i++) for (let j = 0; j < 12; j++) { const x = (i + 0.5) / 12, y = (j + 0.5) / 12, [u, v] = vel(x, y, t, e), m = Math.hypot(u, v) + 1e-9, L = 6 + 30 * m; S(dyn, 'line', { x1: px(x) - L / 2 * u / m, y1: py(y) + L / 2 * v / m, x2: px(x) + L / 2 * u / m, y2: py(y) - L / 2 * v / m, stroke: 'var(--fg)', 'stroke-width': 1.4 }); S(dyn, 'circle', { cx: px(x) + L / 2 * u / m, cy: py(y) - L / 2 * v / m, r: 1.8, fill: 'var(--fg)' }); }
+      const sx = sepX(t, e); S(dyn, 'line', { x1: px(sx), x2: px(sx), y1: Y0, y2: Y0 + HH, stroke: col(PAL.orange), 'stroke-width': 2, 'stroke-dasharray': '6 4' });
+      T(dyn, X0 + WW, Y0 - 8, `t = ${fmt(t % 100, 1)}`, 'tm ts', { 'text-anchor': 'end' });
+    }
+    if (k === 1 || k === 3) {
+      if (lastS == null || s < lastS || t - simT > 5) { resetP(); simT = t; }
+      while (simT < t) { const h = Math.min(0.05, t - simT); parts.forEach(q => rk4(q.p, simT, h, e)); simT += h; }
+      lastS = s;
+      if (simT > 40) { resetP(); simT = t; }
+      parts.forEach(q => S(dyn, 'circle', { cx: px(q.p[0]), cy: py(q.p[1]), r: 1.9, fill: col([PAL.blue, PAL.orange, PAL.purple][q.c]) }));
+      T(dyn, X0 + WW, Y0 - 8, `t = ${fmt(simT, 1)}`, 'tm ts', { 'text-anchor': 'end' });
+    }
+  }
+  const loop = makeLoop(fig, frame, { start: 0, speed: () => 1 });
+  function draw(s, k) {
+    clearG(g); clearG(panel); clearG(dyn); const e = eps();
+    if (k !== 4) { S(g, 'rect', { x: X0, y: Y0, width: WW, height: HH, class: 'fp' }); S(g, 'line', { x1: px(1), x2: px(1), y1: Y0, y2: Y0 + HH, stroke: 'var(--faint)', 'stroke-dasharray': '3 4' }); }
+    title(g, X0, 26, ['Velocity field of the double gyre (changes with time)', 'Animated particles: left half blue, right half orange', 'Static: streamlines of one instant vs true particle paths', 'A patch of dye stretched by the flow', 'Small multiples of the same dye patch'][k]);
+    if (k === 2) { const SP = streamVsPath(e); SP.forEach(o => { S(g, 'path', { d: o.sa.map((p, i) => `${i ? 'L' : 'M'}${px(p[0]).toFixed(1)},${py(p[1]).toFixed(1)}`).join(''), fill: 'none', stroke: 'var(--muted)', 'stroke-width': 2, 'stroke-dasharray': '5 4' }); S(g, 'path', { d: o.sb.map((p, i) => `${i ? 'L' : 'M'}${px(p[0]).toFixed(1)},${py(p[1]).toFixed(1)}`).join(''), fill: 'none', stroke: col(PAL.orange), 'stroke-width': 2.4 }); S(g, 'circle', { cx: px(o.sa[0][0]), cy: py(o.sa[0][1]), r: 4, fill: 'var(--fg)' }); }); panelLines(panel, 640, 200, [['Streamline vs pathline', 't', 700], ['grey dashed: streamline of the field at t = 0', 'tm ts'], ['orange: actual path from t = 0 to 7.5', 'tm ts'], [`mean end-point distance: ${fmt(mean(SP.map(o => o.d)), 2)} units`, 'tm ts']]); }
+    if (k === 4) { const r = rng(501), P = Array.from({ length: 500 }, () => [0.93 + 0.14 * r(), 0.45 + 0.14 * r()]); DYE.forEach((T1, i) => { const x0 = 30 + (i % 2) * 300, y0 = 50 + Math.floor(i / 2) * 175, w = 270, h = 135; S(g, 'rect', { x: x0, y: y0, width: w, height: h, class: 'fp' }); const Q = P.map(p => p.slice()); for (let t = 0; t < T1; t += 0.05) Q.forEach(q => rk4(q, t, 0.05, e)); Q.forEach(q => S(g, 'circle', { cx: x0 + q[0] / 2 * w, cy: y0 + h - q[1] * h, r: 1.3, fill: col(PAL.purple) })); T(g, x0 + w - 6, y0 + 16, `t = ${T1}`, 'tm ts', { 'text-anchor': 'end', 'font-weight': 700 }); }); }
+    panelLines(panel, 640, 60, [['Double gyre (Shadden et al., 2005)', 't', 700], [`A = 0.1, period 10, ε = ${fmt(e, 2)}`, 'tm ts'], [`particles that cross x = 1 within 20 time units: ${fmt(100 * crossing(e), 0)} %`, 'tm ts']]);
+    if (k === 0) wrapText(panel, 640, 130, 'Orange dashed line: where the flow divides the two gyres at this instant. It oscillates with time.', 38, 'tm ts');
+    resetP(); frame(loop.t);
+  }
+  function text(k) {
+    const e = eps(), cr = crossing(e);
+    return ([
+      { h: 'An unsteady flow', p: `The double gyre is a standard test flow: two counter-rotating cells whose dividing line oscillates back and forth (ε = ${fmt(e, 2)}). A single arrow plot shows only one instant; animating it shows how the field changes, but it is hard to infer from arrows where fluid actually goes.` },
+      { h: 'Particle animation', p: `Animating particles that move with the flow shows transport directly: within 20 time units ${fmt(100 * cr, 0)} % of particles started on a regular grid end up on the other side of x = 1. Over time blue and orange particles interleave across the dividing line: the flow mixes the two halves, which no single frame of the field reveals.` },
+      { h: 'Why one frame is not enough', p: 'In a steady flow, particles follow streamlines. In an unsteady flow they do not: the grey streamlines are traced in the field frozen at t = 0, the orange lines are the true paths. The difference grows with time, so static streamlines of one instant can be misleading, and pathlines or animation are needed.' },
+      { h: 'Watching a dye patch', p: 'A small square of dye near the dividing line is stretched and folded into a long filament. Animation shows the process; it is also exactly where the eye struggles to compare moments.' },
+      { h: 'Small multiples of the same process', p: `Four snapshots of the dye patch at t = ${DYE.join(', ')} make the stretching and folding comparable at a glance. In a paper, such panels (or a link to a video) carry the animation’s message to print.` }
+    ])[k];
+  }
+  CSV.fig5 = () => { const SP = streamVsPath(eps()); return 'seed,step,stream_x,stream_y,path_x,path_y\n' + SP.map((o, i) => o.sa.filter((_, j) => j % 10 === 0).map((p, j) => `${i + 1},${j * 10},${p[0].toFixed(4)},${p[1].toFixed(4)},${o.sb[j * 10][0].toFixed(4)},${o.sb[j * 10][1].toFixed(4)}`).join('\n')).join('\n') + '\n'; };
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 9000, dur: 0, onReset: () => { prm.reset(); loop.setOn(true); } });
+  return st;
+}
+/* ============================ Figure 6: animating a dynamical system with linked views ============================ */
+function initFig6() {
+  const fig = document.getElementById('fig6'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), dyn = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { x0: v => String(Math.round(v)), y0: v => String(Math.round(v)) }, key => { if (key === 'anim') return loop.setOn(prm.P.anim); sol = null; if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const AL = 1, BE = 0.1, DE = 0.075, GA = 1.5, TMAX = 30, DT = 0.01, SEC = 12; // SEC: seconds of animation for TMAX
+  function solve(x0, y0) {
+    const f = (x, y) => [AL * x - BE * x * y, DE * x * y - GA * y], out = [[0, x0, y0]]; let x = x0, y = y0;
+    for (let i = 1; i <= TMAX / DT; i++) { const k1 = f(x, y), k2 = f(x + DT / 2 * k1[0], y + DT / 2 * k1[1]), k3 = f(x + DT / 2 * k2[0], y + DT / 2 * k2[1]), k4 = f(x + DT * k3[0], y + DT * k3[1]); x += DT / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]); y += DT / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]); out.push([i * DT, x, y]); }
+    const pk = j => { const P = []; for (let i = 1; i < out.length - 1; i++) if (out[i][j] > out[i - 1][j] && out[i][j] >= out[i + 1][j]) P.push(out[i][0]); return P; };
+    const px = pk(1), py = pk(2), period = px.length > 1 ? (px[px.length - 1] - px[0]) / (px.length - 1) : NaN;
+    const lag = py.length && px.length ? (() => { const t0 = px[0], nxt = py.find(t => t > t0); return nxt != null ? nxt - t0 : NaN; })() : NaN;
+    return { out, period, lag, xmax: Math.max(...out.map(o => o[1])), ymax: Math.max(...out.map(o => o[2])), xmin: Math.min(...out.map(o => o[1])) };
+  }
+  let sol = null;
+  const init = k => k < 4 ? [40, 9] : [prm.P.x0, prm.P.y0];
+  const getSol = k => { const [a, b] = init(k); if (!sol || sol.key !== `${a},${b}`) { sol = solve(a, b); sol.key = `${a},${b}`; } return sol; };
+  let TSA = null, PHA = null;
+  const state = k => ({ k });
+  function frame(s) {
+    clearG(dyn); const k = st ? st.k : 0, S1 = getSol(k), t = (s % SEC) / SEC * TMAX, i = Math.min(S1.out.length - 1, Math.round(t / DT)), cur = S1.out[i];
+    if (k === 3) return;
+    if (TSA && (k === 0 || k === 2 || k === 4)) {
+      if (k === 0) { [1, 2].forEach(j => S(dyn, 'path', { d: S1.out.slice(0, i + 1).filter((_, q) => q % 5 === 0 || q === i).map((o, q) => `${q ? 'L' : 'M'}${TSA.px(o[0]).toFixed(1)},${TSA.py(o[j]).toFixed(1)}`).join(''), fill: 'none', stroke: col(j === 1 ? PAL.green : PAL.red), 'stroke-width': 2.2 })); }
+      else S(dyn, 'line', { x1: TSA.px(t), x2: TSA.px(t), y1: TSA.o.y0, y2: TSA.o.y0 + TSA.o.h, stroke: col(PAL.orange), 'stroke-width': 2 });
+      [1, 2].forEach(j => S(dyn, 'circle', { cx: TSA.px(t), cy: TSA.py(cur[j]), r: 4.5, fill: col(j === 1 ? PAL.green : PAL.red) }));
+    }
+    if (PHA && (k === 1 || k === 2 || k === 4)) {
+      const from = Math.max(0, i - 150); S(dyn, 'path', { d: S1.out.slice(from, i + 1).filter((_, q) => q % 3 === 0).map((o, q) => `${q ? 'L' : 'M'}${PHA.px(o[1]).toFixed(1)},${PHA.py(o[2]).toFixed(1)}`).join(''), fill: 'none', stroke: col(PAL.orange), 'stroke-width': 3, 'stroke-opacity': 0.8 });
+      S(dyn, 'circle', { cx: PHA.px(cur[1]), cy: PHA.py(cur[2]), r: 6, fill: col(PAL.orange) });
+    }
+    T(dyn, 600, 26, `t = ${fmt(t, 1)}`, 't ts', { 'text-anchor': 'end', 'font-weight': 700 });
+  }
+  const loop = makeLoop(fig, frame, { start: 2 });
+  function draw(s, k) {
+    clearG(g); clearG(panel); clearG(dyn); TSA = PHA = null; const S1 = getSol(k), ym = Math.ceil(Math.max(S1.xmax, S1.ymax) / 10) * 10 + 5;
+    const ts = (x0, y0, w, h) => { const A = plotAxes(g, { x0, y0, w, h, xr: [0, TMAX], yr: [0, ym], xt: [0, 10, 20, 30], yt: [0, 20, 40, 60, 80].filter(v => v <= ym), xl: 'time', yl: 'population' }); return A; };
+    const ph = (x0, y0, w, h) => plotAxes(g, { x0, y0, w, h, xr: [0, Math.ceil(S1.xmax / 10) * 10 + 5], yr: [0, Math.ceil(S1.ymax / 5) * 5 + 3], xt: [0, 20, 40, 60, 80].filter(v => v <= S1.xmax + 5), yt: [0, 10, 20, 30, 40].filter(v => v <= S1.ymax + 3), xl: 'prey', yl: 'predators' });
+    if (k === 0) { TSA = ts(60, 50, 540, 290); }
+    if (k === 1) { PHA = ph(160, 50, 340, 290); S(g, 'circle', { cx: PHA.px(GA / DE), cy: PHA.py(AL / BE), r: 4, fill: 'none', stroke: 'var(--fg)', 'stroke-width': 1.5 }); }
+    if (k === 2 || k === 4) { TSA = ts(50, 50, 280, 290); PHA = ph(380, 50, 220, 290); }
+    if (TSA && (k === 2 || k === 4)) [1, 2].forEach(j => S(g, 'path', { d: S1.out.filter((_, q) => q % 5 === 0).map((o, q) => `${q ? 'L' : 'M'}${TSA.px(o[0]).toFixed(1)},${TSA.py(o[j]).toFixed(1)}`).join(''), fill: 'none', stroke: col(j === 1 ? PAL.green : PAL.red), 'stroke-width': 1.6, 'stroke-opacity': 0.55 }));
+    if (PHA && k !== 3) S(g, 'path', { d: S1.out.filter((_, q) => q % 5 === 0).map((o, q) => `${q ? 'L' : 'M'}${PHA.px(o[1]).toFixed(1)},${PHA.py(o[2]).toFixed(1)}`).join(''), fill: 'none', stroke: 'var(--faint)', 'stroke-width': 1.2 });
+    if (k === 3) {
+      TSA = ts(50, 50, 280, 290); PHA = ph(380, 50, 220, 290);
+      [1, 2].forEach(j => S(g, 'path', { d: S1.out.filter((_, q) => q % 5 === 0).map((o, q) => `${q ? 'L' : 'M'}${TSA.px(o[0]).toFixed(1)},${TSA.py(o[j]).toFixed(1)}`).join(''), fill: 'none', stroke: col(j === 1 ? PAL.green : PAL.red), 'stroke-width': 2 }));
+      S(g, 'path', { d: S1.out.filter((_, q) => q % 5 === 0).map((o, q) => `${q ? 'L' : 'M'}${PHA.px(o[1]).toFixed(1)},${PHA.py(o[2]).toFixed(1)}`).join(''), fill: 'none', stroke: 'var(--fg)', 'stroke-width': 1.5 });
+      for (let q = 0; q * 0.5 <= Math.min(TMAX, S1.period || 6); q++) { const o = S1.out[Math.round(q * 0.5 / DT)]; S(g, 'circle', { cx: PHA.px(o[1]), cy: PHA.py(o[2]), r: 3.5, fill: col(PAL.orange) }); }
+      T(g, 380, 372, 'orange dots: every 0.5 time units', 'tm ts');
+    }
+    title(g, 50, 26, ['Animated time series', 'Animated phase portrait', 'Linked animation: one clock, two views', 'Static: complete orbit with time ticks', 'Your initial populations'][k]);
+    const leg = [[PAL.green, 'prey'], [PAL.red, 'predators']]; leg.forEach(([c, l], i) => { S(panel, 'rect', { x: 640, y: 220 + i * 20, width: 14, height: 4, fill: col(c) }); T(panel, 662, 226 + i * 20, l, 'tm ts'); });
+    panelLines(panel, 640, 60, [['Lotka–Volterra model', 't', 700], [`start: ${init(k)[0]} prey, ${init(k)[1]} predators`, 'tm ts'], [`period: ${fmt(S1.period, 2)} time units`, 'tm ts'], [`predator peak lags prey peak by ${fmt(S1.lag, 2)}`, 'tm ts'], [`(${fmt(100 * S1.lag / S1.period, 0)} % of a period)`, 'tm ts'], [`prey range: ${fmt(S1.xmin, 1)} – ${fmt(S1.xmax, 1)}`, 'tm ts']]);
+    frame(loop.t);
+  }
+  function text(k) {
+    const S1 = getSol(k);
+    return ([
+      { h: 'A process unfolding', p: 'Predator–prey dynamics (the Lotka–Volterra equations) produce cycles: prey grow, predators follow, prey decline, predators decline. Drawing the time series progressively shows the order of events as it happens.' },
+      { h: 'The same process in the phase plane', p: `Plotting predators against prey turns the cycle into a closed orbit around the equilibrium (circle at ${GA / DE} prey, ${AL / BE} predators). The moving point with a short trail shows the direction of travel and its speed, which the static orbit alone does not.` },
+      { h: 'Linked views share one clock', p: 'Animating both views with the same clock links them: the cursor on the time series and the point on the orbit always show the same moment, so the reader can map peaks in time to positions on the orbit.' },
+      { h: 'Static, with time ticks', p: `The full orbit with dots at equal time intervals carries the same information statically: widely spaced dots mean fast change, crowded dots slow change. The period is ${fmt(S1.period, 2)} time units and the predator peak lags the prey peak by ${fmt(S1.lag, 2)}.` },
+      { h: 'Your turn', p: `Start with ${init(k)[0]} prey and ${init(k)[1]} predators: period ${fmt(S1.period, 2)}, lag ${fmt(S1.lag, 2)} (${fmt(100 * S1.lag / S1.period, 0)} % of the period). Starting near the equilibrium (20 prey, 10 predators) gives small, faster cycles; starting far from it gives large, slower ones.` }
+    ])[k];
+  }
+  CSV.fig6 = () => { const S1 = getSol(st.k); return 't,prey,predators\n' + S1.out.filter((_, i) => i % 10 === 0).map(o => o.map(v => v.toFixed(4)).join(',')).join('\n') + '\n'; };
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 12000, dur: 0, onReset: () => { prm.reset(); sol = null; loop.setOn(true); } });
+  return st;
+}
+/* ============================ Figure 7: change blindness and how to show change ============================ */
+function initFig7() {
+  const fig = document.getElementById('fig7'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), dyn = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, {}, key => { if (key === 'anim') return loop.setOn(prm.P.anim); st.refresh(0); });
+  const NX = 14, NY = 10;
+  const DATA = (() => { const r = rng(701), A = [], B = []; for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const v = 0.5 + 0.3 * Math.sin(i / 2.3 + 0.4) * Math.cos(j / 2.1) + 0.12 * (r() - 0.5); A.push(Math.min(0.97, Math.max(0.03, v))); } B.push(...A); const ch = []; while (ch.length < 5) { const c = Math.floor(r() * NX * NY); if (!ch.includes(c)) ch.push(c); } ch.forEach((c, q) => { const d = (q % 2 ? -1 : 1) * (0.28 + 0.1 * r()); B[c] = Math.min(0.97, Math.max(0.03, A[c] + d)); }); return { A, B, ch }; })();
+  const cm = v => rgbStr(BM.cmap('viridis', v)), CS = 30;
+  const PER = [0.5, 0.25, 0.5, 0.25]; // A, blank, B, blank (seconds)
+  function grid(par, x0, y0, vals, fn = cm, cs = CS) { for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) S(par, 'rect', { x: x0 + i * cs, y: y0 + j * cs, width: cs - 1, height: cs - 1, fill: fn(vals[j * NX + i]) }); }
+  function outline(par, x0, y0, cs = CS) { DATA.ch.forEach(c => S(par, 'rect', { x: x0 + (c % NX) * cs - 1.5, y: y0 + Math.floor(c / NX) * cs - 1.5, width: cs + 2, height: cs + 2, fill: 'none', stroke: col(PAL.red), 'stroke-width': 3 })); }
+  const state = k => ({ k });
+  function frame(s) {
+    clearG(dyn); const k = st ? st.k : 0, x0 = 60, y0 = 60;
+    if (k === 0) { const cyc = sum(PER), ph = s % cyc; let which = 0, acc = 0; for (let q = 0; q < 4; q++) { acc += PER[q]; if (ph < acc) { which = q; break; } } if (which % 2) S(dyn, 'rect', { x: x0, y: y0, width: NX * CS - 1, height: NY * CS - 1, fill: rgbStr(BM.cmap('viridis', 0.5)) }); else grid(dyn, x0, y0, which === 0 ? DATA.A : DATA.B); T(dyn, x0 + NX * CS, 46, ['map A', 'blank', 'map B', 'blank'][which], 't ts', { 'text-anchor': 'end', 'font-weight': 700 }); if (prm.P.reveal) outline(dyn, x0, y0); }
+    if (k === 1) { const which = Math.floor(s / 0.7) % 2; grid(dyn, x0, y0, which ? DATA.B : DATA.A); T(dyn, x0 + NX * CS, 46, which ? 'map B' : 'map A', 't ts', { 'text-anchor': 'end', 'font-weight': 700 }); if (prm.P.reveal) outline(dyn, x0, y0); }
+  }
+  const loop = makeLoop(fig, frame, { start: 0 });
+  function draw(s, k) {
+    clearG(g); clearG(panel); clearG(dyn);
+    title(g, 60, 26, ['Flicker: map A, blank, map B, blank…', 'Alternating without the blank', 'Side by side', 'Show the change itself: B − A'][k]);
+    if (k === 2) { const cs = 20; grid(g, 40, 60, DATA.A, cm, cs); grid(g, 340, 60, DATA.B, cm, cs); T(g, 40, 278, 'map A (2010)', 'tm ts', { 'font-weight': 700 }); T(g, 340, 278, 'map B (2020)', 'tm ts', { 'font-weight': 700 }); if (prm.P.reveal) { outline(g, 40, 60, cs); outline(g, 340, 60, cs); } }
+    if (k === 3) { const D = DATA.B.map((v, i) => v - DATA.A[i]), m = Math.max(...D.map(Math.abs)); grid(g, 60, 60, D, v => rgbStr(BM.cmap('rdbu', 0.5 + 0.5 * v / m))); for (let i = 0; i <= 20; i++) S(g, 'rect', { x: 60 + i * 14, y: 372, width: 14.5, height: 12, fill: rgbStr(BM.cmap('rdbu', i / 20)) }); T(g, 60, 398, 'decrease', 'tm ts'); T(g, 354, 398, 'increase', 'tm ts', { 'text-anchor': 'end' }); }
+    const d = DATA.ch.map(c => DATA.B[c] - DATA.A[c]);
+    panelLines(panel, 660, 60, [['Two maps of a habitat index', 't', 700], [`${NX} × ${NY} = ${NX * NY} cells`, 'tm ts'], [`cells that changed: ${DATA.ch.length}`, 'tm ts'], [`size of the changes: ${fmt(Math.min(...d.map(Math.abs)), 2)} – ${fmt(Math.max(...d.map(Math.abs)), 2)}`, 'tm ts'], ['(colour scale 0–1)', 'tm ts'], null, ['Tick “show changed cells” to check', 'tm ts']]);
+    if (k < 3) { for (let i = 0; i <= 20; i++) S(panel, 'rect', { x: 660 + i * 10, y: 230, width: 10.5, height: 12, fill: rgbStr(BM.cmap('viridis', i / 20)) }); T(panel, 660, 258, '0', 'tm ts'); T(panel, 870, 258, '1', 'tm ts', { 'text-anchor': 'end' }); }
+    frame(loop.t);
+  }
+  function text(k) {
+    return ([
+      { h: 'Change blindness', p: `Two maps differ in ${DATA.ch.length} of ${NX * NY} cells, each by at least ${fmt(Math.min(...DATA.ch.map(c => Math.abs(DATA.B[c] - DATA.A[c]))), 2)} on a 0–1 scale. With a brief blank between them, the changes are very hard to find. Rensink, O’Regan &amp; Clark (1997) showed with this flicker technique that people need focused attention to notice changes, even large repeated ones.` },
+      { h: 'Without the blank, change pops out', p: 'Removing the blank lets the visual system detect the local transient at each changed cell, and attention is drawn there automatically. This is why animation between two states can highlight change, but only if nothing interrupts the motion signal: a page redraw, a fade through background or a jump in the layout can mask it.' },
+      { h: 'Side by side', p: 'Two static maps allow any comparison, but finding small differences needs many eye movements back and forth, and the same change-blindness problem returns across each saccade.' },
+      { h: 'Compute the difference', p: 'If the question is what changed, show the change: the difference map B − A on a diverging scale makes all five cells obvious at once, with sign and size. Animation is rarely the best way to show a difference that can be computed.' }
+    ])[k];
+  }
+  CSV.fig7 = () => 'col,row,A,B,changed\n' + DATA.A.map((v, i) => `${i % NX},${Math.floor(i / NX)},${v.toFixed(3)},${DATA.B[i].toFixed(3)},${DATA.ch.includes(i) ? 1 : 0}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 4, state, draw, text, dwell: 9000, dur: 0, onReset: () => { prm.reset(); loop.setOn(true); } });
+  return st;
+}
+/* ============================ Figure 8: structure from motion (kinetic depth) ============================ */
+function initFig8() {
+  const fig = document.getElementById('fig8'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), dyn = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { spd: v => '×' + fmt(v, 2) }, key => { if (key === 'anim') return loop.setOn(prm.P.anim); if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  // 3-D data: two concentric cylindrical shells (radius 0.5 and 1) with noise, axis vertical
+  const P = (() => { const r = rng(801), out = []; for (let i = 0; i < 700; i++) { const shell = i < 300 ? 0 : 1, R = shell ? 1 : 0.5, a = r() * 2 * Math.PI, y = (r() - 0.5) * 2.2; out.push([R * Math.cos(a) + 0.03 * gauss(r), y, R * Math.sin(a) + 0.03 * gauss(r), shell]); } return out; })();
+  const CX = 300, CY = 215, SCL = 140;
+  const CONF = [{ m: 'static', cue: false }, { m: 'rotate', cue: false }, { m: 'rock', cue: false }, { m: 'views', cue: false }];
+  const conf = k => k < 4 ? CONF[k] : { m: prm.P.mode, cue: prm.P.cue };
+  const angle = (s, m) => m === 'rotate' ? s * 2 * Math.PI / 8 * prm.P.spd : m === 'rock' ? 0.52 * Math.sin(s * 2 * Math.PI / 4 * prm.P.spd) : 0.35;
+  const state = k => ({ k });
+  function cloud(par, th, cue, cx = CX, cy = CY, sc = SCL, r0 = 2.6) {
+    const c = Math.cos(th), s = Math.sin(th), pts = P.map(p => ({ x: p[0] * c + p[2] * s, z: -p[0] * s + p[2] * c, y: p[1] }));
+    if (cue) pts.sort((a, b) => a.z - b.z);
+    pts.forEach(q => { const d = cue ? (q.z + 1) / 2 : 0.5; S(par, 'circle', { cx: cx + q.x * sc, cy: cy - q.y * sc * 0.75, r: cue ? r0 * (0.55 + 0.9 * d) : r0, fill: 'var(--fg)', 'fill-opacity': cue ? 0.3 + 0.7 * d : 0.75 }); });
+  }
+  function frame(s) { clearG(dyn); const k = st ? st.k : 0, c = conf(k); if (c.m === 'views') return; cloud(dyn, c.m === 'static' ? 0.35 : angle(s, c.m), c.cue); }
+  const loop = makeLoop(fig, frame, { start: 0 });
+  function draw(s, k) {
+    clearG(g); clearG(panel); clearG(dyn); const c = conf(k);
+    title(g, 60, 26, { static: 'A 3-D point cloud, projected onto the screen', rotate: 'The same cloud, rotating about the vertical axis', rock: 'Rocking back and forth by ±30°', views: 'Static alternative: three fixed projections' }[c.m] + (c.cue ? ', with depth cues' : ''));
+    if (c.m === 'views') { [['front view', 0, 120], ['side view', Math.PI / 2, 310], ['top view', null, 500]].forEach(([lab, th, cx]) => { S(g, 'rect', { x: cx - 85, y: 70, width: 170, height: 260, class: 'fp' }); if (th != null) cloud(g, th, false, cx, 200, 70, 1.8); else P.forEach(p => S(g, 'circle', { cx: cx + p[0] * 70, cy: 200 + p[2] * 70, r: 1.8, fill: 'var(--fg)', 'fill-opacity': 0.75 })); T(g, cx, 352, lab, 'tm ts', { 'text-anchor': 'middle', 'font-weight': 700 }); }); }
+    panelLines(panel, 640, 60, [['The data', 't', 700], [`${P.length} points in 3-D`, 'tm ts'], [`${P.filter(p => !p[3]).length} on an inner shell (radius 0.5)`, 'tm ts'], [`${P.filter(p => p[3]).length} on an outer shell (radius 1)`, 'tm ts'], ['orthographic projection', 'tm ts']]);
+    frame(loop.t);
+  }
+  function text(k) {
+    const c = conf(k);
+    return ([
+      { h: 'A flat projection hides depth', p: 'Seen from one direction, the 700 points form a speckled rectangle, slightly denser in vertical bands. Nothing tells the viewer that they lie on two nested cylinders.' },
+      { h: 'Kinetic depth effect', p: 'Rotating the cloud makes the 3-D structure appear at once: two cylinders, the inner one turning more slowly on screen. Wallach &amp; O’Connell (1953) named this the kinetic depth effect: the projection of a rotating object is seen as a solid shape. Note that the direction of rotation is ambiguous in an orthographic projection; it may seem to reverse.' },
+      { h: 'Rocking', p: 'Rocking back and forth over a limited angle gives the same depth impression while keeping the viewer oriented, because the view never turns away from its reference direction. Many 3-D scatterplot tools offer rocking for this reason.' },
+      { h: 'A good static view may be enough', p: 'Here the top view, looking along the cylinder axis, shows the two shells as two rings. When the structure has a natural axis, a well-chosen set of projections can be better than motion; rotation helps most when we do not yet know which view to choose.' },
+      { h: 'Your turn', p: `${{ rotate: 'Rotation', rock: 'Rocking', static: 'A static view', views: 'Fixed projections' }[c.m]}${c.cue ? ' with depth cues (near points larger and darker, drawn on top)' : ''}. Turn the depth cues on: they remove the ambiguity of the rotation direction.` }
+    ])[k];
+  }
+  CSV.fig8 = () => 'x,y,z,shell\n' + P.map(p => `${p[0].toFixed(4)},${p[1].toFixed(4)},${p[2].toFixed(4)},${p[3] ? 'outer' : 'inner'}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 8000, dur: 0, onReset: () => { prm.reset(); loop.setOn(true); } });
+  return st;
+}
+/* ============================ Quiz ============================ */
+function initQuiz() {
+  const Q = [
+    { q: 'What did Robertson et al. (2008) find about animated trend displays?', o: ['They were the most accurate form for analysis', 'They were engaging for presentation but the least effective form for analysis', 'They were always better than small multiples', 'They had no effect'], a: 1, e: 'Static trend displays were faster for analysis, and small multiples were more accurate.' },
+    { q: 'Which two principles did Tversky, Morrison & Bétrancourt (2002) propose for effective animation?', o: ['Speed and colour', 'Congruence and apprehension', 'Symmetry and closure', 'Staging and easing'], a: 1, e: 'The change should match the concept, and it must be perceivable and understandable.' },
+    { q: 'Why can “overshoot” easing be a problem in a bar chart transition?', o: ['It is slower', 'Bars briefly show values beyond their true values', 'It changes the colours', 'It only works at 60 fps'], a: 1, e: 'Overshoot displays values that do not exist in the data (Figure 2).' },
+    { q: 'A transition moves at 600 px per second and runs at 10 frames per second. How far does an object jump between frames at constant speed?', o: ['6 px', '60 px', '600 px', '0.6 px'], a: 1, e: '600 px/s ÷ 10 frames/s = 60 px per frame, which looks jerky.' },
+    { q: 'What is object constancy in an animated transition?', o: ['All objects keep the same colour', 'Each mark stays attached to the same data item while it moves', 'Objects never move', 'The axis stays constant'], a: 1, e: 'Matching marks by a data key, not by position, keeps identities (Figure 3).' },
+    { q: 'Why does staging help complex transitions?', o: ['It makes them shorter', 'It splits simultaneous changes into simple steps that are easier to follow', 'It removes the need for easing', 'It increases the frame rate'], a: 1, e: 'For example, first change the values, then re-sort.' },
+    { q: 'Why do many moving identical points make an animation hard to follow?', o: ['Browsers cannot draw them', 'People can track only a limited number of identical objects, and close passes cause swaps', 'Colour is lost', 'Frame rate drops to zero'], a: 1, e: 'Multiple-object tracking is capacity-limited (Pylyshyn & Storm, 1988).' },
+    { q: 'In an unsteady flow, how do streamlines of one instant relate to particle paths?', o: ['They are identical', 'They can differ substantially, so particle paths need integration over time', 'Streamlines are always longer', 'Particles never move'], a: 1, e: 'Only in steady flows do particles follow streamlines (Figure 5).' },
+    { q: 'Two maps alternate with a brief blank in between, and a large change is hard to find. What is this called?', o: ['Overplotting', 'Change blindness', 'The kinetic depth effect', 'Aliasing'], a: 1, e: 'Rensink, O’Regan & Clark (1997) demonstrated it with the flicker technique.' },
+    { q: 'According to WCAG 2.2 criterion 2.2.2, what must automatically starting motion that lasts more than five seconds offer?', o: ['A faster version', 'A way to pause, stop or hide it', 'Sound', 'A colour legend'], a: 1, e: 'Users must be able to pause, stop or hide such content.' }
+  ];
+
+  const root = document.getElementById('quiz'); let answered = {}, score = 0;
+  const scoreEl = document.createElement('div'); scoreEl.className = 'quiz-score';
+  const upd = () => { scoreEl.innerHTML = `<span>Score: ${score} / ${Q.length} (answered ${Object.keys(answered).length})</span>`; scoreEl.appendChild(resetBtn); };
+  const resetBtn = document.createElement('button'); resetBtn.type = 'button'; resetBtn.className = 'btn'; resetBtn.textContent = 'Reset quiz';
+  resetBtn.addEventListener('click', () => { answered = {}; score = 0; root.querySelectorAll('input').forEach(i => { i.checked = false; i.disabled = false; }); root.querySelectorAll('label').forEach(l => l.classList.remove('right', 'wrong')); root.querySelectorAll('.fb').forEach(f => (f.innerHTML = '')); upd(); });
+  Q.forEach((it, qi) => {
+    const fs = document.createElement('fieldset'), lg = document.createElement('legend'); lg.textContent = `${qi + 1}. ${it.q}`; fs.appendChild(lg);
+    const fb = document.createElement('div'); fb.className = 'fb'; fb.setAttribute('aria-live', 'polite');
+    it.o.forEach((op, oi) => {
+      const lab = document.createElement('label'), inp = document.createElement('input');
+      inp.type = 'radio'; inp.name = 'q' + qi; inp.value = oi;
+      inp.addEventListener('change', () => {
+        if (answered[qi] !== undefined) return;
+        answered[qi] = oi; const ok = oi === it.a; if (ok) score++;
+        fs.querySelectorAll('input').forEach(x => (x.disabled = true));
+        fs.querySelectorAll('label')[it.a].classList.add('right'); if (!ok) lab.classList.add('wrong');
+        fb.innerHTML = `<b>${ok ? 'Correct!' : 'Not quite.'}</b> ${it.e}`; upd();
+      });
+      lab.appendChild(inp); lab.appendChild(document.createTextNode(op)); fs.appendChild(lab);
+    });
+    fs.appendChild(fb); root.appendChild(fs);
+  });
+  root.appendChild(scoreEl); upd();
+}
+/* ============================ Boot ============================ */
+(function boot() {
+  initChrome();
+  const steppers = {};
+  [['fig1', initFig1], ['fig2', initFig2], ['fig3', initFig3], ['fig4', initFig4], ['fig5', initFig5], ['fig6', initFig6], ['fig7', initFig7], ['fig8', initFig8]].forEach(([id, f]) => {
+    try { steppers[id] = f(); } catch (e) { console.error('Figure init failed:', id, e); }
+  });
+  try { initQuiz(); } catch (e) { console.error('Quiz init failed', e); }
+  initToolbars();
+  document.getElementById('themeBtn').addEventListener('click', () => setTimeout(() => Object.values(steppers).forEach(st => st.refresh(0)), 30));
+  window.__RNN = steppers;
+})();
+</script>
+</body>
+</html>

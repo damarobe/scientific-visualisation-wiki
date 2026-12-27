@@ -1,0 +1,1763 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spatio-temporal Visualization — Student Tutorial</title>
+<meta name="description" content="Interactive tutorial on spatio-temporal visualization: space-time cubes, Hovmöller and distance–time diagrams, change and trend maps, flow maps and OD matrices, trajectory aggregation, space–time binning and linked views.">
+<style>
+:root{
+  --bg:#ffffff; --fg:#1b1d22; --muted:#626873; --faint:#a9aeb7; --rule:#e3e5e9; --panel:#f7f8fa; --panel2:#eef0f4;
+  --accent:#1f5fbf;
+  --c-x:#2c6fd6;   /* inputs */
+  --c-h:#e07b16;   /* hidden state */
+  --c-y:#1f9a63;   /* outputs */
+  --c-w:#7b52c7;   /* weights / parameters */
+  --c-g:#cf3349;   /* gradients */
+  --c-c:#0e8f9c;   /* LSTM cell state */
+  --hl:#fff3d6;
+  --serif: "Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Times New Roman",serif;
+  --sans: system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono: ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --col: 700px; --wide: 1060px;
+}
+html[data-theme="dark"]{
+  --bg:#121418; --fg:#e7e9ee; --muted:#a3a9b4; --faint:#5d636e; --rule:#2b2f37; --panel:#1a1d23; --panel2:#23272f;
+  --accent:#7fb0ff; --c-x:#6ea4ff; --c-h:#ffa34d; --c-y:#4fd193; --c-w:#b493ff; --c-g:#ff6b80; --c-c:#3fd0dc; --hl:#3a321c;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{transition:none!important;animation:none!important} }
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--serif);font-size:19px;line-height:1.62;-webkit-font-smoothing:antialiased;transition:background .25s,color .25s}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+a:hover{border-bottom-color:var(--accent)}
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:var(--c-h);z-index:50}
+.topbar{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--rule);font-family:var(--sans);font-size:14px}
+.topbar .in{max-width:var(--wide);margin:0 auto;padding:8px 20px;display:flex;align-items:center;gap:14px}
+.topbar .brand{font-weight:650;letter-spacing:.01em;color:var(--fg)}
+.topbar .sp{flex:1}
+.btn{font:500 13px/1 var(--sans);color:var(--fg);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:7px 10px;cursor:pointer;min-height:32px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--panel2)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn[aria-pressed="true"]{background:var(--panel2);border-color:var(--faint)}
+header.hero{max-width:var(--wide);margin:0 auto;padding:64px 20px 24px}
+header.hero .kicker{font:600 13px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--c-h)}
+header.hero h1{font:700 clamp(36px,6vw,62px)/1.05 var(--sans);letter-spacing:-.02em;margin:10px 0 14px;max-width:900px}
+header.hero .sub{font:400 clamp(19px,2.4vw,24px)/1.4 var(--serif);color:var(--muted);max-width:820px;margin:0}
+header.hero .meta{font:13px var(--sans);color:var(--muted);margin-top:22px;display:flex;gap:18px;flex-wrap:wrap}
+.layout{position:relative}
+main{max-width:var(--col);margin:0 auto;padding:0 20px 80px}
+main > p, main > ul, main > ol{margin:0 0 1.05em}
+h2{font:700 30px/1.2 var(--sans);letter-spacing:-.01em;margin:2.4em 0 .6em;scroll-margin-top:70px}
+h2 .n{color:var(--faint);font-weight:600;margin-right:.45em}
+h3{font:650 21px/1.3 var(--sans);margin:1.8em 0 .5em;scroll-margin-top:70px}
+.abstract{border-left:3px solid var(--c-h);padding:4px 0 4px 20px;margin:18px 0 30px;color:var(--fg)}
+.abstract h2{margin:0 0 6px;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.callout{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:14px 18px;margin:1.4em 0;font-size:17px}
+.callout b.lead{font-family:var(--sans);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px}
+.steps-row{display:flex;gap:10px;flex-wrap:wrap;margin:-.2em 0 1.2em;font:600 13px var(--sans);color:var(--muted)}
+.steps-row span{border:1px solid var(--rule);border-radius:999px;padding:3px 11px}
+.steps-row span i{font-style:normal;color:var(--c-h);margin-right:5px}
+/* math */
+.m{font-family:var(--serif);font-style:italic;white-space:nowrap}
+.m .u, .eq .u{font-style:normal}
+.vb{font-weight:700;font-style:italic}
+.mb{font-weight:700;font-style:normal}
+sub,sup{font-size:.72em;line-height:0}
+.eq{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;margin:1.1em 0;padding:12px 70px 12px 16px;background:transparent;border-radius:6px;font-family:var(--serif);font-style:italic;font-size:20px;overflow-x:auto}
+.eq:hover{background:var(--panel)}
+.eq .eq-num{position:absolute;right:12px;font-style:normal;color:var(--muted);font-size:16px}
+.eq .copy{position:absolute;right:48px;opacity:0;font:500 11px var(--sans);font-style:normal;padding:3px 7px;border:1px solid var(--rule);background:var(--bg);color:var(--muted);border-radius:4px;cursor:pointer}
+.eq:hover .copy,.eq .copy:focus-visible{opacity:1}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .15em}
+.frac > span:first-child{border-bottom:1px solid currentColor;padding:0 .2em}
+.frac > span{line-height:1.25}
+.big{font-size:1.5em;font-style:normal;vertical-align:-.12em}
+.sm-stack{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;margin:0 .1em}
+.sm-stack small{font-size:.55em;font-style:italic}
+/* legend chips */
+.chip{display:inline-block;width:.8em;height:.8em;border-radius:2px;vertical-align:-.05em;margin-right:.25em}
+.k-x{color:var(--c-x)} .k-h{color:var(--c-h)} .k-y{color:var(--c-y)} .k-w{color:var(--c-w)} .k-g{color:var(--c-g)} .k-c{color:var(--c-c)}
+/* figures */
+figure.fig{margin:2.2em calc(50% - min(50vw, var(--wide)/2) + 0px);padding:0 20px;max-width:none;scroll-margin-top:60px}
+figure.fig > .fi{max-width:var(--wide);margin:0 auto;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:14px 0 10px;background:var(--bg)}
+.fig-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-family:var(--sans)}
+.fig-head .num{font-weight:700;font-size:14px;color:var(--fg)}
+.fig-head .ttl{font-weight:600;font-size:15px;color:var(--muted)}
+.fig-head .tools{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.fig-head .tools .btn{font-size:12px;padding:5px 8px;min-height:28px}
+.params{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;font:13px var(--sans);color:var(--muted);margin:10px 0 4px;padding:8px 12px;background:var(--panel);border-radius:8px}
+.params label{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.params output{font-family:var(--mono);font-size:12.5px;color:var(--fg);min-width:3.6em;display:inline-block}
+.params input[type=range]{width:120px;accent-color:var(--c-h)}
+.params input[type=number]{width:72px;font:13px var(--mono);padding:4px 6px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg)}
+.params select{font:13px var(--sans);padding:4px 6px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);min-height:30px}
+.params .status{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.viz{width:100%;margin:6px 0 0;touch-action:manipulation}
+.viz svg{-webkit-user-select:none;user-select:none}
+.viz svg{width:100%;height:auto;display:block;overflow:visible}
+.below{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.steptext{font:15px/1.5 var(--sans);min-height:4.6em;padding:8px 2px 2px;color:var(--fg)}
+.steptext h4{margin:0 0 3px;font-size:15px;font-weight:650}
+.steptext h4 .sn{color:var(--c-h);font-variant-numeric:tabular-nums;margin-right:6px}
+.steptext p{margin:0;color:var(--muted)}
+.steptext p b{color:var(--fg);font-weight:600}
+.steptext .mono{font-family:var(--mono);font-size:13px;color:var(--fg)}
+.ctrl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:13px var(--sans);color:var(--muted);padding:6px 0 2px}
+.ctrl .btn{min-width:34px;justify-content:center}
+.ctrl .ind{font-variant-numeric:tabular-nums;min-width:6.5em;text-align:center;color:var(--fg)}
+.ctrl input[type=range]{flex:1;min-width:120px;accent-color:var(--c-h)}
+.ctrl select{font:13px var(--sans);padding:4px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);min-height:32px}
+figcaption{font:italic 15.5px/1.5 var(--serif);color:var(--muted);margin-top:8px;max-width:900px}
+figcaption b{font-style:normal;font-family:var(--sans);font-size:14px;color:var(--fg)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font:12.5px var(--sans);color:var(--muted);margin:4px 0 0}
+.fig:fullscreen{background:var(--bg);overflow:auto;margin:0;padding:20px}
+.fig:fullscreen > .fi{max-width:1400px}
+/* SVG semantic styles */
+svg text{font-family:var(--sans)}
+.t{fill:var(--fg);font-size:15px}
+.tm{fill:var(--muted);font-size:13px}
+.ts{font-size:12px}
+.tl{font-size:17px;font-weight:600}
+.tser{font-family:var(--serif)!important;font-style:italic}
+.mono{font-family:var(--mono)!important}
+.ln{stroke:var(--fg);stroke-width:1.5;fill:none}
+.lnm{stroke:var(--faint);stroke-width:1.2;fill:none}
+.grid{stroke:var(--rule);stroke-width:1;fill:none}
+.box{fill:var(--bg);stroke:var(--fg);stroke-width:1.5}
+.boxp{fill:var(--panel);stroke:var(--faint);stroke-width:1}
+.fx{fill:var(--c-x)} .fh{fill:var(--c-h)} .fy{fill:var(--c-y)} .fw{fill:var(--c-w)} .fg{fill:var(--c-g)} .fc{fill:var(--c-c)} .ff{fill:var(--fg)} .fm{fill:var(--muted)} .fb{fill:var(--bg)} .fp{fill:var(--panel)} .fhl{fill:var(--hl)}
+.sx{stroke:var(--c-x)} .sh{stroke:var(--c-h)} .sy{stroke:var(--c-y)} .sw{stroke:var(--c-w)} .sg{stroke:var(--c-g)} .sc{stroke:var(--c-c)} .sf{stroke:var(--fg)} .sm{stroke:var(--faint)}
+.nofill{fill:none}
+.halo{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.flow{stroke-dasharray:8 5;animation:dashflow .8s linear infinite}
+@keyframes dashflow{to{stroke-dashoffset:-13}}
+.hit{cursor:crosshair}
+/* layout: toc */
+nav.toc{font:14px/1.45 var(--sans)}
+nav.toc ol{list-style:none;margin:0;padding:0}
+nav.toc li{margin:0}
+nav.toc a{display:block;padding:3px 0 3px 10px;border:0;border-left:2px solid transparent;color:var(--muted)}
+nav.toc a.active{color:var(--fg);border-left-color:var(--c-h)}
+nav.toc .tt{font-weight:650;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.toc-side{position:fixed;top:90px;left:max(16px, calc(50% - var(--col)/2 - 280px));width:220px;max-height:calc(100vh - 120px);overflow:auto;display:none}
+@media (min-width:1360px){ .toc-side{display:block} .toc-inline{display:none} }
+.toc-side{opacity:0;pointer-events:none;transition:opacity .25s}
+.toc-side.show{opacity:1;pointer-events:auto}
+@media (max-width:780px){ .viz{overflow-x:auto;-webkit-overflow-scrolling:touch} .viz svg{min-width:740px} .topbar .brand{font-size:13px} }
+.toc-inline{margin:0 0 26px;border:1px solid var(--rule);border-radius:8px;padding:8px 14px}
+.toc-inline summary{cursor:pointer;font:600 14px var(--sans)}
+.refs{font-size:15.5px;line-height:1.5;padding-left:1.6em}
+.refs li{margin-bottom:.55em}
+.refs .doi{font-family:var(--mono);font-size:12.5px}
+table.cmp{border-collapse:collapse;width:100%;font:14.5px/1.4 var(--sans);margin:1.2em 0}
+table.cmp th,table.cmp td{border-bottom:1px solid var(--rule);padding:7px 8px;text-align:left;vertical-align:top}
+table.cmp th{font-weight:650;color:var(--muted);font-size:12.5px;letter-spacing:.05em;text-transform:uppercase}
+@media (max-width:560px){table.cmp{font-size:13px}table.cmp th,table.cmp td{padding:6px 4px}table.cmp th{font-size:11px;letter-spacing:0}}
+footer{border-top:1px solid var(--rule);font:13px var(--sans);color:var(--muted);text-align:center;padding:28px 20px 40px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);font:13px var(--sans);padding:8px 14px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
+.toast.on{opacity:1}
+@media (max-width:640px){
+  body{font-size:17.5px}
+  .eq{font-size:17px;padding-right:44px;justify-content:flex-start}
+  .eq .copy{display:none}
+  .params input[type=range]{width:100px}
+  .params label{white-space:normal;flex-wrap:wrap}
+  .params select{max-width:calc(100vw - 150px)}
+  .ctrl .btn{min-width:40px;min-height:38px}
+  h2{font-size:25px}
+}
+@media print{
+  .topbar,#progress,.toc-side,.toc-inline,.ctrl,.params,.fig-head .tools,.eq .copy,.toast{display:none!important}
+  body{font-size:11.5pt;background:#fff;color:#000}
+  figure.fig{margin:1.2em 0;padding:0;break-inside:avoid}
+  figure.fig > .fi{border:0}
+  a{border:0;color:#000}
+  h2{break-after:avoid}
+  .steptext{min-height:0}
+}
+
+.goals{margin:.3em 0 .6em;padding-left:1.2em}
+.goals li{margin:.15em 0}
+.hint{font:15px/1.5 var(--sans);color:var(--muted);margin:.4em 0 0}
+.code{font:13.5px/1.55 var(--mono);background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 16px;margin:1em 0;overflow-x:auto;white-space:pre}
+.eq-words{font:600 17px/1.5 var(--sans);text-align:center;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;margin:1em 0}
+.params input[type=text]{font:13px var(--mono);padding:5px 7px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--fg);max-width:100%}
+.params label.wide{flex-basis:100%}
+.params [hidden]{display:none!important}
+.params label.wide input{flex:1}
+.gen{font:14px var(--sans);margin:6px 0 0;padding:10px 12px;border:1px solid var(--rule);border-radius:8px}
+.gen-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap;color:var(--muted)}
+.gen-row input[type=range]{width:120px;accent-color:var(--c-h)}
+.gen-row output{font:12.5px var(--mono);color:var(--fg)}
+.gen-out{font:15px/1.6 var(--mono);margin-top:8px;word-break:break-word;color:var(--fg);min-height:1.6em}
+.gen-out .gen-prefix{background:var(--hl);border-radius:3px;padding:0 2px}
+.quiz{display:grid;gap:14px;margin:1em 0}
+.quiz fieldset{border:1px solid var(--rule);border-radius:10px;padding:12px 16px 10px;margin:0;font:15.5px/1.45 var(--sans)}
+.quiz legend{font-weight:650;padding:0 6px}
+.quiz label{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border-radius:6px;cursor:pointer}
+.quiz label:hover{background:var(--panel)}
+.quiz input{margin-top:3px;accent-color:var(--c-h)}
+.quiz label.right{background:color-mix(in srgb,var(--c-y) 16%,transparent)}
+.quiz label.wrong{background:color-mix(in srgb,var(--c-g) 14%,transparent)}
+.quiz .fb{font-size:14.5px;color:var(--muted);margin:6px 8px 2px;min-height:0}
+.quiz .fb b{color:var(--fg)}
+.quiz-score{font:600 15px var(--sans);display:flex;gap:14px;align-items:center}
+dl.gloss{font-size:17px;margin:.6em 0}
+dl.gloss dt{font:650 15.5px var(--sans);margin-top:.7em}
+dl.gloss dd{margin:.1em 0 0 0;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="progress" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+<div class="topbar"><div class="in">
+  <span class="brand">Spatio-temporal Visualization</span><span class="sp"></span>
+  <button class="btn" id="themeBtn" aria-pressed="false" aria-label="Toggle dark mode">◐ Dark</button>
+  <button class="btn" id="printBtn" aria-label="Print or save as PDF">⎙ PDF</button>
+</div></div>
+
+<header class="hero">
+  <div class="kicker">Student tutorial · Scientific visualization</div>
+  <h1>Spatio-temporal Visualization</h1>
+  <p class="sub">Storms move, floods travel down rivers, people commute, diseases cluster and earthquakes come in sequences. This tutorial shows how to display data that vary in both space and time: space-time cubes, Hovmöller and distance–time diagrams, change and trend maps, time series on maps, flow maps and OD matrices, aggregated trajectories, space–time binning, and linked map–timeline views.</p>
+  <div class="meta"><span>Prerequisites: maps, line charts, mean and z-score</span><span>8 interactive demos + quiz</span><span>≈ 50 min</span></div>
+</header>
+
+<div class="layout">
+<nav class="toc toc-side" aria-label="Table of contents"><div class="tt">Contents</div><ol id="tocSide"></ol></nav>
+<main id="main">
+<details class="toc-inline"><summary>Contents</summary><nav class="toc" aria-label="Table of contents (inline)"><ol id="tocInline"></ol></nav></details>
+
+<section class="abstract" id="abstract" aria-labelledby="abs-h">
+<h2 id="abs-h">What you will learn</h2>
+<ul class="goals">
+<li>To recognise the main kinds of spatio-temporal data: <b>events</b>, <b>trajectories</b>, <b>fields</b>, <b>time series at fixed places</b> and <b>flows</b>.</li>
+<li>To show where <i>and</i> when with the <b>space-time cube</b>, and to turn a moving process into a static picture with <b>Hovmöller</b> and <b>distance–time diagrams</b>.</li>
+<li>To show change correctly with <b>difference</b> and <b>trend maps</b> instead of side-by-side maps.</li>
+<li>To declutter <b>flows</b> and <b>trajectories</b> by filtering, aggregation and time windows.</li>
+<li>To choose the spatial and temporal <b>granularity</b> of an analysis, and to combine views by <b>linking and brushing</b>.</li>
+</ul>
+<p class="hint">All data are synthetic and generated in your browser. Every number in the figure texts is computed from the data shown.</p>
+</section>
+
+<h2 id="s1"><span class="n">1</span>What makes spatio-temporal data special</h2>
+<p>A spatio-temporal observation has a place, a time and one or more values. A static map has two dimensions to fill and a line chart one; spatio-temporal data need three or more, so every display must <b>flatten</b> something: average over time, show a single moment, pick one place, or move one dimension into colour, animation or a second view. Good spatio-temporal visualization means choosing deliberately what to flatten and checking what was lost.</p>
+<div class="eq-words">observation = (place, time, values) · kinds: events (points in space and time), trajectories (moving objects), fields (a value everywhere, e.g. temperature), time series at fixed stations, flows between places</div>
+<p>The kind of data shapes the display. Events are counted, trajectories are traced and aggregated, fields are mapped and sliced, station series are placed on maps, and flows are drawn as lines or matrices. The figures below take these kinds one by one.</p>
+
+<h2 id="s2"><span class="n">2</span>The space-time cube</h2>
+<p>The geographer Torsten Hägerstrand proposed drawing time as a third, vertical axis above the map, so that a person’s day becomes a path through a cube. Paths that are close on the map but at different heights did not meet; paths that run together vertically show people at the same place at the same time. The cube was revived as an interactive geovisualization tool by Kraak.</p>
+
+<figure class="fig" id="fig1"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 1.</span><span class="ttl">Three people’s days on a map and in a space-time cube</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Azimuth (last step) <input type="range" data-p="az" min="-90" max="90" step="1" value="35"><output></output></label>
+    <label>Elevation <input type="range" data-p="el" min="0" max="80" step="1" value="22"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig1-desc"><desc id="fig1-desc">Synthetic movements of three people between homes, workplaces, a café and a gym from 06:00 to 22:00, first as paths on a map, then as space-time paths in a rotatable cube with time as the vertical axis, a horizontal time slice at 12:45 and a side view.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 1.</b> Two people “meet” when they are less than 0.2 km apart; times are checked every minute. Dotted lines under the paths are their shadows on the map plane.</figcaption>
+</div></figure>
+
+<h2 id="s3"><span class="n">3</span>Moving fields: the Hovmöller diagram</h2>
+<p>A field such as temperature or pressure has a value everywhere, and a map can show only one moment of it. If the interesting motion is mainly along one direction, averaging across the other direction leaves one line per time step. Stacking these lines gives a position–time image in which anything that moves at constant speed draws a straight sloping stripe. Meteorologists call this a Hovmöller diagram.</p>
+
+<figure class="fig" id="fig2"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 2.</span><span class="ttl">From daily maps to a longitude–time diagram</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Latitude band (last step) <input type="range" data-p="lat" min="-25" max="25" step="1" value="0"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig2-desc"><desc id="fig2-desc">A synthetic tropical anomaly field over 90 days shown as a single daily map, as small multiples three days apart, and as Hovmöller diagrams of longitude against day for the equatorial band and for a band around 24 degrees north, where stripes slope in opposite directions.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 2.</b> Each row of a Hovmöller diagram is the mean over a 10° latitude band. Speed = the circular shift (in longitude) that best matches the band two days later.</figcaption>
+</div></figure>
+
+<h2 id="s4"><span class="n">4</span>Showing change over time</h2>
+<p>A common question is simply “what changed?”. Putting a map for each date side by side asks the reader to compare colours in two places, which people do poorly, especially when the change is small compared with the spatial pattern. It is better to compute the change and map it. With many time steps, a fitted trend uses all the data and is far less noisy than a difference of two dates.</p>
+
+<figure class="fig" id="fig3"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 3.</span><span class="ttl">Thirty years of temperature: side by side, difference, trend</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Years averaged at each end (last step) <input type="range" data-p="n" min="1" max="10" step="1" value="5"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig3-desc"><desc id="fig3-desc">Synthetic annual mean temperature on a 60 by 40 grid for 30 years: maps of the first and last year side by side, the difference between them on a diverging scale, a per-cell trend map with uncertain cells faded, and time series at three selected cells with fitted lines.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 3.</b> The data contain a known “true” warming rate per cell, so the error of each estimate can be computed. t = slope ÷ its standard error from the least-squares fit.</figcaption>
+</div></figure>
+
+<h2 id="s5"><span class="n">5</span>Time series at fixed places</h2>
+<p>Measuring stations, gauges and sensors give a full time series at each of a few places. Small charts placed on the map keep both geography and time. Reducing each series to the time of an event gives an <b>event-time map</b>, and when the stations lie along a line (a river, a road, a coast), a <b>distance–time diagram</b> turns the travel of the event into a slope that can be measured.</p>
+
+<figure class="fig" id="fig4"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 4.</span><span class="ttl">A flood wave travelling down a river</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Hour (last step) <input type="range" data-p="t" min="0" max="72" step="1" value="30"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig4-desc"><desc id="fig4-desc">Eleven synthetic river gauges on a main river and a tributary: hydrograph sparklines next to each station, snapshot maps of the river coloured by water level at six times, a map of peak times, and a distance–time diagram of the main river in which the flood is a diagonal band.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 4.</b> Peak time = maximum of a 3-hour running sum, refined by a parabola through the neighbouring hours. Wave speed = 1 ÷ slope of a least-squares line through peak time against distance.</figcaption>
+</div></figure>
+
+<h2 id="s6"><span class="n">6</span>Flows between places</h2>
+<p>Migration, commuting, trade and traffic are <b>origin–destination (OD)</b> data: a number for each ordered pair of places. With <i>n</i> places there are <i>n</i>(<i>n</i> − 1) flows, so straight lines quickly become a “hairball”. Waldo Tobler’s computer flow maps showed how to filter and draw flows; OD matrices and OD maps avoid line clutter altogether.</p>
+
+<figure class="fig" id="fig5"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 5.</span><span class="ttl">Moves between twelve towns: lines, arcs, matrix, net flows</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Share of moves shown (last step) <input type="range" data-p="share" min="10" max="100" step="5" value="70"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig5-desc"><desc id="fig5-desc">Synthetic yearly moves between twelve towns drawn as straight lines, as curved directed arcs filtered to the largest flows, as an origin–destination matrix ordered west to east, and as net-flow arrows with towns coloured by their migration balance.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 5.</b> Flows follow a gravity model (population × population, decaying with distance) with random variation and different town attractiveness. Crossings are counted between straight segments of different town pairs.</figcaption>
+</div></figure>
+
+<h2 id="s7"><span class="n">7</span>Trajectories of moving objects</h2>
+<p>GPS tracks of vehicles, animals, ships or phones are trajectories: sequences of positions with time stamps. A few can be drawn as lines, thousands cannot. Aggregation turns them into density grids and vector fields, but averaging directions over a whole day can cancel real movement. Aggregating over a suitable <b>time window</b> is as important as the spatial grid.</p>
+
+<figure class="fig" id="fig6"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 6.</span><span class="ttl">From spaghetti to density and direction fields</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Hour (last step) <input type="range" data-p="hour" min="6" max="22" step="1" value="8"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig6-desc"><desc id="fig6-desc">1,500 synthetic GPS tracks on a street grid between three residential areas and a city centre, drawn as lines, aggregated to a density grid, aggregated to mean direction arrows for the whole day, and split into morning and evening windows in which the arrows point in opposite directions.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 6.</b> R = mean resultant length of the unit step directions in a cell (12 × 12 grid; cells with fewer than 25 steps are left empty). Arrows with R &lt; 0.2 are drawn without a head.</figcaption>
+</div></figure>
+
+<h2 id="s8"><span class="n">8</span>Granularity: how big are the bins?</h2>
+<p>Counting events in spatial cells and time windows is the basic tool for finding clusters, hot spots and outbreaks. The result depends on the cell size and window length: large bins dilute a small, short cluster with background events; small bins hold too few events and multiply the number of tests. This is the space–time version of the <b>modifiable areal unit problem</b>, and scan statistics address it by trying many cylinder sizes and adjusting for the multiple tests.</p>
+
+<figure class="fig" id="fig7"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 7.</span><span class="ttl">A hidden outbreak and the choice of space–time bins</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Cell size (last step) <select data-p="cell"><option value="2.5">2.5 km</option><option value="5" selected>5 km</option><option value="10">10 km</option><option value="25">25 km</option></select></label>
+    <label>Window <input type="range" data-p="win" min="1" max="50" step="1" value="5"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig7-desc"><desc id="fig7-desc">About 1,500 synthetic events over 100 days following population density, with 25 extra events concentrated in a few days and kilometres: a dot map, a dot map coloured by day with daily counts, and maps of z-scores for coarse and fine space–time bins.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 7.</b> Expected count in a bin = all events in that cell × window length ÷ 100 days; z = (observed − expected) ÷ √max(expected, 1). The map shows the window that contains the highest z; the yellow square marks that cell.</figcaption>
+</div></figure>
+
+<h2 id="s9"><span class="n">9</span>Linking maps and timelines</h2>
+<p>No single view shows space and time equally well. Coordinated views do: a map and a timeline side by side, where selecting (brushing) items in one view highlights the same items in the other. When events lie along a line, such as a fault, a coast or a road, a distance–time plot adds a third view in which both clustering and migration can be seen.</p>
+
+<figure class="fig" id="fig8"><div class="fi">
+  <div class="fig-head"><span class="num">Figure 8.</span><span class="ttl">One year of earthquakes: map, timeline, brushing, distance–time</span><span class="tools"></span></div>
+  <div class="params">
+    <label>Brush start (last step) <input type="range" data-p="t0" min="0" max="355" step="1" value="75"><output></output></label>
+    <label>Brush width <input type="range" data-p="w" min="5" max="120" step="1" value="30"><output></output></label>
+  </div>
+  <div class="viz"><svg viewBox="0 0 960 420" role="img" aria-labelledby="fig8-desc"><desc id="fig8-desc">A synthetic catalogue of earthquakes along a fault: a map with circles sized by magnitude, a magnitude–time stem plot showing three main shocks with aftershocks, a brushed time window highlighted on both map and timeline, and a plot of distance along the fault against time showing aftershock streaks and a migrating swarm.</desc></svg></div>
+  <div class="steptext" aria-live="polite"></div>
+  <div class="ctrl"></div>
+  <figcaption><b>Figure 8.</b> Background events are uniform along the fault; aftershock times follow a modified Omori law (p = 1.1); magnitudes follow a Gutenberg–Richter distribution with b = 1. Migration speed is the least-squares slope of distance against time for all events in the swarm’s box.</figcaption>
+</div></figure>
+
+<h2 id="s10"><span class="n">10</span>Choosing a spatio-temporal display</h2>
+<div style="overflow-x:auto"><table class="cmp" aria-label="Spatio-temporal displays compared">
+<thead><tr><th>Display</th><th>Data</th><th>Shows best</th><th>Weakness</th><th>Tips</th></tr></thead>
+<tbody>
+<tr><td><b>Animated map</b></td><td>any</td><td>overall motion, for presentation</td><td>relies on memory; hard to compare moments</td><td>add a time slider and a trace of recent positions</td></tr>
+<tr><td><b>Small multiples</b></td><td>fields, events</td><td>a few moments side by side</td><td>few frames; motion between frames guessed</td><td>same scales in every panel</td></tr>
+<tr><td><b>Space-time cube</b></td><td>trajectories, events</td><td>co-location in space and time</td><td>3-D occlusion and depth ambiguity</td><td>let users rotate; add slices and shadows</td></tr>
+<tr><td><b>Hovmöller / distance–time</b></td><td>fields, stations along a line</td><td>propagation speed and direction</td><td>one spatial dimension averaged or ignored</td><td>choose the averaging band deliberately</td></tr>
+<tr><td><b>Difference / trend map</b></td><td>fields, area values</td><td>where and how much things changed</td><td>a single number hides the time course</td><td>diverging scale centred on 0; fade uncertain cells</td></tr>
+<tr><td><b>Time series on a map</b></td><td>stations</td><td>local time course in its geographic context</td><td>overlap with many stations</td><td>common scales; mark the event in each chart</td></tr>
+<tr><td><b>Flow map</b></td><td>OD flows</td><td>the largest flows in geographic context</td><td>clutter, overlap of opposite directions</td><td>filter, curve, show direction, state what was cut</td></tr>
+<tr><td><b>OD matrix / OD map</b></td><td>OD flows</td><td>all flows without overlap</td><td>geography lost or abstracted</td><td>order rows and columns by location</td></tr>
+<tr><td><b>Density / vector field</b></td><td>trajectories</td><td>where and which way many objects move</td><td>averaging cancels opposite movements</td><td>aggregate by time window too</td></tr>
+<tr><td><b>Space–time bins</b></td><td>events</td><td>clusters and outbreaks</td><td>results depend on bin sizes; multiple tests</td><td>try several sizes; adjust for testing</td></tr>
+<tr><td><b>Linked map + timeline</b></td><td>events, any</td><td>answering “where?” and “when?” together</td><td>needs interaction</td><td>brush in either view; keep context in grey</td></tr>
+</tbody></table></div>
+<div class="callout"><b class="lead">Checklist for spatio-temporal data</b>
+1. Name the kind of data: events, trajectories, fields, station series or flows. 2. Decide which dimension each view flattens, and show what it hides in another view. 3. Show change by computing it (difference or trend), not by placing maps side by side. 4. Use the same scales across maps and time steps. 5. Choose cell sizes and time windows to match the process, and try more than one. 6. Aggregate trajectories in time as well as space. 7. Filter flows and say what fraction is shown. 8. Link maps and timelines so that selections in one appear in the other.</div>
+
+<h2 id="s11"><span class="n">11</span>Check your understanding</h2>
+<p>Choose an answer to see immediate feedback.</p>
+<div id="quiz" class="quiz"></div>
+
+<h2 id="s12"><span class="n">12</span>Summary</h2>
+<ol>
+<li>Spatio-temporal data have place, time and values; every display flattens some of these dimensions.</li>
+<li>The space-time cube shows paths with time as height: co-location in space and time becomes visible, at the cost of 3-D ambiguity.</li>
+<li>Hovmöller and distance–time diagrams turn motion along one direction into slopes whose steepness is speed.</li>
+<li>Change is shown by difference or trend maps; trends over many time steps are less noisy than two-date differences.</li>
+<li>Small time series on a map and event-time maps keep local time courses in their geographic context.</li>
+<li>Flow maps need filtering, curving and direction; OD matrices show every flow without clutter; net flows hide gross movement.</li>
+<li>Thousands of trajectories are aggregated to densities and vector fields, split by time window so that opposite movements do not cancel.</li>
+<li>Cell size and window length decide which clusters can be found; finer bins mean more tests and more false alarms.</li>
+<li>Linked views with brushing let a map and a timeline answer each other’s questions.</li>
+</ol>
+
+<h3 id="glossary">Glossary</h3>
+<dl class="gloss">
+<dt>Space-time cube</dt><dd>A 3-D display with two map axes and a vertical time axis.</dd>
+<dt>Space-time path</dt><dd>The line traced by a moving object in the space-time cube.</dd>
+<dt>Time slice</dt><dd>A horizontal cut through the cube: positions at one moment.</dd>
+<dt>Field</dt><dd>A variable with a value at every location, such as temperature.</dd>
+<dt>Hovmöller diagram</dt><dd>A position–time image of a field averaged across one spatial direction.</dd>
+<dt>Distance–time diagram</dt><dd>Values or events plotted against distance along a line and time.</dd>
+<dt>Difference map</dt><dd>A map of the change between two times, usually on a diverging colour scale.</dd>
+<dt>Trend map</dt><dd>A map of a fitted rate of change per location.</dd>
+<dt>Hydrograph</dt><dd>Water level or discharge over time at one point of a river.</dd>
+<dt>Origin–destination (OD) data</dt><dd>Counts of movements for each ordered pair of places.</dd>
+<dt>Net flow</dt><dd>Flow from A to B minus flow from B to A.</dd>
+<dt>OD map</dt><dd>A grid of small maps, one per origin, each showing that origin’s destinations.</dd>
+<dt>Trajectory</dt><dd>A sequence of time-stamped positions of one moving object.</dd>
+<dt>Mean resultant length (R)</dt><dd>The length of the mean of unit direction vectors: 1 if all agree, near 0 if they cancel.</dd>
+<dt>Modifiable areal unit problem (MAUP)</dt><dd>The dependence of results on the size and placement of the spatial units used to aggregate data.</dd>
+<dt>Space–time scan statistic</dt><dd>A cluster test that scans cylinders of many radii and durations and adjusts for multiple testing.</dd>
+<dt>Brushing and linking</dt><dd>Selecting items in one view and highlighting the same items in other views.</dd>
+<dt>Aftershock</dt><dd>A smaller earthquake that follows a larger one nearby, at a rate that decays with time.</dd>
+</dl>
+
+<h2 id="refs">Further reading</h2>
+<ol class="refs">
+<li>Hovmöller, E. (1949). The trough-and-ridge diagram. <i>Tellus</i>, 1(2), 62–66.</li>
+<li>Hägerstrand, T. (1970). What about people in regional science? <i>Papers of the Regional Science Association</i>, 24, 7–21.</li>
+<li>Openshaw, S. (1984). <i>The Modifiable Areal Unit Problem</i>. Concepts and Techniques in Modern Geography 38. Norwich: Geo Books.</li>
+<li>Becker, R. A., &amp; Cleveland, W. S. (1987). Brushing scatterplots. <i>Technometrics</i>, 29(2), 127–142.</li>
+<li>Tobler, W. R. (1987). Experiments in migration mapping by computer. <i>The American Cartographer</i>, 14(2), 155–163.</li>
+<li>Kulldorff, M. (2001). Prospective time periodic geographical disease surveillance using a scan statistic. <i>Journal of the Royal Statistical Society: Series A</i>, 164(1), 61–72.</li>
+<li>Kraak, M.-J. (2003). The space-time cube revisited from a geovisualization perspective. In <i>Proceedings of the 21st International Cartographic Conference</i>, Durban, 1988–1996.</li>
+<li>Andrienko, N., Andrienko, G., &amp; Gatalsky, P. (2003). Exploratory spatio-temporal visualization: an analytical review. <i>Journal of Visual Languages and Computing</i>, 14(6), 503–541.</li>
+<li>Andrienko, N., &amp; Andrienko, G. (2006). <i>Exploratory Analysis of Spatial and Temporal Data: A Systematic Approach</i>. Berlin: Springer.</li>
+<li>Wood, J., Dykes, J., &amp; Slingsby, A. (2010). Visualisation of origins, destinations and flows with OD maps. <i>The Cartographic Journal</i>, 47(2), 117–129.</li>
+</ol>
+<p style="font-size:15px;color:var(--muted)">All data sets are synthetic and generated in your browser; no data leave your device.</p>
+</main>
+</div>
+<footer>Spatio-temporal Visualization — a hands-on tutorial · One self-contained file, works offline · Tip: click a figure, then use ← / → to step and Space to play or pause.</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* ===================== Training core: vanilla RNN & LSTM with exact BPTT ===================== */
+const Train = (() => {
+  function rngFrom(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function gauss(r) { let u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  const sig = z => 1 / (1 + Math.exp(-z));
+
+  // Delayed-recall task: x_0 = [b, 1], x_t = [eps_t, 0] (eps ~ U(-1,1)), target = (b+1)/2 at final step.
+  function makeBatch(r, n, T) {
+    const X = [], Y = [];
+    for (let s = 0; s < n; s++) {
+      const b = r() < 0.5 ? -1 : 1, seq = new Float64Array(2 * T);
+      seq[0] = b; seq[1] = 1;
+      for (let t = 1; t < T; t++) seq[2 * t] = 2 * r() - 1;
+      X.push(seq); Y.push(b > 0 ? 1 : 0);
+    }
+    return { X, Y };
+  }
+
+  // ---------- Vanilla RNN ----------
+  function initRNN(r, H) {
+    const D = 2, P = { Wx: new Float64Array(H * D), Wh: new Float64Array(H * H), bh: new Float64Array(H), wy: new Float64Array(H), by: new Float64Array(1) };
+    for (let i = 0; i < H * D; i++) P.Wx[i] = gauss(r) * Math.sqrt(1 / D);
+    for (let i = 0; i < H * H; i++) P.Wh[i] = gauss(r) * Math.sqrt(1 / H);
+    for (let i = 0; i < H; i++) P.wy[i] = gauss(r) * Math.sqrt(1 / H);
+    return { kind: 'rnn', H, D, P };
+  }
+  function rnnSample(M, x, T, y, G) {
+    const { H, D, P } = M, hs = new Float64Array((T + 1) * H);
+    for (let t = 0; t < T; t++) {
+      for (let i = 0; i < H; i++) {
+        let z = P.bh[i];
+        for (let d = 0; d < D; d++) z += P.Wx[i * D + d] * x[t * D + d];
+        for (let j = 0; j < H; j++) z += P.Wh[i * H + j] * hs[t * H + j];
+        hs[(t + 1) * H + i] = Math.tanh(z);
+      }
+    }
+    let s = P.by[0]; for (let i = 0; i < H; i++) s += P.wy[i] * hs[T * H + i];
+    const p = sig(s), loss = -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
+    if (G) {
+      const ds = p - y; G.by[0] += ds;
+      let dh = new Float64Array(H), dz = new Float64Array(H);
+      for (let i = 0; i < H; i++) { G.wy[i] += ds * hs[T * H + i]; dh[i] = ds * P.wy[i]; }
+      for (let t = T - 1; t >= 0; t--) {
+        for (let i = 0; i < H; i++) { const h = hs[(t + 1) * H + i]; dz[i] = dh[i] * (1 - h * h); }
+        const nh = new Float64Array(H);
+        for (let i = 0; i < H; i++) {
+          G.bh[i] += dz[i];
+          for (let d = 0; d < D; d++) G.Wx[i * D + d] += dz[i] * x[t * D + d];
+          for (let j = 0; j < H; j++) { G.Wh[i * H + j] += dz[i] * hs[t * H + j]; nh[j] += P.Wh[i * H + j] * dz[i]; }
+        }
+        dh = nh;
+      }
+    }
+    return { loss, p };
+  }
+
+  // ---------- LSTM (gate order i, f, g, o) ----------
+  function initLSTM(r, H, forgetBias = 1) {
+    const D = 2, P = { Wx: new Float64Array(4 * H * D), Wh: new Float64Array(4 * H * H), b: new Float64Array(4 * H), wy: new Float64Array(H), by: new Float64Array(1) };
+    for (let i = 0; i < 4 * H * D; i++) P.Wx[i] = gauss(r) * Math.sqrt(1 / D);
+    for (let i = 0; i < 4 * H * H; i++) P.Wh[i] = gauss(r) * Math.sqrt(1 / H);
+    for (let i = 0; i < H; i++) { P.b[H + i] = forgetBias; P.wy[i] = gauss(r) * Math.sqrt(1 / H); }
+    return { kind: 'lstm', H, D, P };
+  }
+  function lstmSample(M, x, T, y, G) {
+    const { H, D, P } = M, H4 = 4 * H;
+    const hs = new Float64Array((T + 1) * H), cs = new Float64Array((T + 1) * H), gates = new Float64Array(T * H4);
+    for (let t = 0; t < T; t++) {
+      for (let k = 0; k < H4; k++) {
+        let a = P.b[k];
+        for (let d = 0; d < D; d++) a += P.Wx[k * D + d] * x[t * D + d];
+        for (let j = 0; j < H; j++) a += P.Wh[k * H + j] * hs[t * H + j];
+        gates[t * H4 + k] = (k >= 2 * H && k < 3 * H) ? Math.tanh(a) : sig(a);
+      }
+      for (let i = 0; i < H; i++) {
+        const gi = gates[t * H4 + i], gf = gates[t * H4 + H + i], gg = gates[t * H4 + 2 * H + i], go = gates[t * H4 + 3 * H + i];
+        const c = gf * cs[t * H + i] + gi * gg;
+        cs[(t + 1) * H + i] = c; hs[(t + 1) * H + i] = go * Math.tanh(c);
+      }
+    }
+    let s = P.by[0]; for (let i = 0; i < H; i++) s += P.wy[i] * hs[T * H + i];
+    const p = sig(s), loss = -(y * Math.log(p + 1e-12) + (1 - y) * Math.log(1 - p + 1e-12));
+    if (G) {
+      const ds = p - y; G.by[0] += ds;
+      let dh = new Float64Array(H), dc = new Float64Array(H);
+      const da = new Float64Array(H4);
+      for (let i = 0; i < H; i++) { G.wy[i] += ds * hs[T * H + i]; dh[i] = ds * P.wy[i]; }
+      for (let t = T - 1; t >= 0; t--) {
+        const ndc = new Float64Array(H);
+        for (let i = 0; i < H; i++) {
+          const gi = gates[t * H4 + i], gf = gates[t * H4 + H + i], gg = gates[t * H4 + 2 * H + i], go = gates[t * H4 + 3 * H + i];
+          const c = cs[(t + 1) * H + i], tc = Math.tanh(c);
+          const dO = dh[i] * tc;
+          const dC = dc[i] + dh[i] * go * (1 - tc * tc);
+          da[i] = dC * gg * gi * (1 - gi);
+          da[H + i] = dC * cs[t * H + i] * gf * (1 - gf);
+          da[2 * H + i] = dC * gi * (1 - gg * gg);
+          da[3 * H + i] = dO * go * (1 - go);
+          ndc[i] = dC * gf;
+        }
+        const nh = new Float64Array(H);
+        for (let k = 0; k < H4; k++) {
+          G.b[k] += da[k];
+          for (let d = 0; d < D; d++) G.Wx[k * D + d] += da[k] * x[t * D + d];
+          for (let j = 0; j < H; j++) { G.Wh[k * H + j] += da[k] * hs[t * H + j]; nh[j] += P.Wh[k * H + j] * da[k]; }
+        }
+        dh = nh; dc = ndc;
+      }
+    }
+    return { loss, p };
+  }
+
+  const sampleFn = M => (M.kind === 'rnn' ? rnnSample : lstmSample);
+  function zerosLike(P) { const G = {}; for (const k in P) G[k] = new Float64Array(P[k].length); return G; }
+
+  function gradBatch(M, batch, T) {
+    const G = zerosLike(M.P), f = sampleFn(M), n = batch.X.length; let L = 0;
+    for (let s = 0; s < n; s++) L += f(M, batch.X[s], T, batch.Y[s], G).loss;
+    for (const k in G) for (let i = 0; i < G[k].length; i++) G[k][i] /= n;
+    return { loss: L / n, G };
+  }
+  function evaluate(M, batch, T) {
+    const f = sampleFn(M); let L = 0, acc = 0;
+    for (let s = 0; s < batch.X.length; s++) { const o = f(M, batch.X[s], T, batch.Y[s], null); L += o.loss; acc += ((o.p > 0.5 ? 1 : 0) === batch.Y[s]) ? 1 : 0; }
+    return { loss: L / batch.X.length, acc: acc / batch.X.length };
+  }
+
+  class Adam {
+    constructor(P, lr, clip = 1) { this.lr = lr; this.clip = clip; this.t = 0; this.m = zerosLike(P); this.v = zerosLike(P); }
+    step(P, G) {
+      let nrm = 0; for (const k in G) for (const g of G[k]) nrm += g * g; nrm = Math.sqrt(nrm);
+      const sc = nrm > this.clip ? this.clip / nrm : 1; this.t++;
+      const b1 = 0.9, b2 = 0.999, c1 = 1 - Math.pow(b1, this.t), c2 = 1 - Math.pow(b2, this.t);
+      for (const k in P) {
+        const p = P[k], g = G[k], m = this.m[k], v = this.v[k];
+        for (let i = 0; i < p.length; i++) {
+          const gi = g[i] * sc; m[i] = b1 * m[i] + (1 - b1) * gi; v[i] = b2 * v[i] + (1 - b2) * gi * gi;
+          p[i] -= this.lr * (m[i] / c1) / (Math.sqrt(v[i] / c2) + 1e-8);
+        }
+      }
+      return nrm;
+    }
+  }
+  const countParams = M => Object.values(M.P).reduce((a, p) => a + p.length, 0);
+  return { rngFrom, gauss, sig, makeBatch, initRNN, initLSTM, rnnSample, lstmSample, gradBatch, evaluate, Adam, zerosLike, countParams };
+})();
+if (typeof module !== 'undefined') module.exports = Train;
+/* ============================ Bertin engine: colour science, colormaps, synthetic data ============================ */
+const BM = (() => {
+  const rng = s => Train.rngFrom(s), gauss = Train.gauss;
+  /* ---------- sRGB <-> CIELAB (D65) ---------- */
+  const s2l = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const l2s = c => 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+  const Xn = 0.95047, Zn = 1.08883;
+  const f = t => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+  const fi = t => (t * t * t > 216 / 24389 ? t * t * t : (116 * t - 16) * 27 / 24389);
+  function rgb2lab(c) {
+    const R = s2l(c[0]), G = s2l(c[1]), B = s2l(c[2]);
+    const X = 0.4124 * R + 0.3576 * G + 0.1805 * B, Y = 0.2126 * R + 0.7152 * G + 0.0722 * B, Z = 0.0193 * R + 0.1192 * G + 0.9505 * B;
+    const fx = f(X / Xn), fy = f(Y), fz = f(Z / Zn);
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+  }
+  function lab2rgb(lab) {
+    const fy = (lab[0] + 16) / 116, fx = fy + lab[1] / 500, fz = fy - lab[2] / 200;
+    const X = Xn * fi(fx), Y = fi(fy), Z = Zn * fi(fz);
+    const R = 3.2406 * X - 1.5372 * Y - 0.4986 * Z, G = -0.9689 * X + 1.8758 * Y + 0.0415 * Z, B = 0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+    return [R, G, B].map(v => Math.round(Math.max(0, Math.min(255, l2s(Math.max(0, v))))));
+  }
+  const Lstar = c => rgb2lab(c)[0];
+  const greyOfL = L => lab2rgb([L, 0, 0]);
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const ramp = stops => { const S = stops.map(hex); return t => { t = Math.max(0, Math.min(1, t)) * (S.length - 1); const i = Math.min(S.length - 2, Math.floor(t)), u = t - i; return [0, 1, 2].map(k => Math.round(S[i][k] + (S[i + 1][k] - S[i][k]) * u)); }; };
+  /* ---------- colormaps: t in [0,1] -> [r,g,b] ---------- */
+  const cl = v => Math.max(0, Math.min(1, v));
+  const CMAPS = {
+    grey: { name: 'grey (value only)', fn: t => greyOfL(10 + 85 * cl(t)) },
+    jet: { name: 'rainbow “jet” (hue)', fn: t => [cl(1.5 - Math.abs(4 * t - 3)), cl(1.5 - Math.abs(4 * t - 2)), cl(1.5 - Math.abs(4 * t - 1))].map(v => Math.round(255 * v)) },
+    viridis: { name: 'viridis (value + hue)', fn: ramp(['#440154', '#482475', '#414487', '#355f8d', '#2a788e', '#21918c', '#22a884', '#44bf70', '#7ad151', '#bddf26', '#fde725']) },
+    rdbu: { name: 'diverging blue–white–red', fn: ramp(['#053061', '#2166ac', '#4393c3', '#92c5de', '#d1e5f0', '#f7f7f7', '#fddbc7', '#f4a582', '#d6604d', '#b2182b', '#67001f']) },
+    isolum: { name: 'isoluminant hue (L* = 65)', fn: t => lab2rgb([65, 38 * Math.cos(Math.PI * (0.15 + 1.6 * cl(t))), 38 * Math.sin(Math.PI * (0.15 + 1.6 * cl(t)))]) }
+  };
+  const cmap = (k, t, classes) => { if (classes > 1) t = (Math.min(classes - 1, Math.floor(cl(t) * classes)) + 0.5) / classes; return CMAPS[k].fn(t); };
+  /* categorical hues (ColorBrewer-like, distinct) */
+  const CAT = ['#1b9e77', '#d95f02', '#7570b3', '#e7298a', '#66a61e', '#e6ab02'].map(hex);
+  /* ---------- Bertin's properties (levels of organisation) ---------- */
+  const VARS = [
+    { k: 'pos', name: 'Position (x, y)', a: 1, s: 1, o: 1, q: 1 },
+    { k: 'size', name: 'Size', a: 0, s: 1, o: 1, q: 1 },
+    { k: 'value', name: 'Value (lightness)', a: 0, s: 1, o: 1, q: 0 },
+    { k: 'texture', name: 'Texture (grain)', a: 1, s: 1, o: 1, q: 0 },
+    { k: 'hue', name: 'Colour (hue)', a: 1, s: 1, o: 0, q: 0 },
+    { k: 'orient', name: 'Orientation', a: 1, s: 2, o: 0, q: 0 },
+    { k: 'shape', name: 'Shape', a: 1, s: 0, o: 0, q: 0 }
+  ];
+  const VAR = Object.fromEntries(VARS.map(v => [v.k, v]));
+  /* ---------- Figure 4: synthetic star catalogue (HR diagram) ---------- */
+  function stars(seed = 7, n = 170) {
+    const r = rng(seed), out = [];
+    for (let i = 0; i < n; i++) {
+      const u = r(); let cls, T, logL;
+      if (u < 0.68) { cls = 0; const lt = 3.5 + 0.9 * Math.pow(r(), 1.6); T = Math.pow(10, lt); logL = 7.2 * Math.log10(T / 5772) + 0.22 * gauss(r); }
+      else if (u < 0.88) { cls = 1; T = 3600 + 1900 * r(); logL = 1.4 + 1.6 * (1 - (T - 3600) / 1900) * r() + 0.3 * r(); }
+      else if (u < 0.93) { cls = 2; T = 3500 + 16000 * r(); logL = 4.4 + 1.0 * r(); }
+      else { cls = 3; T = 6000 + 19000 * r(); const R = 0.009 + 0.006 * r(); logL = 2 * Math.log10(R) + 4 * Math.log10(T / 5772); }
+      const logR = 0.5 * logL - 2 * Math.log10(T / 5772); // Stefan–Boltzmann in solar units
+      out.push({ i, cls, T, logL, logR });
+    }
+    return out;
+  }
+  const CLASSES = ['main sequence', 'giant', 'supergiant', 'white dwarf'];
+  /* ---------- Figure 5: synthetic scalar field (temperature anomaly, °C) ---------- */
+  function field(kind, W = 150, H = 90) {
+    const v = new Float64Array(W * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const x = i / (W - 1), y = j / (H - 1);
+      let z = 1.6 * (x - 0.5) + 0.5 * Math.sin(3.1 * y + 1.2 * x);
+      z += 2.2 * Math.exp(-((x - 0.3) ** 2 + (y - 0.4) ** 2) / 0.012);
+      z -= 1.6 * Math.exp(-((x - 0.72) ** 2 + (y - 0.62) ** 2) / 0.02);
+      z += 0.35 * Math.exp(-((x - 0.62) ** 2 + (y - 0.25) ** 2) / 0.0025); // small, weak feature
+      if (kind === 'ramp') z = 4 * x - 2;
+      v[j * W + i] = z;
+    }
+    return { W, H, v, lo: -2.5, hi: 2.5 };
+  }
+  /* ---------- Figure 6: wind field around a vortex ---------- */
+  function wind(x, y) { // x in [0,300], y in [0,180] (y up); m/s
+    const cx = 160, cy = 95, dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy) + 1e-9, r0 = 32, G = 22;
+    const vt = r < r0 ? G * r / r0 : G * r0 / r;
+    return [-dy / r * vt + 4, dx / r * vt + 1];
+  }
+  /* ---------- Figure 7: districts (Voronoi) with counts, density, land use ---------- */
+  function clipHalf(poly, a, b, c) { // keep a*x + b*y <= c
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const P = poly[i], Q = poly[(i + 1) % poly.length], fp = a * P[0] + b * P[1] - c, fq = a * Q[0] + b * Q[1] - c;
+      if (fp <= 0) out.push(P);
+      if ((fp < 0 && fq > 0) || (fp > 0 && fq < 0)) { const t = fp / (fp - fq); out.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]); }
+    }
+    return out;
+  }
+  const polyArea = p => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; };
+  const centroid = p => { let A = 0, x = 0, y = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], c = a[0] * b[1] - b[0] * a[1]; A += c; x += (a[0] + b[0]) * c; y += (a[1] + b[1]) * c; } return [x / (3 * A), y / (3 * A)]; };
+  function districts(seed = 11, W = 100, H = 60) {
+    const r = rng(seed), seeds = [];
+    // dense near the "city" at (30, 35), sparse elsewhere: small urban districts, large rural ones
+    while (seeds.length < 34) {
+      const near = seeds.length < 12, x = near ? 30 + 13 * gauss(r) : 3 + (W - 6) * r(), y = near ? 33 + 9 * gauss(r) : 3 + (H - 6) * r();
+      if (x < 2 || x > W - 2 || y < 2 || y > H - 2) continue;
+      if (seeds.some(s => Math.hypot(s[0] - x, s[1] - y) < (near ? 5 : 9))) continue;
+      seeds.push([x, y]);
+    }
+    const D = seeds.map((s, i) => {
+      let poly = [[0, 0], [W, 0], [W, H], [0, H]];
+      seeds.forEach((t, j) => { if (j === i) return; const a = t[0] - s[0], b = t[1] - s[1], c = (t[0] * t[0] + t[1] * t[1] - s[0] * s[0] - s[1] * s[1]) / 2; poly = clipHalf(poly, a, b, c); });
+      return { i, seed: s, poly, area: polyArea(poly) };
+    });
+    D.forEach(d => {
+      const c = centroid(d.poly); d.c = c;
+      const dc = Math.hypot(c[0] - 30, c[1] - 33);
+      d.density = Math.round(Math.exp(Math.log(4000) - dc / 11 + 0.35 * gauss(r))); // people per km² (1 unit² = 1 km²)
+      d.pop = Math.round(d.density * d.area);
+      const u = r();
+      d.use = dc < 12 ? 2 : (c[0] > 62 && c[1] > 28 ? (u < 0.75 ? 0 : 1) : c[1] < 14 && c[0] > 55 ? 3 : (u < 0.25 ? 0 : 1));
+      d.forest = d.use === 0 ? 55 + 30 * r() : d.use === 3 ? 20 + 20 * r() : d.use === 2 ? 2 + 8 * r() : 8 + 22 * r();
+    });
+    return { W, H, D };
+  }
+  const USES = ['forest', 'farmland', 'urban', 'wetland'];
+  function classBreaks(vals, k, method) {
+    const s = vals.slice().sort((a, b) => a - b), lo = s[0], hi = s[s.length - 1], br = [];
+    for (let i = 1; i < k; i++) br.push(method === 'equal' ? lo + (hi - lo) * i / k : method === 'log' ? Math.exp(Math.log(lo) + (Math.log(hi) - Math.log(lo)) * i / k) : s[Math.floor(i * s.length / k)]);
+    return br;
+  }
+  const classOf = (v, br) => { let c = 0; while (c < br.length && v >= br[c]) c++; return c; };
+  /* ---------- Figure 8: ocean temperature at several depths ---------- */
+  const DEPTHS = [0, 25, 50, 100, 200, 400];
+  function ocean(seed = 5, months = 36) {
+    const r = rng(seed);
+    return DEPTHS.map(d => {
+      const A = 6 * Math.exp(-d / 70), lag = d / 45, base = 4 + 14 * Math.exp(-d / 160);
+      const pts = []; for (let m = 0; m <= months; m += 0.5) pts.push([m, base + A * Math.sin(2 * Math.PI * (m - 2.5 - lag) / 12) + 0.18 * gauss(r)]);
+      return { d, pts };
+    });
+  }
+  /* ---------- Figure 3: magnitude judgement trials ---------- */
+  function trial(seed) {
+    const r = rng(seed), vals = [];
+    for (let i = 0; i < 5; i++) vals.push(10 + Math.round(85 * r()));
+    let a = Math.floor(r() * 5), b = (a + 1 + Math.floor(r() * 4)) % 5;
+    if (vals[a] === vals[b]) vals[b] = vals[a] - 7;
+    if (vals[a] < vals[b]) [a, b] = [b, a];
+    return { vals, a, b, truth: 100 * vals[b] / vals[a] };
+  }
+  const cmErr = (judged, truth) => Math.log2(Math.abs(judged - truth) + 1 / 8);
+  return { rgb2lab, lab2rgb, Lstar, greyOfL, hex, CMAPS, cmap, CAT, VARS, VAR, stars, CLASSES, field, wind, districts, USES, classBreaks, classOf, polyArea, DEPTHS, ocean, trial, cmErr };
+})();
+/* ============================ Core utilities ============================ */
+const NS = 'http://www.w3.org/2000/svg';
+const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const fmt = (v, d = 2) => {
+  if (!isFinite(v)) return v > 0 ? '∞' : '−∞';
+  const s = (Math.abs(v) < 0.5 * Math.pow(10, -d) ? 0 : v).toFixed(d);
+  return s.replace('-', '−');
+};
+const sci = v => {
+  if (v === 0) return '0';
+  const e = Math.floor(Math.log10(Math.abs(v))), m = v / Math.pow(10, e);
+  if (e >= -2 && e <= 3) return fmt(v, e >= 2 ? 0 : 3 - Math.max(0, e));
+  return `${m.toFixed(2)}×10<sup>${String(e).replace('-', '−')}</sup>`;
+};
+const sciPlain = v => (v === 0 ? '0' : v.toExponential(2));
+
+function S(parent, tag, attrs = {}, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) if (attrs[k] !== undefined && attrs[k] !== null) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+/* math-ish labels: "W_{hh}", "h_t", "x^2", "h_{t−1}" -> tspans with sub/superscripts */
+function setMath(t, str) {
+  while (t.firstChild) t.removeChild(t.firstChild);
+  const re = /([_^])(\{([^}]*)\}|(.))/g;
+  let last = 0, m;
+  const add = (s, kind) => {
+    if (!s) return;
+    const sp = S(t, 'tspan', {}, s);
+    if (kind === '_') { sp.setAttribute('dy', '0.45em'); sp.setAttribute('font-size', '72%'); }
+    if (kind === '^') { sp.setAttribute('dy', '-0.7em'); sp.setAttribute('font-size', '72%'); }
+    if (kind === 'back_') sp.setAttribute('dy', '-0.324em');
+    if (kind === 'back^') sp.setAttribute('dy', '0.5em');
+  };
+  let pendingBack = null;
+  while ((m = re.exec(str))) {
+    const before = str.slice(last, m.index);
+    if (before) { add(before, pendingBack); pendingBack = null; }
+    else if (pendingBack) { add('​', pendingBack); pendingBack = null; }
+    add(m[3] !== undefined ? m[3] : m[4], m[1]);
+    pendingBack = 'back' + m[1];
+    last = re.lastIndex;
+  }
+  const rest = str.slice(last);
+  if (rest) add(rest, pendingBack); else if (pendingBack) add('​', pendingBack);
+  return t;
+}
+function T(parent, x, y, str, cls = 't', attrs = {}) {
+  const t = S(parent, 'text', Object.assign({ x, y, class: cls }, attrs));
+  if (/[_^]/.test(str)) setMath(t, str); else t.textContent = str;
+  if (attrs.fill) t.style.fill = attrs.fill;
+  return t;
+}
+function arrowDefs(svg, pre) {
+  const defs = S(svg, 'defs');
+  for (const c of ['f', 'm', 'x', 'h', 'y', 'w', 'g', 'c']) {
+    const mk = S(defs, 'marker', { id: `${pre}-ah-${c}`, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 9, markerHeight: 9, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' });
+    S(mk, 'path', { d: 'M0,0.8 L10,5 L0,9.2 z', class: 'f' + c });
+  }
+  return c => `url(#${pre}-ah-${c})`;
+}
+function mulberry(seed) { return Train.rngFrom(seed); }
+function lerpState(a, b, p) {
+  if (typeof b === 'number') return typeof a === 'number' && isFinite(a) && isFinite(b) ? a + (b - a) * p : b;
+  if (Array.isArray(b)) return b.map((v, i) => lerpState(Array.isArray(a) ? a[i] : undefined, v, p));
+  if (b && typeof b === 'object') { const o = {}; for (const k in b) o[k] = lerpState(a ? a[k] : undefined, b[k], p); return o; }
+  return b;
+}
+const toastEl = () => document.getElementById('toast');
+let toastTimer = null;
+function toast(msg) { const t = toastEl(); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1600); }
+function download(name, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* ============================ Step controller ============================ */
+class Stepper {
+  constructor(fig, o) {
+    this.fig = fig; this.o = Object.assign({ dwell: 2200, dur: 750 }, o);
+    this.k = 0; this.playing = false; this.speed = 1; this.raf = null; this.timer = null;
+    this.textEl = fig.querySelector('.steptext');
+    this._buildUI();
+    this.cur = this.o.state(0);
+    this._render();
+  }
+  get n() { return this.o.count(); }
+  _btn(parent, label, aria, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.innerHTML = label; b.setAttribute('aria-label', aria); b.title = aria; b.addEventListener('click', fn); parent.appendChild(b); return b; }
+  _buildUI() {
+    const c = this.fig.querySelector('.ctrl'); c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Animation controls');
+    this.bPrev = this._btn(c, '&#9198;', 'Previous step', () => { this.pause(); this.goTo(this.k - 1); });
+    this.bPlay = this._btn(c, '&#9654;', 'Play', () => this.play());
+    this.bPause = this._btn(c, '&#10073;&#10073;', 'Pause', () => this.pause());
+    this.bNext = this._btn(c, '&#9197;', 'Next step', () => { this.pause(); this.goTo(this.k + 1); });
+    this.bReplay = this._btn(c, '&#8635;', 'Replay from the start', () => this.replay());
+    this.bReset = this._btn(c, 'Reset', 'Reset figure and parameters', () => this.reset());
+    this.ind = document.createElement('span'); this.ind.className = 'ind'; this.ind.setAttribute('aria-live', 'off'); c.appendChild(this.ind);
+    this.slider = document.createElement('input'); this.slider.type = 'range'; this.slider.min = 0; this.slider.step = 1; this.slider.setAttribute('aria-label', 'Step');
+    this.slider.addEventListener('input', () => { const v = +this.slider.value; this.pause(); this.goTo(v, { dur: 260 }); });
+    c.appendChild(this.slider);
+    const lab = document.createElement('label'); lab.textContent = 'Speed ';
+    this.sp = document.createElement('select'); this.sp.setAttribute('aria-label', 'Animation speed');
+    for (const v of [0.5, 1, 1.5, 2, 3]) { const op = document.createElement('option'); op.value = v; op.textContent = v + '×'; if (v === 1) op.selected = true; this.sp.appendChild(op); }
+    this.sp.addEventListener('change', () => { this.speed = +this.sp.value; if (this.playing) this._schedule(); });
+    lab.appendChild(this.sp); c.appendChild(lab);
+    const viz = this.fig.querySelector('.viz');
+    viz.tabIndex = 0;
+    viz.setAttribute('aria-label', (this.fig.querySelector('.fig-head .num') || {}).textContent + ' visualization. Use left and right arrow keys to step, space to play or pause.');
+    this.fig.addEventListener('keydown', e => {
+      const tg = e.target.tagName;
+      if (tg === 'INPUT' || tg === 'SELECT' || tg === 'TEXTAREA') return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); this.pause(); this.goTo(this.k + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); this.pause(); this.goTo(this.k - 1); }
+      else if ((e.key === ' ' || e.key === 'Spacebar') && tg !== 'BUTTON') { e.preventDefault(); this.playing ? this.pause() : this.play(); }
+    });
+  }
+  _ui() {
+    const n = this.n; this.k = clamp(this.k, 0, n - 1);
+    this.slider.max = Math.max(0, n - 1); this.slider.value = this.k;
+    this.ind.textContent = `Step ${this.k + 1} / ${n}`;
+    this.bPrev.disabled = this.k <= 0; this.bNext.disabled = this.k >= n - 1;
+    this.bPlay.setAttribute('aria-pressed', this.playing); this.bPause.setAttribute('aria-pressed', !this.playing);
+    const tx = this.o.text(this.k);
+    if (this.textEl) this.textEl.innerHTML = `<h4><span class="sn">${this.k + 1}/${n}</span>${tx.h}</h4><p>${tx.p}</p>`;
+  }
+  _render() { this.o.draw(this.cur, this.k); this._ui(); }
+  goTo(k, opt = {}) {
+    k = clamp(Math.round(k), 0, this.n - 1);
+    if (this.o.beforeStep) this.o.beforeStep(k);
+    const from = this.cur, to = this.o.state(k);
+    this.k = k; this._ui();
+    if (this.raf) cancelAnimationFrame(this.raf), (this.raf = null);
+    const dur = (opt.dur !== undefined ? opt.dur : this.o.dur) / this.speed;
+    if (REDUCED || opt.animate === false || dur <= 0) { this.cur = to; this.o.draw(to, k); return; }
+    const t0 = performance.now();
+    const tick = now => {
+      const p = clamp((now - t0) / dur, 0, 1);
+      this.cur = p >= 1 ? to : lerpState(from, to, ease(p));
+      this.o.draw(this.cur, k);
+      this.raf = p < 1 ? requestAnimationFrame(tick) : null;
+    };
+    this.raf = requestAnimationFrame(tick);
+  }
+  _schedule() {
+    clearTimeout(this.timer);
+    const wait = (this.o.dur + this.o.dwell) / this.speed;
+    this.timer = setTimeout(() => {
+      if (!this.playing) return;
+      if (this.k >= this.n - 1) { this.pause(); return; }
+      this.goTo(this.k + 1); this._schedule();
+    }, wait);
+  }
+  play() {
+    if (this.playing) return;
+    if (this.k >= this.n - 1) this.goTo(0, { animate: false });
+    this.playing = true; this._ui();
+    if (REDUCED) { this.pause(); this.goTo(this.n - 1, { animate: false }); return; }
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { if (!this.playing) return; if (this.k < this.n - 1) this.goTo(this.k + 1); this._schedule(); }, 250);
+  }
+  pause() { this.playing = false; clearTimeout(this.timer); this.timer = null; this._ui(); }
+  replay() { this.pause(); this.goTo(0, { animate: false }); this.play(); }
+  reset() { this.pause(); if (this.o.onReset) this.o.onReset(); this.cur = this.o.state(0); this.k = 0; this.goTo(0, { animate: false }); }
+  refresh(dur = 220) { this.k = clamp(this.k, 0, this.n - 1); this.goTo(this.k, { dur }); }
+}
+
+/* ============================ Parameters ============================ */
+function bindParams(fig, fmts, onChange) {
+  const P = {}, defaults = {}, inputs = {};
+  const read = inp => inp.type === 'checkbox' ? inp.checked : (inp.type === 'range' || inp.type === 'number') ? parseFloat(inp.value) : inp.value;
+  const show = (key) => {
+    const inp = inputs[key], out = inp.parentElement.querySelector('output');
+    if (out) out.textContent = fmts[key] ? fmts[key](P[key]) : String(P[key]);
+  };
+  fig.querySelectorAll('[data-p]').forEach(inp => {
+    const key = inp.dataset.p; inputs[key] = inp; P[key] = read(inp); defaults[key] = P[key]; show(key);
+    const ev = (inp.type === 'range' || inp.type === 'text') ? 'input' : 'change';
+    inp.addEventListener(ev, () => {
+      let v = read(inp);
+      if (inp.type === 'number') { const mn = +inp.min, mx = +inp.max; if (!isFinite(v)) v = defaults[key]; v = clamp(Math.round(v), mn, mx); inp.value = v; }
+      P[key] = v; show(key); onChange(key);
+    });
+  });
+  return {
+    P,
+    set(key, v) { P[key] = v; const inp = inputs[key]; if (inp.type === 'checkbox') inp.checked = v; else inp.value = v; show(key); },
+    reset() { for (const k in defaults) this.set(k, defaults[k]); }
+  };
+}
+
+/* ============================ Export & toolbar ============================ */
+const STYLE_PROPS = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'dominant-baseline', 'visibility', 'display', 'paint-order', 'stroke-linejoin', 'image-rendering'];
+function serializeSVG(svg) {
+  const clone = svg.cloneNode(true);
+  const src = svg.querySelectorAll('*'), dst = clone.querySelectorAll('*');
+  src.forEach((n, i) => {
+    const cs = getComputedStyle(n); let st = '';
+    for (const p of STYLE_PROPS) { const v = cs.getPropertyValue(p); if (v) st += `${p}:${v};`; }
+    dst[i].setAttribute('style', st); dst[i].removeAttribute('class');
+  });
+  const vb = svg.viewBox.baseVal;
+  clone.setAttribute('xmlns', NS); clone.setAttribute('width', vb.width); clone.setAttribute('height', vb.height);
+  const bg = document.createElementNS(NS, 'rect');
+  bg.setAttribute('x', vb.x - 10); bg.setAttribute('y', vb.y - 10); bg.setAttribute('width', vb.width + 20); bg.setAttribute('height', vb.height + 20);
+  bg.setAttribute('fill', getComputedStyle(document.body).backgroundColor);
+  clone.insertBefore(bg, clone.firstChild);
+  clone.setAttribute('viewBox', `${vb.x - 10} ${vb.y - 10} ${vb.width + 20} ${vb.height + 20}`);
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+}
+function exportPNG(svg, name) {
+  const str = serializeSVG(svg), vb = svg.viewBox.baseVal, scale = 2;
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement('canvas'); cv.width = (vb.width + 20) * scale; cv.height = (vb.height + 20) * scale;
+    const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, cv.width, cv.height);
+    cv.toBlob(b => { if (b) download(name, b); else toast('PNG export failed'); }, 'image/png');
+  };
+  img.onerror = () => toast('PNG export failed in this browser');
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(str);
+}
+const CSV = {};
+function initToolbars() {
+  document.querySelectorAll('figure.fig').forEach(fig => {
+    const tools = fig.querySelector('.tools'), id = fig.id, svg = fig.querySelector('.viz svg');
+    const mk = (label, aria, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = label; b.title = aria; b.setAttribute('aria-label', aria); b.addEventListener('click', fn); tools.appendChild(b); };
+    if (document.fullscreenEnabled) mk('⛶ Full screen', 'Toggle full-screen view of this figure', () => { if (document.fullscreenElement) document.exitFullscreen(); else fig.requestFullscreen().catch(() => toast('Full screen not available')); });
+    mk('SVG', 'Download this figure as SVG', () => download(`spatiotemporal-${id}.svg`, new Blob([serializeSVG(svg)], { type: 'image/svg+xml' })));
+    mk('PNG', 'Download this figure as PNG', () => exportPNG(svg, `spatiotemporal-${id}.png`));
+    if (CSV[id]) mk('CSV', 'Download the simulation data as CSV', () => download(`spatiotemporal-${id}-data.csv`, new Blob([CSV[id]()], { type: 'text/csv' })));
+  });
+}
+
+/* ============================ Page chrome ============================ */
+function initChrome() {
+  // theme
+  const btn = document.getElementById('themeBtn'), root = document.documentElement;
+  let saved = null; try { saved = localStorage.getItem('rnn-theme'); } catch (e) {}
+  const apply = th => { root.dataset.theme = th; btn.setAttribute('aria-pressed', th === 'dark'); btn.textContent = th === 'dark' ? '◑ Light' : '◐ Dark'; };
+  apply(saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  btn.addEventListener('click', () => { const th = root.dataset.theme === 'dark' ? 'light' : 'dark'; apply(th); try { localStorage.setItem('rnn-theme', th); } catch (e) {} });
+  document.getElementById('printBtn').addEventListener('click', () => window.print());
+  // toc
+  const heads = [...document.querySelectorAll('main h2[id]')].filter(h => h.id !== 'abs-h');
+  for (const ol of [document.getElementById('tocSide'), document.getElementById('tocInline')]) {
+    const add = (id, label) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = '#' + id; a.textContent = label; a.dataset.t = id; li.appendChild(a); ol.appendChild(li); };
+    add('abstract', 'Abstract');
+    heads.forEach(h => add(h.id, h.textContent.replace(/^(\d+)/, '$1 ')));
+  }
+  const links = [...document.querySelectorAll('nav.toc a')], prog = document.getElementById('progress'), side = document.querySelector('.toc-side'), hero = document.querySelector('header.hero');
+  let ticking = false;
+  const onScroll = () => {
+    ticking = false;
+    const de = document.documentElement, max = de.scrollHeight - de.clientHeight, f = max > 0 ? de.scrollTop / max : 0;
+    prog.style.width = (f * 100).toFixed(2) + '%'; prog.setAttribute('aria-valuenow', Math.round(f * 100));
+    let cur = 'abstract';
+    for (const h of heads) if (h.getBoundingClientRect().top < 120) cur = h.id;
+    links.forEach(a => a.classList.toggle('active', a.dataset.t === cur));
+    side.classList.toggle('show', hero.getBoundingClientRect().bottom < 90);
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  onScroll();
+  // copyable equations
+  document.querySelectorAll('.eq[data-tex]').forEach(eq => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'copy'; b.textContent = 'copy TeX'; b.setAttribute('aria-label', 'Copy equation as LaTeX');
+    b.addEventListener('click', () => {
+      const tex = eq.dataset.tex;
+      const done = () => toast('LaTeX copied to clipboard');
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(tex).then(done, () => fallback());
+      else fallback();
+      function fallback() { const ta = document.createElement('textarea'); ta.value = tex; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Copy failed'); } ta.remove(); }
+    });
+    eq.appendChild(b);
+    eq.setAttribute('role', 'math'); eq.setAttribute('aria-label', eq.textContent.replace('copy TeX', '').trim());
+  });
+}
+/* ============================ Plot helpers ============================ */
+let CLIPN = 0;
+function plotAxes(g, o) {
+  const px = v => o.x0 + (v - o.xr[0]) / (o.xr[1] - o.xr[0]) * o.w, py = v => o.y0 + o.h - (v - o.yr[0]) / (o.yr[1] - o.yr[0]) * o.h;
+  (o.xt || []).forEach(v => { S(g, 'line', { x1: px(v), x2: px(v), y1: o.y0, y2: o.y0 + o.h, class: 'grid' }); T(g, px(v), o.y0 + o.h + 17, (o.xf || String)(v), 'tm ts', { 'text-anchor': 'middle' }); });
+  (o.yt || []).forEach(v => { S(g, 'line', { x1: o.x0, x2: o.x0 + o.w, y1: py(v), y2: py(v), class: 'grid' }); T(g, o.x0 - 7, py(v) + 4, (o.yf || String)(v), 'tm ts', { 'text-anchor': 'end' }); });
+  S(g, 'rect', { x: o.x0, y: o.y0, width: o.w, height: o.h, class: 'nofill sm' });
+  if (o.xl) T(g, o.x0 + o.w, o.y0 + o.h + 36, o.xl, 'tm ts', { 'text-anchor': 'end' });
+  if (o.yl) T(g, o.x0, o.y0 - 10, o.yl, 'tm ts');
+  const id = 'clp' + (++CLIPN), defs = S(g, 'defs'), cp = S(defs, 'clipPath', { id }); S(cp, 'rect', { x: o.x0, y: o.y0, width: o.w, height: o.h });
+  return { px, py, clip: `url(#${id})`, inv: (X, Y) => [o.xr[0] + (X - o.x0) / o.w * (o.xr[1] - o.xr[0]), o.yr[0] + (o.y0 + o.h - Y) / o.h * (o.yr[1] - o.yr[0])], o };
+}
+function svgPt(svg, e) { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+function curvePath(f, px, py, x0, x1, n = 160) { let d = ''; for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = f(x); if (!isFinite(y)) continue; d += (d ? 'L' : 'M') + px(x).toFixed(1) + ',' + clamp(py(y), -4000, 4000).toFixed(1); } return d; }
+function clearG(g) { while (g.firstChild) g.removeChild(g.firstChild); }
+function dragify(el, svg, onMove, onEnd) {
+  el.style.cursor = 'grab'; el.style.touchAction = 'none';
+  let on = false;
+  el.addEventListener('pointerdown', e => { on = true; el.setPointerCapture(e.pointerId); e.preventDefault(); });
+  el.addEventListener('pointermove', e => { if (!on) return; const p = svgPt(svg, e); onMove(p.x, p.y); });
+  const end = () => { if (on && onEnd) onEnd(); on = false; };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+/* ---------- pixel images drawn through a canvas into an SVG <image> ---------- */
+const PAL = { orange: [232, 122, 20], blue: [45, 110, 225], green: [30, 160, 95], red: [215, 50, 70], purple: [135, 85, 205], yellow: [240, 190, 40], teal: [20, 160, 170], pink: [220, 90, 170], grey: [140, 140, 140] };
+const PAL_LIST = [PAL.orange, PAL.blue, PAL.green, PAL.red, PAL.purple, PAL.yellow, PAL.teal, PAL.pink, [120, 170, 60], [200, 120, 80], [90, 90, 200], [180, 60, 120]];
+const rgbStr = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+function pixImage(parent, x, y, w, h) {
+  const im = S(parent, 'image', { x, y, width: w, height: h, preserveAspectRatio: 'none', style: 'image-rendering:pixelated' });
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d');
+  return {
+    el: im,
+    set(W, H, fn) {
+      cv.width = W; cv.height = H; const d = cx.createImageData(W, H);
+      for (let i = 0; i < W * H; i++) { const c = fn(i); if (!c) continue; d.data[i * 4] = c[0]; d.data[i * 4 + 1] = c[1]; d.data[i * 4 + 2] = c[2]; d.data[i * 4 + 3] = c.length > 3 ? c[3] : 255; }
+      cx.putImageData(d, 0, 0); im.setAttribute('href', cv.toDataURL());
+    },
+    show(on) { im.setAttribute('display', on ? null : 'none'); }
+  };
+}
+const grayC = v => { const g = Math.max(0, Math.min(255, Math.round(v))); return [g, g, g]; };
+function panelTitle(svg, x, y, t) { return T(svg, x, y, t, 't', { 'font-weight': 700, 'font-size': 14 }); }
+/* ============================ Helpers for Gestalt figures ============================ */
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+const rng = seed => Train.rngFrom(seed);
+const gauss = r => { let u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+const C3 = [PAL.blue, PAL.orange, PAL.green, PAL.purple, PAL.red, PAL.teal];
+const col = c => rgbStr(c);
+function panelLines(g, x, y, rows, lh = 19) { rows.forEach((r, i) => { if (!r) return; const t = T(g, x, y + i * lh, r[0], r[1] || 't ts'); if (r[2]) t.setAttribute('font-weight', r[2]); if (r[3]) { t.setAttribute('fill', r[3]); t.style.fill = r[3]; } }); }
+function wrapText(g, x, y, str, maxChars, cls = 't ts', lh = 17) { const words = str.split(' '); let line = '', k = 0; for (const w of words) { if ((line + ' ' + w).trim().length > maxChars) { T(g, x, y + k * lh, line.trim(), cls); k++; line = w; } else line += ' ' + w; } if (line.trim()) { T(g, x, y + k * lh, line.trim(), cls); k++; } return k; }
+const title = (g, x, y, s, o = {}) => T(g, x, y, s, 't', Object.assign({ 'font-weight': 700 }, o));
+const sub = (g, x, y, s, o = {}) => T(g, x, y, s, 'tm ts', o);
+/* a marker of a given shape */
+function mark(g, kind, x, y, s, fill, o = {}) {
+  const a = Object.assign({ fill }, o);
+  if (kind === 'circle') return S(g, 'circle', Object.assign({ cx: x, cy: y, r: s }, a));
+  if (kind === 'square') return S(g, 'rect', Object.assign({ x: x - s * 0.9, y: y - s * 0.9, width: s * 1.8, height: s * 1.8 }, a));
+  if (kind === 'triangle') return S(g, 'path', Object.assign({ d: `M${x},${y - s * 1.15}L${x + s * 1.05},${y + s * 0.8}L${x - s * 1.05},${y + s * 0.8}Z` }, a));
+  if (kind === 'diamond') return S(g, 'path', Object.assign({ d: `M${x},${y - s * 1.2}L${x + s * 1.2},${y}L${x},${y + s * 1.2}L${x - s * 1.2},${y}Z` }, a));
+  if (kind === 'cross') return S(g, 'path', Object.assign({ d: `M${x - s},${y - s}L${x + s},${y + s}M${x - s},${y + s}L${x + s},${y - s}`, stroke: fill, 'stroke-width': 2.2, fill: 'none' }, o));
+  return null;
+}
+const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'cross'];
+const mean = a => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
+const sum = a => a.reduce((s, v) => s + v, 0);
+/* a light frame for a sub-panel */
+const frame = (g, x, y, w, h) => S(g, 'rect', { x, y, width: w, height: h, class: 'fp', rx: 6 });
+/* ============================ Helpers for the antipattern figures: colour science, statistics ============================ */
+// MATLAB-style "jet" rainbow
+function jet(t) { t = clamp(t, 0, 1); const r = clamp(1.5 - Math.abs(4 * t - 3), 0, 1), g = clamp(1.5 - Math.abs(4 * t - 2), 0, 1), b = clamp(1.5 - Math.abs(4 * t - 1), 0, 1); return [Math.round(255 * r), Math.round(255 * g), Math.round(255 * b)]; }
+const greyMap = t => { const v = Math.round(20 + 225 * clamp(t, 0, 1)); return [v, v, v]; };
+const CMAPS = { jet, viridis: t => BM.cmap('viridis', clamp(t, 0, 1)), grey: greyMap, rdbu: t => BM.cmap('rdbu', clamp(t, 0, 1)) };
+const toLin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+const toSrgb = c => { c = clamp(c, 0, 1); return Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)); };
+// CIE L*a*b* (D65) of an sRGB colour
+function lab(rgb) {
+  const [r, g, b] = rgb.map(toLin), X = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, Y = 0.2126 * r + 0.7152 * g + 0.0722 * b, Z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883;
+  const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  return [116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z))];
+}
+const dE = (a, b) => { const p = lab(a), q = lab(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+// colour-vision-deficiency simulation, Machado, Oliveira & Fernandes (2009), severity 1.0, applied in linear RGB
+const CVD = { deutan: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]], protan: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]] };
+function simCVD(rgb, type) { if (!type || type === 'none') return rgb; const M = CVD[type], l = rgb.map(toLin); return M.map(row => toSrgb(row[0] * l[0] + row[1] * l[1] + row[2] * l[2])); }
+const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+const OKABE = ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7'].map(hex);
+// statistics
+const sd = a => { const m = mean(a); return Math.sqrt(sum(a.map(v => (v - m) ** 2)) / (a.length - 1)); };
+function linfit(x, y) { const mx = mean(x), my = mean(y); let sxy = 0, sxx = 0; x.forEach((v, i) => { sxy += (v - mx) * (y[i] - my); sxx += (v - mx) ** 2; }); const b = sxy / sxx; return { b, a: my - b * mx }; }
+function corr(x, y) { const mx = mean(x), my = mean(y); let sxy = 0, sxx = 0, syy = 0; x.forEach((v, i) => { sxy += (v - mx) * (y[i] - my); sxx += (v - mx) ** 2; syy += (y[i] - my) ** 2; }); return sxy / Math.sqrt(sxx * syy); }
+const T975 = n => { const df = n - 1, t = [0, 12.71, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086]; return df < t.length ? t[df] : 1.96 + 2.4 / df; };
+const BADGE = (g, x, y, ok, txt) => { S(g, 'rect', { x, y: y - 15, width: txt.length * 7.4 + 22, height: 22, rx: 11, fill: ok ? col(PAL.green) : col(PAL.red), 'fill-opacity': 0.15, stroke: ok ? col(PAL.green) : col(PAL.red) }); T(g, x + 11, y + 1, (ok ? '✓ ' : '✗ ') + txt, 't ts', { fill: ok ? col(PAL.green) : col(PAL.red), 'font-weight': 700 }); };
+/* ============================ cyclic-data helpers ============================ */
+const wrapP = (t, P) => ((t % P) + P) % P;
+/* share of variance explained by the phase-binned mean profile when folding at period P */
+function foldR2(T, Y, P, nb) { const s = new Float64Array(nb), n = new Float64Array(nb); let m = 0; for (let i = 0; i < T.length; i++) { const b = Math.min(nb - 1, Math.floor(wrapP(T[i], P) / P * nb)); s[b] += Y[i]; n[b]++; m += Y[i]; } m /= T.length; let tot = 0, wit = 0; for (let i = 0; i < T.length; i++) { const b = Math.min(nb - 1, Math.floor(wrapP(T[i], P) / P * nb)); tot += (Y[i] - m) ** 2; wit += (Y[i] - s[b] / n[b]) ** 2; } return { r2: 1 - wit / tot, prof: Array.from(s, (v, b) => n[b] ? v / n[b] : NaN) }; }
+/* Lomb-Scargle periodogram (normalised, Scargle 1982 form) */
+function lombScargle(T, Y, freqs) { const m = mean(Y); let v = 0; Y.forEach(y => v += (y - m) ** 2); v /= (Y.length - 1); return freqs.map(f => { const w = 2 * Math.PI * f; let s2 = 0, c2 = 0; for (let i = 0; i < T.length; i++) { s2 += Math.sin(2 * w * T[i]); c2 += Math.cos(2 * w * T[i]); } const tau = Math.atan2(s2, c2) / (2 * w); let yc = 0, ys = 0, cc = 0, ss = 0; for (let i = 0; i < T.length; i++) { const a = w * (T[i] - tau), c = Math.cos(a), s = Math.sin(a), d = Y[i] - m; yc += d * c; ys += d * s; cc += c * c; ss += s * s; } return 0.5 * (yc * yc / cc + ys * ys / ss) / v; }); }
+/* circular statistics on angles in radians */
+function circMean(A) { let s = 0, c = 0; A.forEach(a => { s += Math.sin(a); c += Math.cos(a); }); const R = Math.hypot(s, c) / A.length; return { mean: wrapP(Math.atan2(s, c), 2 * Math.PI), R }; }
+function vonMises(r, mu, k) { /* Best & Fisher 1979 */ const a = 1 + Math.sqrt(1 + 4 * k * k), b = (a - Math.sqrt(2 * a)) / (2 * k), rr = (1 + b * b) / (2 * b); for (;;) { const u1 = r(), z = Math.cos(Math.PI * u1), f = (1 + rr * z) / (rr + z), c = k * (rr - f), u2 = r(); if (c * (2 - c) - u2 > 0 || Math.log(c / u2) + 1 - c >= 0) { const u3 = r(); return wrapP(mu + (u3 > 0.5 ? 1 : -1) * Math.acos(f), 2 * Math.PI); } } }
+function lab2rgb(L, a, b) { const fy = (L + 16) / 116, fx = fy + a / 500, fz = fy - b / 200, f = t => t ** 3 > 0.008856 ? t ** 3 : (t - 16 / 116) / 7.787; const X = 0.95047 * f(fx), Y = f(fy), Z = 1.08883 * f(fz); const rl = 3.2406 * X - 1.5372 * Y - 0.4986 * Z, gl = -0.9689 * X + 1.8758 * Y + 0.0415 * Z, bl = 0.0557 * X - 0.204 * Y + 1.057 * Z; const g2 = v => 255 * clamp(v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055, 0, 1); return [g2(rl), g2(gl), g2(bl)].map(Math.round); }
+function hsv2rgb(h) { const i = Math.floor(h * 6) % 6, f = h * 6 - Math.floor(h * 6), q = 1 - f; return [[1, f, 0], [q, 1, 0], [0, 1, f], [0, q, 1], [f, 0, 1], [1, 0, q]][i].map(v => Math.round(255 * v)); }
+const sampleIdx = (N, n, r) => { const a = Array.from({ length: N }, (_, i) => i); for (let i = 0; i < n; i++) { const j = i + Math.floor(r() * (N - i)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
+/* least-squares fit of a K-harmonic Fourier series with period P; returns R2 and an evaluator */
+function harmFit(Tt, Y, P, K) {
+  const m = 2 * K + 1, A = Array.from({ length: m }, () => new Float64Array(m + 1));
+  const feat = t => { const f = [1], w = 2 * Math.PI * t / P; for (let k = 1; k <= K; k++) f.push(Math.cos(k * w), Math.sin(k * w)); return f; };
+  for (let i = 0; i < Tt.length; i++) { const f = feat(Tt[i]); for (let p = 0; p < m; p++) { A[p][m] += f[p] * Y[i]; for (let q = 0; q < m; q++) A[p][q] += f[p] * f[q]; } }
+  for (let c = 0; c < m; c++) { let pv = c; for (let r = c + 1; r < m; r++) if (Math.abs(A[r][c]) > Math.abs(A[pv][c])) pv = r; [A[c], A[pv]] = [A[pv], A[c]]; for (let r = 0; r < m; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let j = c; j <= m; j++) A[r][j] -= f * A[c][j]; } }
+  const b = A.map((row, i) => row[m] / row[i]), ev = t => feat(t).reduce((s, v, i) => s + v * b[i], 0);
+  const mu = mean(Y); let tot = 0, res = 0; for (let i = 0; i < Tt.length; i++) { tot += (Y[i] - mu) ** 2; res += (Y[i] - ev(Tt[i])) ** 2; }
+  return { r2: 1 - res / tot, ev };
+}
+/* ============================ Figure 1: the space-time cube ============================ */
+function initFig1() {
+  const fig = document.getElementById('fig1'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { az: v => v + '°', el: v => v + '°' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  /* places (km) and keyframes [hour, x, y] */
+  const PL = { homeA: [1.5, 2], homeB: [8.5, 1.5], homeC: [2, 8.5], work1: [7.5, 7.5], work2: [5, 2.5], work3: [1.5, 5.5], cafe: [5, 5.5], gym: [8.5, 4.5] };
+  const KF = {
+    A: [[6, ...PL.homeA], [8, ...PL.homeA], [8.6, ...PL.work1], [12, ...PL.work1], [12.3, ...PL.cafe], [13.3, ...PL.cafe], [13.6, ...PL.work1], [17, ...PL.work1], [17.8, ...PL.homeA], [22, ...PL.homeA]],
+    B: [[6, ...PL.homeB], [7.5, ...PL.homeB], [8, ...PL.work2], [16.5, ...PL.work2], [16.8, ...PL.cafe], [17.5, ...PL.cafe], [17.9, ...PL.gym], [19.5, ...PL.gym], [19.8, ...PL.homeB], [22, ...PL.homeB]],
+    C: [[6, ...PL.homeC], [9, ...PL.homeC], [9.4, ...PL.work3], [11.8, ...PL.work3], [12.2, ...PL.cafe], [13.2, ...PL.cafe], [13.6, ...PL.work3], [16.5, ...PL.work3], [16.9, ...PL.homeC], [22, ...PL.homeC]]
+  };
+  const CC = { A: PAL.blue, B: PAL.orange, C: PAL.green };
+  const pos = (k, t) => { const a = KF[k]; if (t <= a[0][0]) return [a[0][1], a[0][2]]; for (let i = 1; i < a.length; i++) if (t <= a[i][0]) { const u = (t - a[i - 1][0]) / (a[i][0] - a[i - 1][0]); return [a[i - 1][1] + u * (a[i][1] - a[i - 1][1]), a[i - 1][2] + u * (a[i][2] - a[i - 1][2])]; } const l = a[a.length - 1]; return [l[1], l[2]]; };
+  const TS = Array.from({ length: 961 }, (_, i) => 6 + i / 60);
+  const meet = (p, q) => { let mins = 0, minD = Infinity, first = null; TS.forEach(t => { const a = pos(p, t), b = pos(q, t), d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d < minD) minD = d; if (d < 0.2) { mins++; if (first === null) first = t; } }); return { mins, minD, first }; };
+  const M = { AB: meet('A', 'B'), AC: meet('A', 'C'), BC: meet('B', 'C') };
+  const hm = t => `${String(Math.floor(t)).padStart(2, '0')}:${String(Math.round((t % 1) * 60)).padStart(2, '0')}`;
+  const state = k => ({ k });
+  function proj(az, el) { const a = az * Math.PI / 180, e = el * Math.PI / 180, cx = 300, cy = 215, sc = 18, tz = 13; return (x, y, t) => { const X = x - 5, Y = y - 5, Z = (t - 14) / 16 * 10; const xr = X * Math.cos(a) - Y * Math.sin(a), yr = X * Math.sin(a) + Y * Math.cos(a); return [cx + sc * xr, cy - sc * (Z * Math.cos(e) * tz / 10 + yr * Math.sin(e)) ]; }; }
+  function map2d() {
+    const x0 = 120, y0 = 50, s = 30, P = (x, y) => [x0 + x * s, y0 + (10 - y) * s];
+    S(g, 'rect', { x: x0, y: y0, width: 10 * s, height: 10 * s, fill: col(PAL.blue), 'fill-opacity': 0.04, stroke: 'var(--fg)', 'stroke-opacity': 0.4 });
+    Object.entries(PL).forEach(([n, p]) => { const q = P(...p); S(g, 'circle', { cx: q[0], cy: q[1], r: n === 'cafe' ? 9 : 5, fill: 'none', stroke: 'var(--fg)', 'stroke-width': 1.2 }); T(g, q[0] + 10, q[1] - 8, n === 'cafe' ? 'café' : n.replace(/[ABC123]$/, m => ' ' + m), 'tm ts', { 'font-size': 10 }); });
+    Object.keys(KF).forEach(k => S(g, 'path', { d: KF[k].map((f, i) => { const q = P(f[1], f[2]); return (i ? 'L' : 'M') + q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(''), fill: 'none', stroke: col(CC[k]), 'stroke-width': 2.5, 'stroke-opacity': 0.85 }));
+  }
+  function cube(az, el, slice) {
+    const P = proj(az, el), box = [[0, 0], [10, 0], [10, 10], [0, 10]];
+    const edge = (a, b) => S(g, 'line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: 'var(--fg)', 'stroke-opacity': 0.35 });
+    box.forEach((c, i) => { const d = box[(i + 1) % 4]; edge(P(c[0], c[1], 6), P(d[0], d[1], 6)); edge(P(c[0], c[1], 22), P(d[0], d[1], 22)); edge(P(c[0], c[1], 6), P(c[0], c[1], 22)); });
+    [6, 10, 14, 18, 22].forEach(t => { const q = P(0, 0, t); T(g, q[0] - 6, q[1] + 4, hm(t), 'tm ts', { 'text-anchor': 'end', 'font-size': 10 }); });
+    const cq = P(...PL.cafe, 6); S(g, 'line', { x1: cq[0], y1: cq[1], x2: P(...PL.cafe, 22)[0], y2: P(...PL.cafe, 22)[1], stroke: 'var(--fg)', 'stroke-dasharray': '3 3', 'stroke-opacity': 0.5 }); T(g, cq[0] + 6, cq[1] + 14, 'café', 'tm ts', { 'font-size': 10 });
+    if (slice) { const t = slice, c = box.map(b => P(b[0], b[1], t)); S(g, 'path', { d: 'M' + c.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join('L') + 'Z', fill: col(PAL.purple), 'fill-opacity': 0.12, stroke: col(PAL.purple) }); T(g, c[1][0] + 6, c[1][1], `time slice ${hm(t)}`, 'tm ts', { fill: col(PAL.purple), 'font-weight': 700 }); }
+    Object.keys(KF).forEach(k => { S(g, 'path', { d: TS.map((t, i) => { const p = pos(k, t), q = P(p[0], p[1], 6); return (i ? 'L' : 'M') + q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(''), fill: 'none', stroke: col(CC[k]), 'stroke-width': 1, 'stroke-opacity': 0.35, 'stroke-dasharray': '2 3' }); S(g, 'path', { d: TS.map((t, i) => { const p = pos(k, t), q = P(p[0], p[1], t); return (i ? 'L' : 'M') + q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(''), fill: 'none', stroke: col(CC[k]), 'stroke-width': 2.6 }); if (slice) { const p = pos(k, slice), q = P(p[0], p[1], slice); S(g, 'circle', { cx: q[0], cy: q[1], r: 5, fill: col(CC[k]), stroke: 'white' }); } });
+  }
+  function legend() { Object.keys(KF).forEach((k, i) => T(g, 40 + i * 70, 400, 'person ' + k, 'tm ts', { fill: col(CC[k]), 'font-weight': 700 })); }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) { title(g, 40, 22, 'Three people’s movements on a map (06:00–22:00)'); map2d(); legend(); panelLines(panel, 640, 70, [['Paths on a map', 't', 700], ['All three paths pass the café.', 'tm ts'], ['Did they meet?', 'tm ts', 700, col(PAL.red)], null, ['A map shows where, not when:', 'tm ts'], ['time is lost, and stays at one', 'tm ts'], ['place collapse to a single point.', 'tm ts']]); return; }
+    const az = k === 4 ? prm.P.az : k === 3 ? 0 : 35, el = k === 4 ? prm.P.el : k === 3 ? 0 : 22;
+    cube(az, el, k === 2 ? 12.75 : null); legend();
+    title(g, 40, 22, k === 3 ? 'Side view of the cube: x against time' : 'Space-time cube: map below, time upwards');
+    panelLines(panel, 640, 70, [['Who was together, when?', 't', 700], ...[['A', 'C', 'AC'], ['A', 'B', 'AB'], ['B', 'C', 'BC']].map(([p, q, key]) => [`${p} & ${q}: ${M[key].mins ? `${M[key].mins} min together from ${hm(M[key].first)}` : `never closer than ${fmt(M[key].minD, 1)} km`}`, 'tm ts', 700, M[key].mins ? col(PAL.green) : null]), null, ['vertical segment = staying', 'tm ts'], ['slanted segment = moving', 'tm ts'], ['(steeper = slower)', 'tm ts'], ['dotted: footprint on the map', 'tm ts']]);
+  }
+  function text(k) {
+    return ([
+      { h: 'A map loses time', p: 'Three people move through a city during one day. On a map, all three paths pass the café, but the map cannot say whether they were there at the same time, how long they stayed, or in which order places were visited.' },
+      { h: 'The space-time cube', p: 'Hägerstrand’s time geography (1970) adds time as a third, vertical axis above the map. A person’s day becomes a space-time path: vertical where they stay, slanted where they move. Kraak (2003) revisited this space-time cube as an interactive geovisualization.' },
+      { h: 'Meetings are where paths touch', p: `A slice through the cube at ${hm(12.75)} shows where everyone is at that moment. A and C share the café for ${M.AC.mins} minutes from ${hm(M.AC.first)}, while B visits the same café hours later: their paths cross on the map but ${M.AB.mins ? 'touch' : `never come closer than ${fmt(M.AB.minD, 1)} km`} in the cube.` },
+      { h: 'Projections of the cube', p: 'Seen from the side, the cube becomes a distance–time diagram: nearly horizontal lines are journeys, vertical lines are stays, and the slope shows speed. Every 3-D view hides something (depth, overlaps), so interactive rotation, slicing and linked 2-D views are essential.' },
+      { h: 'Your turn', p: `View from azimuth ${prm.P.az}° and elevation ${prm.P.el}°. Rotate until the meeting at the café is unambiguous.` }
+    ])[k];
+  }
+  CSV.fig1 = () => 'person,time_h,x_km,y_km\n' + Object.keys(KF).map(k => TS.filter((_, i) => i % 10 === 0).map(t => { const p = pos(k, t); return `${k},${t.toFixed(3)},${p[0].toFixed(3)},${p[1].toFixed(3)}`; }).join('\n')).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 2: Hovmöller diagrams ============================ */
+function initFig2() {
+  const fig = document.getElementById('fig2'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { lat: v => (v >= 0 ? v + '°N' : -v + '°S') + ' ± 5°' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const NX = 180, NY = 31, NT = 90, DLON = 2;
+  const latOf = j => -30 + 2 * j;
+  const F = (() => { const r = rng(2020), a = new Float32Array(NT * NY * NX); for (let t = 0; t < NT; t++) for (let j = 0; j < NY; j++) { const lat = latOf(j), eq = Math.exp(-lat * lat / 200), off = Math.exp(-((Math.abs(lat) - 22) ** 2) / 32); for (let i = 0; i < NX; i++) { const lon = i * DLON, env = 0.6 + 0.4 * Math.cos(2 * Math.PI * t / 60); a[(t * NY + j) * NX + i] = 1.6 * env * eq * Math.cos(2 * Math.PI * 2 * (lon - 5 * t) / 360) + 1.0 * off * Math.cos(2 * Math.PI * 5 * (lon + 8 * t) / 360) + 0.45 * gauss(r); } } return a; })();
+  const at = (t, j, i) => F[(t * NY + j) * NX + i];
+  function hov(latC) { const js = []; for (let j = 0; j < NY; j++) if (Math.abs(latOf(j) - latC) <= 5) js.push(j); const H = Array.from({ length: NT }, (_, t) => Float32Array.from({ length: NX }, (_, i) => mean(js.map(j => at(t, j, i))))); return H; }
+  function speed(H, L) { let best = -Infinity, bs = 0; for (let s = -20; s <= 20; s++) { let c = 0; for (let t = 0; t + L < NT; t++) for (let i = 0; i < NX; i++) c += H[t][i] * H[t + L][(i + s + NX) % NX]; if (c > best) { best = c; bs = s; } } return bs * DLON / L; }
+  const HC = {}; const HV = lat => HC[lat] || (HC[lat] = hov(lat));
+  const cm = v => BM.cmap('rdbu', clamp(0.5 + v / 3.2, 0, 1));
+  const state = k => ({ k });
+  function mapAt(t, x0, y0, w, h, lab) { pixImage(g, x0, y0, w, h).set(NX, NY, q => { const i = q % NX, j = NY - 1 - Math.floor(q / NX); return cm(at(t, j, i)); }); S(g, 'rect', { x: x0, y: y0, width: w, height: h, class: 'nofill sm' }); if (lab) T(g, x0, y0 - 4, lab, 'tm ts', { 'font-weight': 700 }); }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, 'Anomaly map on day 30 (tropics, 30°S–30°N)');
+      mapAt(30, 60, 60, 520, 260, null);
+      [0, 90, 180, 270, 360].forEach(l => T(g, 60 + l / 360 * 520, 338, l + '°E', 'tm ts', { 'text-anchor': 'middle' })); [30, 0, -30].forEach((l, q) => T(g, 54, 64 + q * 128, l ? Math.abs(l) + (l > 0 ? '°N' : '°S') : 'Eq', 'tm ts', { 'text-anchor': 'end' }));
+      for (let i = 0; i < 100; i++) S(g, 'rect', { x: 60 + i * 2.6, y: 356, width: 2.7, height: 10, fill: rgbStr(cm(-1.6 + 3.2 * i / 99)) }); T(g, 60, 382, 'negative', 'tm ts'); T(g, 320, 382, 'positive anomaly', 'tm ts', { 'text-anchor': 'end' });
+      panelLines(panel, 640, 70, [['One moment', 't', 700], [`${NX} × ${NY} grid cells`, 'tm ts'], [`one of ${NT} daily maps`, 'tm ts'], null, ['Which way do the patterns move,', 'tm ts', 700, col(PAL.red)], ['and how fast?', 'tm ts', 700, col(PAL.red)]]);
+    }
+    if (k === 1) {
+      title(g, 40, 22, 'Small multiples: every 3 days');
+      [0, 3, 6, 9, 12, 15].forEach((t, q) => mapAt(t, 60 + (q % 2) * 270, 56 + Math.floor(q / 2) * 112, 250, 86, `day ${t}`));
+      panelLines(panel, 640, 70, [['Small multiples', 't', 700], ['6 of 90 days shown', 'tm ts'], ['Movement must be inferred by', 'tm ts'], ['matching blobs between panels;', 'tm ts'], ['two wave systems overlap.', 'tm ts']]);
+    }
+    if (k >= 2) {
+      const latC = k === 2 ? 0 : k === 3 ? 24 : prm.P.lat, H = HV(latC), sp = speed(H, 2);
+      title(g, 40, 22, `Hovmöller diagram: longitude × time, averaged over ${latC ? Math.abs(latC) + (latC > 0 ? '°N' : '°S') : 'the equator'} ± 5°`);
+      const x0 = 70, y0 = 50, w = 480, h = 300;
+      pixImage(g, x0, y0, w, h).set(NX, NT, q => cm(H[Math.floor(q / NX)][q % NX]));
+      S(g, 'rect', { x: x0, y: y0, width: w, height: h, class: 'nofill sm' });
+      [0, 90, 180, 270, 360].forEach(l => T(g, x0 + l / 360 * w, y0 + h + 16, l + '°E', 'tm ts', { 'text-anchor': 'middle' })); [0, 30, 60, 89].forEach(t => T(g, x0 - 6, y0 + t / NT * h + 4, 'day ' + t, 'tm ts', { 'text-anchor': 'end' }));
+      /* slope guide at the estimated speed */
+      const sx = d => x0 + (wrapP(d, 360) / 360) * w; for (let l0 = 0; l0 < 360; l0 += 180 / 1) { const pts = []; for (let t = 0; t < NT; t += 1) { const lon = l0 + sp * t; pts.push([sx(lon), y0 + t / NT * h, wrapP(lon, 360)]); } let d = ''; pts.forEach((p, i) => { d += (i && Math.abs(p[2] - pts[i - 1][2]) < 180 ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1); }); S(g, 'path', { d, fill: 'none', stroke: 'var(--fg)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }); }
+      const kmday = Math.abs(sp) * 111.32 * Math.cos(latC * Math.PI / 180);
+      panelLines(panel, 640, 70, [['Movement becomes slope', 't', 700], ['time runs downwards', 'tm ts'], ['stripes tilting right: eastward', 'tm ts'], ['stripes tilting left: westward', 'tm ts'], null, ['Speed from the best shift between', 't', 700], ['rows 2 days apart (dashed lines)', 't', 700], [`${fmt(Math.abs(sp), 1)}° per day ${sp > 0 ? 'eastward' : 'westward'}`, 'tm ts', 700, col(PAL.green)], [`≈ ${fmt(kmday, 0)} km per day ≈ ${fmt(kmday / 86.4, 1)} m/s`, 'tm ts']]);
+    }
+  }
+  function text(k) {
+    const s0 = speed(HV(0), 2), s24 = speed(HV(24), 2), su = speed(HV(prm.P.lat), 2);
+    return ([
+      { h: 'A map shows one moment', p: `A single daily map of a synthetic tropical anomaly field shows positive (red) and negative (blue) regions, but not how they move. There are ${NT} such maps.` },
+      { h: 'Small multiples help, a little', p: 'Showing maps a few days apart lets us match features between panels, but two overlapping wave systems moving in different directions make the matching ambiguous, and only a few of the 90 days fit on the screen.' },
+      { h: 'The Hovmöller diagram', p: `Averaging over a latitude band leaves one row per day; stacking the rows gives a longitude–time image (Hovmöller, 1949). Moving features become sloping stripes. Near the equator the stripes tilt to the right: a large-scale anomaly moves eastward at ${fmt(Math.abs(s0), 1)}° longitude per day, estimated from the shift that best matches rows two days apart.` },
+      { h: 'Another band, another signal', p: `Around 24°N the eastward signal disappears and shorter waves move westward at ${fmt(Math.abs(s24), 1)}° per day. Choosing the averaging band is part of the analysis: averaging over all latitudes would mix both systems and blur them.` },
+      { h: 'Your turn', p: `Band ${prm.P.lat}° ± 5°: dominant motion ${fmt(Math.abs(su), 1)}° per day ${su > 0 ? 'eastward' : 'westward'}.` }
+    ])[k];
+  }
+  CSV.fig2 = () => { const H = HV(prm.P.lat); return 'day,' + Array.from({ length: NX }, (_, i) => 'lon' + i * DLON).join(',') + '\n' + H.map((r, t) => t + ',' + Array.from(r, v => v.toFixed(3)).join(',')).join('\n') + '\n'; };
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 3: showing change — side by side, difference, trend ============================ */
+function initFig3() {
+  const fig = document.getElementById('fig3'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { n: v => v + (v > 1 ? ' years' : ' year') + ' at each end' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const NX = 60, NY = 40, NYR = 30, Y0 = 1995;
+  /* climate: north-south gradient + spatially varying warming + correlated interannual noise */
+  const TRUE = new Float32Array(NX * NY), D = [];
+  (() => { const r = rng(3030); for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const u = i / NX, v = j / NY; TRUE[j * NX + i] = 0.012 + 0.035 * (1 - v) + 0.05 * Math.exp(-((u - 0.7) ** 2 + (v - 0.65) ** 2) / 0.006) + 0.01 * Math.sin(6 * u); } const modes = Array.from({ length: 6 }, () => [r() * NX, r() * NY, 6 + 10 * r()]); for (let y = 0; y < NYR; y++) { const a = modes.map(() => 0.45 * gauss(r)), glob = 0.3 * gauss(r), out = new Float32Array(NX * NY); for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const base = 18 - 14 * (j / NY) + 1.5 * Math.sin(i / 9); let n = glob; modes.forEach((m, q) => n += a[q] * Math.exp(-((i - m[0]) ** 2 + (j - m[1]) ** 2) / (2 * m[2] ** 2))); out[j * NX + i] = base + TRUE[j * NX + i] * y + n + 0.12 * gauss(r); } D.push(out); } })();
+  const slope = (() => { const s = new Float32Array(NX * NY), tt = new Float32Array(NX * NY), xm = (NYR - 1) / 2; let sxx = 0; for (let y = 0; y < NYR; y++) sxx += (y - xm) ** 2; for (let p = 0; p < NX * NY; p++) { let ym = 0; for (let y = 0; y < NYR; y++) ym += D[y][p]; ym /= NYR; let sxy = 0; for (let y = 0; y < NYR; y++) sxy += (y - xm) * (D[y][p] - ym); const b = sxy / sxx; let rss = 0; for (let y = 0; y < NYR; y++) rss += (D[y][p] - ym - b * (y - xm)) ** 2; s[p] = b; tt[p] = b / Math.sqrt(rss / (NYR - 2) / sxx); } return { s, t: tt }; })();
+  const diffN = n => { const o = new Float32Array(NX * NY); for (let p = 0; p < NX * NY; p++) { let a = 0, b = 0; for (let y = 0; y < n; y++) { a += D[y][p]; b += D[NYR - 1 - y][p]; } o[p] = (b - a) / n; } return o; };
+  /* error of a change estimate against the true change over the same span */
+  const errOf = (est, span) => { let e = 0; for (let p = 0; p < NX * NY; p++) e += (est[p] - TRUE[p] * span) ** 2; return Math.sqrt(e / (NX * NY)); };
+  const seq = v => BM.cmap('viridis', clamp((v - 2) / 18, 0, 1)), div = (v, m) => BM.cmap('rdbu', clamp(0.5 + v / (2 * m), 0, 1));
+  const PTS = [[42, 26, 'city'], [10, 8, 'north'], [15, 34, 'south']];
+  const state = k => ({ k });
+  function img(x0, y0, w, h, fn, lab) { pixImage(g, x0, y0, w, h).set(NX, NY, fn); S(g, 'rect', { x: x0, y: y0, width: w, height: h, class: 'nofill sm' }); if (lab) T(g, x0, y0 - 5, lab, 'tm ts', { 'font-weight': 700 }); }
+  function bar(x0, y0, w, f, lo, hi, unit) { for (let i = 0; i < 100; i++) S(g, 'rect', { x: x0 + i * w / 100, y: y0, width: w / 100 + 0.3, height: 9, fill: rgbStr(f(lo + (hi - lo) * i / 99)) }); T(g, x0, y0 + 22, fmt(lo, 1), 'tm ts'); T(g, x0 + w, y0 + 22, fmt(hi, 1) + ' ' + unit, 'tm ts', { 'text-anchor': 'end' }); }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, `Annual mean temperature, ${Y0} and ${Y0 + NYR - 1}, same colour scale`);
+      img(40, 56, 270, 180, p => seq(D[0][p]), String(Y0)); img(330, 56, 270, 180, p => seq(D[NYR - 1][p]), String(Y0 + NYR - 1)); bar(40, 262, 270, seq, 2, 20, '°C');
+      panelLines(panel, 650, 70, [['Side by side', 't', 700], ['spatial range: about 18 °C', 'tm ts'], [`mean change: ${fmt(mean(Array.from(diffN(1))), 2)} °C`, 'tm ts'], null, ['The change is small compared', 'tm ts', 700, col(PAL.red)], ['with the spatial pattern, and', 'tm ts', 700, col(PAL.red)], ['eyes subtract colours poorly.', 'tm ts', 700, col(PAL.red)]]);
+    }
+    if (k === 1 || k === 4) {
+      const n = k === 1 ? 1 : prm.P.n, d = diffN(n), span = NYR - n;
+      title(g, 40, 22, n === 1 ? `Difference map: ${Y0 + NYR - 1} minus ${Y0}` : `Difference of ${n}-year means at both ends`);
+      img(60, 56, 420, 280, p => div(d[p], 2)); bar(60, 352, 300, v => div(v, 2), -2, 2, '°C');
+      panelLines(panel, 650, 70, [['Compute the difference', 't', 700], ['diverging colours centred at 0', 'tm ts'], [`error vs true change: ${fmt(errOf(d, span), 2)} °C (RMS)`, 'tm ts', 700, errOf(d, span) > 0.5 ? col(PAL.red) : col(PAL.green)], null, ['Single years carry weather noise;', 'tm ts'], ['averaging several years at each', 'tm ts'], ['end reduces it.', 'tm ts']]);
+    }
+    if (k === 2) {
+      title(g, 40, 22, `Trend map: least-squares slope of all ${NYR} years (°C per decade)`);
+      img(60, 56, 420, 280, p => { const c = div(10 * slope.s[p], 1); return Math.abs(slope.t[p]) < 2 ? c.map(v => Math.round(v * 0.45 + 140)) : c; });
+      bar(60, 352, 300, v => div(v, 1), -1, 1, '°C/decade');
+      const sig = Array.from(slope.t).filter(v => Math.abs(v) >= 2).length, errT = (() => { let e = 0; for (let p = 0; p < NX * NY; p++) e += (slope.s[p] - TRUE[p]) ** 2; return 10 * Math.sqrt(e / (NX * NY)); })();
+      panelLines(panel, 650, 70, [['Use all years', 't', 700], ['slope of a straight line per cell', 'tm ts'], [`error vs true trend: ${fmt(errT, 2)} °C/decade`, 'tm ts', 700, col(PAL.green)], [`|t| ≥ 2 in ${fmt(100 * sig / (NX * NY), 0)} % of cells`, 'tm ts'], ['(faded: |t| < 2)', 'tm ts'], null, ['Warming is fastest in the north', 'tm ts'], ['and in one urban hotspot.', 'tm ts']]);
+    }
+    if (k === 3) {
+      title(g, 40, 22, 'Link the map to time series at selected cells');
+      img(40, 56, 240, 160, p => div(10 * slope.s[p], 1), 'trend map'); PTS.forEach(([i, j, n], q) => { const x = 40 + (i + 0.5) / NX * 240, y = 56 + (j + 0.5) / NY * 160; S(g, 'circle', { cx: x, cy: y, r: 5, fill: 'none', stroke: 'black', 'stroke-width': 2 }); T(g, x + 7, y + 4, n, 'tm ts', { 'font-weight': 700 }); });
+      const A = plotAxes(g, { x0: 320, y0: 56, w: 215, h: 280, xr: [Y0, Y0 + NYR - 1], yr: [2, 20], xt: [1995, 2005, 2015, 2024], yt: [4, 8, 12, 16, 20], xl: 'year', yl: '°C' });
+      const CC = [PAL.red, PAL.blue, PAL.green];
+      const LB = [];
+      PTS.forEach(([i, j, n], q) => { const p = j * NX + i, ys = D.map(m => m[p]); S(g, 'path', { d: ys.map((v, y) => (y ? 'L' : 'M') + A.px(Y0 + y).toFixed(1) + ',' + A.py(v).toFixed(1)).join(''), fill: 'none', stroke: col(CC[q]), 'stroke-width': 1.5 }); const m = mean(ys), b = slope.s[p]; S(g, 'line', { x1: A.px(Y0), y1: A.py(m - b * 14.5), x2: A.px(Y0 + 29), y2: A.py(m + b * 14.5), stroke: col(CC[q]), 'stroke-width': 2.5, 'stroke-dasharray': '6 3' }); LB.push({ y: A.py(m + b * 14.5) + 4, s: `${n}: ${fmt(10 * b, 2)}/dec`, c: col(CC[q]) }); });
+      LB.sort((a, b) => a.y - b.y); for (let i = 1; i < LB.length; i++) LB[i].y = Math.max(LB[i].y, LB[i - 1].y + 15); LB.forEach(l => T(g, A.px(Y0 + 29) + 6, l.y, l.s, 'tm ts', { fill: l.c, 'font-weight': 700 }));
+      panelLines(panel, 650, 70, [['Map ↔ time series', 't', 700], ['circles: cells shown on the right', 'tm ts'], ['dashed: fitted trend', 'tm ts'], null, ['The map summarises each series', 'tm ts'], ['by one number; the series show', 'tm ts'], ['what the number hides.', 'tm ts']]);
+    }
+  }
+  function text(k) {
+    const d1 = diffN(1), du = diffN(prm.P.n);
+    return ([
+      { h: 'Comparing two maps by eye is hard', p: `Temperature maps of ${Y0} and ${Y0 + NYR - 1} look similar: the north–south gradient spans about 18 °C, while the change averages ${fmt(mean(Array.from(d1)), 1)} °C. The north looks a little warmer, but where else and by how much cannot be read: side-by-side maps ask the reader to subtract colours, which people do poorly.` },
+      { h: 'Show the difference directly', p: `A difference map with a diverging colour scale centred at zero shows the change itself. But a single pair of years includes year-to-year weather: the difference deviates from the true change by ${fmt(errOf(d1, NYR - 1), 2)} °C (RMS), and the noise forms blobs that look like real patterns.` },
+      { h: 'Use all the years: a trend map', p: 'Fitting a straight line through all 30 years in every cell gives a map of warming rates in °C per decade, far less noisy than any difference of two years. Fading cells whose slope is small relative to its uncertainty (|t| < 2) keeps the reader from over-interpreting them.' },
+      { h: 'Link maps and time series', p: 'A trend map reduces each cell’s series to one number. Linking it to the series at selected cells shows the year-to-year variability behind each slope and whether a straight line is an adequate summary.' },
+      { h: 'Your turn', p: `Averaging ${prm.P.n} year${prm.P.n > 1 ? 's' : ''} at each end: error ${fmt(errOf(du, NYR - prm.P.n), 2)} °C RMS against the true change over the same span.` }
+    ])[k];
+  }
+  CSV.fig3 = () => 'cell_x,cell_y,trend_c_per_decade,t_statistic\n' + Array.from(slope.s, (b, p) => `${p % NX},${Math.floor(p / NX)},${(10 * b).toFixed(4)},${slope.t[p].toFixed(3)}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 4: time series on a map — a flood wave ============================ */
+function initFig4() {
+  const fig = document.getElementById('fig4'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { t: v => 'hour ' + v }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const C = 4, NT = 73, JD = 80;
+  const pulse = (t, tc, w, A) => { const z = (t - tc) / (t < tc ? w : 1.8 * w); return A * Math.exp(-0.5 * z * z); };
+  const mainTrue = (d, t) => 1 + pulse(t, 6 + d / C, 2 + 0.04 * d, 3 * (1 - 0.0025 * d)) + (d >= JD ? pulse(t, 10 + (60 + d - JD) / C, 2 + 0.04 * (60 + d - JD), 2 * (1 - 0.0025 * (d - JD))) : 0);
+  const tribTrue = (dt, t) => 1 + pulse(t, 10 + dt / C, 2 + 0.04 * dt, 2);
+  /* river geometry in unit map coordinates */
+  const P = s => [0.06 + 0.84 * s, 0.08 + 0.8 * s + 0.03 * Math.sin(3 * Math.PI * s)];
+  const TR = [[0.88, 0.06], [0.76, 0.12], [0.62, 0.27], P(0.5)];
+  const trAt = f => { const L = TR.length - 1, x = f * L, i = Math.min(L - 1, Math.floor(x)), u = x - i; return [TR[i][0] + u * (TR[i + 1][0] - TR[i][0]), TR[i][1] + u * (TR[i + 1][1] - TR[i][1])]; };
+  const ST = [];
+  for (let i = 0; i <= 8; i++) ST.push({ name: 'M' + (i + 1), d: 20 * i, pos: P(i / 8), main: true });
+  ST.push({ name: 'T1', d: 0, pos: trAt(0), main: false }, { name: 'T2', d: 30, pos: trAt(0.5), main: false });
+  (() => { const r = rng(4040); ST.forEach(s => { s.y = Float32Array.from({ length: NT }, (_, t) => (s.main ? mainTrue(s.d, t) : tribTrue(s.d, t)) + 0.05 * gauss(r)); }); })();
+  ST.forEach(s => { const y = s.y; let b = 1; for (let t = 1; t < NT - 1; t++) if (y[t - 1] + y[t] + y[t + 1] > y[b - 1] + y[b] + y[b + 1]) b = t; const a = y[b - 1], c = y[b + 1], den = a - 2 * y[b] + c; s.tp = b + (den < 0 ? 0.5 * (a - c) / den : 0); s.peak = Math.max(...y); });
+  const MAIN = ST.filter(s => s.main), TRIB = ST.filter(s => !s.main);
+  const fit = (() => { const xs = MAIN.map(s => s.d), ys = MAIN.map(s => s.tp), xm = mean(xs), ym = mean(ys); let a = 0, b = 0; xs.forEach((x, i) => { a += (x - xm) * (ys[i] - ym); b += (x - xm) ** 2; }); const sl = a / b; return { sl, ic: ym - sl * xm, v: 1 / sl }; })();
+  const upFit = (() => { const U = MAIN.filter(s => s.d <= 60); const xs = U.map(s => s.d), ys = U.map(s => s.tp), xm = mean(xs), ym = mean(ys); let a = 0, b = 0; xs.forEach((x, i) => { a += (x - xm) * (ys[i] - ym); b += (x - xm) ** 2; }); return b / a; })();
+  const stageAt = (d, t) => { const k = Math.min(7, Math.floor(d / 20)), u = d / 20 - k; return (1 - u) * MAIN[k].y[t] + u * MAIN[k + 1].y[t]; };
+  const cm = v => BM.cmap('viridis', clamp((v - 1) / 5, 0, 1));
+  const peakAbove = MAIN.filter(s => s.d < JD).map(s => s.peak), peakBelow = MAIN.filter(s => s.d >= JD).map(s => s.peak);
+  const state = k => ({ k });
+  function drawMap(x0, y0, w, h, t, opt = {}) {
+    const M = ([u, v]) => [x0 + u * w, y0 + v * h];
+    S(g, 'rect', { x: x0, y: y0, width: w, height: h, fill: col(PAL.green), 'fill-opacity': 0.07, class: 'sm', stroke: 'currentColor', 'stroke-opacity': 0.3 });
+    if (t == null) {
+      const pts = []; for (let i = 0; i <= 64; i++) pts.push(M(P(i / 64)));
+      S(g, 'path', { d: 'M' + pts.map(p => p.map(v => v.toFixed(1)).join(',')).join('L'), fill: 'none', stroke: col(PAL.blue), 'stroke-width': opt.thin ? 2 : 4, 'stroke-linecap': 'round' });
+      S(g, 'path', { d: 'M' + TR.map(p => M(p).map(v => v.toFixed(1)).join(',')).join('L'), fill: 'none', stroke: col(PAL.blue), 'stroke-width': opt.thin ? 1.5 : 2.5, 'stroke-linecap': 'round' });
+    } else {
+      for (let i = 0; i < 48; i++) { const a = M(P(i / 48)), b = M(P((i + 1) / 48)), v = stageAt(160 * (i + 0.5) / 48, t); S(g, 'line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: rgbStr(cm(v)), 'stroke-width': 1.5 + 1.6 * (v - 1) * (w / 400), 'stroke-linecap': 'round' }); }
+      for (let i = 0; i < 24; i++) { const f = (i + 0.5) / 24, a = M(trAt(i / 24)), b = M(trAt((i + 1) / 24)), dt = 60 * f, k = dt <= 30 ? 0 : 1, v = k === 0 ? TRIB[0].y[t] + (TRIB[1].y[t] - TRIB[0].y[t]) * dt / 30 : TRIB[1].y[t] + (stageAt(JD, t) - TRIB[1].y[t]) * (dt - 30) / 30; S(g, 'line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: rgbStr(cm(v)), 'stroke-width': 1.2 + 1.4 * (v - 1) * (w / 400), 'stroke-linecap': 'round' }); }
+    }
+    if (!opt.noStations) ST.forEach(s => { const [x, y] = M(s.pos); S(g, 'circle', { cx: x, cy: y, r: opt.r || 4, fill: opt.fill ? rgbStr(opt.fill(s)) : 'white', stroke: 'black', 'stroke-width': 1.2 }); });
+    return M;
+  }
+  function bar(x0, y0, w, f, lo, hi, unit) { for (let i = 0; i < 100; i++) S(g, 'rect', { x: x0 + i * w / 100, y: y0, width: w / 100 + 0.3, height: 9, fill: rgbStr(f(lo + (hi - lo) * i / 99)) }); T(g, x0, y0 + 22, fmt(lo, 0), 'tm ts'); T(g, x0 + w, y0 + 22, fmt(hi, 0) + ' ' + unit, 'tm ts', { 'text-anchor': 'end' }); }
+  function spark(x, y, s, tMark) {
+    const w = 80, h = 34; S(g, 'rect', { x, y, width: w, height: h, class: 'sm', fill: 'white', 'fill-opacity': 0.85, stroke: 'currentColor', 'stroke-opacity': 0.4 });
+    S(g, 'path', { d: Array.from(s.y, (v, t) => (t ? 'L' : 'M') + (x + 2 + t / (NT - 1) * (w - 4)).toFixed(1) + ',' + (y + h - 3 - (v - 0.8) / 5.4 * (h - 6)).toFixed(1)).join(''), fill: 'none', stroke: col(s.main ? PAL.blue : PAL.teal), 'stroke-width': 1.3 });
+    const tx = x + 2 + s.tp / (NT - 1) * (w - 4); S(g, 'line', { x1: tx, x2: tx, y1: y + 2, y2: y + h - 2, stroke: col(PAL.red), 'stroke-width': 1, 'stroke-dasharray': '2 2' });
+    T(g, x + 3, y + 10, s.name, 'tm ts', { 'font-size': 10, 'font-weight': 700, fill: '#333' });
+  }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, 'River gauges with a 72-hour hydrograph next to each station (same scales)');
+      const M = drawMap(40, 44, 560, 340, null, {});
+      ST.forEach((s, i) => { const [x, y] = M(s.pos); const lo = s.main && i % 2 === 0 && i > 0; const bx = s.name === 'T1' ? x - 90 : s.name === 'T2' ? x + 10 : lo ? x - 92 : x + 10, by = s.name === 'T1' ? y - 4 : s.name === 'T2' ? y - 12 : lo ? y + 4 : y - 42; spark(bx, by, s); });
+      panelLines(panel, 650, 70, [['Small multiples on a map', 't', 700], ['each box: stage 0–72 h after rain', 'tm ts'], ['dashed red: time of the peak', 'tm ts'], null, ['Station order on the map is the', 'tm ts'], ['order along the river, so the', 'tm ts'], ['peak can be followed downstream.', 'tm ts'], null, ['M = main river, T = tributary', 'tm ts']]);
+    }
+    if (k === 1) {
+      title(g, 40, 22, 'Snapshots: river coloured and widened by water level');
+      [12, 24, 40].forEach((t, q) => { drawMap(40 + q * 200, 62, 185, 112, t, { noStations: true }); T(g, 40 + q * 200, 56, `hour ${t}`, 'tm ts', { 'font-weight': 700 }); });
+      [56, 64, 72].forEach((t, q) => { drawMap(40 + q * 200, 214, 185, 112, t, { noStations: true }); T(g, 40 + q * 200, 208, `hour ${t}`, 'tm ts', { 'font-weight': 700 }); });
+      bar(40, 350, 300, cm, 1, 6, 'm stage');
+      panelLines(panel, 650, 70, [['Small multiples in time', 't', 700], ['one map per moment', 'tm ts'], null, ['The wave enters at the top left,', 'tm ts'], ['the tributary wave joins it,', 'tm ts'], ['and both leave at the outlet.', 'tm ts'], null, ['Snapshots show where the wave', 'tm ts'], ['is, but its speed must be', 'tm ts'], ['guessed between frames.', 'tm ts']]);
+    }
+    if (k === 2) {
+      title(g, 40, 22, 'Peak-time map: each gauge coloured by the hour of its highest level');
+      const tc = s => BM.cmap('viridis', clamp(s.tp / 60, 0, 1));
+      const M = drawMap(40, 44, 560, 340, null, { thin: true, r: 9, fill: tc });
+      ST.forEach((s, i) => { const [x, y] = M(s.pos), lf = s.main && i % 2 === 1; T(g, lf ? x - 13 : x + 13, y + 4, `${s.name}: ${fmt(s.tp, 1)} h`, 'tm ts', { 'font-weight': 700, 'text-anchor': lf ? 'end' : 'start' }); });
+      bar(380, 400, 200, v => BM.cmap('viridis', clamp(v / 60, 0, 1)), 0, 60, 'h');
+      panelLines(panel, 650, 70, [['One number per station', 't', 700], ['time of peak (hours after rain)', 'tm ts'], null, [`M1 peaks at ${fmt(MAIN[0].tp, 1)} h, M9 at ${fmt(MAIN[8].tp, 1)} h`, 'tm ts', 700], [`tributary T2 at ${fmt(TRIB[1].tp, 1)} h`, 'tm ts'], null, ['A map of event times turns a', 'tm ts'], ['moving process into a static', 'tm ts'], ['pattern: colours run downstream.', 'tm ts']]);
+    }
+    if (k === 3) {
+      title(g, 40, 22, 'Distance–time diagram of the main river (interpolated between gauges)');
+      const A = plotAxes(g, { x0: 80, y0: 50, w: 500, h: 300, xr: [0, 72], yr: [160, 0], xt: [0, 12, 24, 36, 48, 60, 72], yt: [0, 40, 80, 120, 160], xl: 'hours after rain', yl: 'km downstream' });
+      pixImage(g, A.px(0), A.py(0), A.px(72) - A.px(0), A.py(160) - A.py(0)).set(NT, 33, p => cm(stageAt(5 * Math.floor(p / NT), p % NT)));
+      S(g, 'line', { x1: A.px(fit.ic), y1: A.py(0), x2: A.px(fit.ic + fit.sl * 160), y2: A.py(160), stroke: col(PAL.red), 'stroke-width': 2.5, 'stroke-dasharray': '7 4' });
+      MAIN.forEach(s => S(g, 'circle', { cx: A.px(s.tp), cy: A.py(s.d), r: 4.5, fill: 'white', stroke: 'black', 'stroke-width': 1.5 }));
+      S(g, 'line', { x1: A.px(0), x2: A.px(72), y1: A.py(JD), y2: A.py(JD), stroke: 'white', 'stroke-width': 1, 'stroke-dasharray': '3 3' }); T(g, A.px(72) - 4, A.py(JD) - 5, 'tributary joins', 'tm ts', { 'text-anchor': 'end', fill: 'white' });
+      panelLines(panel, 650, 70, [['Space on one axis, time on the other', 't', 700], ['circles: observed peak times', 'tm ts'], ['dashed: least-squares line', 'tm ts'], null, [`slope → wave speed ≈ ${fmt(fit.v, 1)} km/h`, 'tm ts', 700, col(PAL.red)], [`(upper 60 km alone: ${fmt(upFit, 1)} km/h)`, 'tm ts'], null, ['The band is a straight diagonal:', 'tm ts'], ['constant speed. Its widening', 'tm ts'], ['shows the wave spreading out.', 'tm ts']]);
+    }
+    if (k === 4) {
+      const t = prm.P.t;
+      title(g, 40, 22, `River at hour ${t}`);
+      drawMap(40, 44, 560, 340, t, { r: 4 });
+      bar(40, 400, 240, cm, 1, 6, 'm');
+      const A = plotAxes(g, { x0: 690, y0: 200, w: 230, h: 150, xr: [0, 160], yr: [0.5, 6.5], xt: [0, 80, 160], yt: [1, 3, 5], xl: 'km downstream', yl: 'stage (m)' });
+      S(g, 'path', { d: Array.from({ length: 33 }, (_, i) => (i ? 'L' : 'M') + A.px(5 * i).toFixed(1) + ',' + A.py(stageAt(5 * i, t)).toFixed(1)).join(''), fill: 'none', stroke: col(PAL.blue), 'stroke-width': 2 });
+      const mx = MAIN.reduce((a, b) => b.y[t] > a.y[t] ? b : a);
+      panelLines(panel, 650, 70, [['Your turn: move the clock', 't', 700], [`highest gauge now: ${mx.name} (${fmt(mx.d, 0)} km)`, 'tm ts', 700], [`level there: ${fmt(mx.y[t], 2)} m`, 'tm ts'], [`T2 (tributary): ${fmt(TRIB[1].y[t], 2)} m`, 'tm ts'], ['profile along the river:', 'tm ts']]);
+    }
+  }
+  function text(k) {
+    const t = prm.P.t, mx = MAIN.reduce((a, b) => b.y[t] > a.y[t] ? b : a);
+    return ([
+      { h: 'Put the time series where the data were measured', p: `Eleven river gauges record the water level every hour for three days after a storm. Drawing each record as a small chart next to its station keeps both the geography and the time course. The peak moves down the main river from ${fmt(MAIN[0].tp, 1)} h at M1 to ${fmt(MAIN[8].tp, 1)} h at M9.` },
+      { h: 'Snapshots: one map per moment', p: 'Colouring the river by the level at a few moments shows where the high water is. The tributary wave joins the main wave near the junction, and gauges below it rise higher: mean peak ' + fmt(mean(peakAbove), 2) + ' m above the junction, ' + fmt(mean(peakBelow), 2) + ' m below. Speed has to be inferred between frames.' },
+      { h: 'Map the time of an event', p: 'Reducing each record to the hour of its peak gives one number per station. A peak-time map shows the direction of travel at a glance, a principle used for flood routing, epidemic spread and seismic arrivals.' },
+      { h: 'The distance–time diagram measures speed', p: `Plotting distance along the river against time turns the wave into a diagonal band. The slope of a line fitted through the peak times gives a speed of ${fmt(fit.v, 1)} km/h. This is the one-dimensional relative of the Hovmöller diagram in Figure 2.` },
+      { h: 'Your turn', p: `At hour ${t} the highest gauge on the main river is ${mx.name}, ${fmt(mx.d, 0)} km downstream, at ${fmt(mx.y[t], 2)} m.` }
+    ])[k];
+  }
+  CSV.fig4 = () => 'hour,' + ST.map(s => s.name).join(',') + '\n' + Array.from({ length: NT }, (_, t) => t + ',' + ST.map(s => s.y[t].toFixed(3)).join(',')).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 5: origin–destination flows ============================ */
+function initFig5() {
+  const fig = document.getElementById('fig5'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { share: v => v + ' % of all moves' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const NAMES = ['Arden', 'Brill', 'Corran', 'Dunmore', 'Ely', 'Fenwick', 'Galt', 'Hale', 'Ister', 'Jura', 'Kell', 'Lorne'];
+  const CT = (() => { const r = rng(5050), C = []; const POS = [[0.1, 0.2], [0.24, 0.55], [0.12, 0.85], [0.38, 0.28], [0.45, 0.7], [0.55, 0.12], [0.6, 0.45], [0.7, 0.85], [0.78, 0.3], [0.9, 0.6], [0.32, 0.92], [0.92, 0.12]]; POS.forEach((p, i) => C.push({ name: NAMES[i], x: p[0] + 0.03 * gauss(r), y: p[1] + 0.03 * gauss(r), pop: [120, 260, 90, 180, 900, 140, 520, 110, 200, 160, 70, 95][i] })); return C; })();
+  const N = CT.length;
+  const F = (() => { const r = rng(5151), F = Array.from({ length: N }, () => new Float64Array(N)); const pull = [1, 1, 0.8, 1, 1.8, 1, 1.5, 0.8, 1, 1, 0.7, 0.8]; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (i !== j) { const d = Math.hypot(CT[i].x - CT[j].x, CT[i].y - CT[j].y); F[i][j] = Math.round(0.02 * CT[i].pop ** 0.9 * CT[j].pop ** 0.9 * pull[j] / pull[i] * Math.exp(-d / 0.3) * Math.exp(0.35 * gauss(r))); } return F; })();
+  const LIST = []; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (i !== j) LIST.push({ i, j, f: F[i][j] });
+  LIST.sort((a, b) => b.f - a.f);
+  const TOT = LIST.reduce((a, b) => a + b.f, 0);
+  const topShare = sh => { const out = []; let c = 0; for (const e of LIST) { if (c >= sh / 100 * TOT) break; out.push(e); c += e.f; } return out; };
+  const net = CT.map((_, i) => { let a = 0; for (let j = 0; j < N; j++) a += F[j][i] - F[i][j]; return a; });
+  const NETL = []; for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) { const d = F[i][j] - F[j][i]; NETL.push(d > 0 ? { i, j, f: d } : { i: j, j: i, f: -d }); } NETL.sort((a, b) => b.f - a.f);
+  const grossPairs = (() => { let g2 = 0, n2 = 0; NETL.forEach(e => { n2 += e.f; g2 += F[e.i][e.j] + F[e.j][e.i]; }); return { g: g2, n: n2 }; })();
+  /* crossings between straight segments of undirected city pairs */
+  const cross = (a, b, c, d) => { if (a === c || a === d || b === c || b === d) return false; const o = (p, q, r) => Math.sign((CT[q].x - CT[p].x) * (CT[r].y - CT[p].y) - (CT[q].y - CT[p].y) * (CT[r].x - CT[p].x)); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
+  const crossings = E => { const P = new Map(); E.forEach(e => { const k = Math.min(e.i, e.j) * 100 + Math.max(e.i, e.j); P.set(k, [Math.min(e.i, e.j), Math.max(e.i, e.j)]); }); const A = [...P.values()]; let c = 0; for (let u = 0; u < A.length; u++) for (let v = u + 1; v < A.length; v++) if (cross(A[u][0], A[u][1], A[v][0], A[v][1])) c++; return { pairs: A.length, c }; };
+  const allX = crossings(LIST);
+  const fmax = LIST[0].f;
+  const order = CT.map((c, i) => i).sort((a, b) => CT[a].x - CT[b].x);
+  const state = k => ({ k });
+  let M = null; const X0 = 40, Y0 = 44, W = 560, H = 340;
+  const mp = c => [X0 + 30 + c.x * (W - 60), Y0 + 20 + c.y * (H - 40)];
+  function base() { S(g, 'rect', { x: X0, y: Y0, width: W, height: H, fill: col(PAL.green), 'fill-opacity': 0.06, stroke: 'currentColor', 'stroke-opacity': 0.3 }); }
+  function cities(fill, lab = true) { CT.forEach((c, i) => { const [x, y] = mp(c); S(g, 'circle', { cx: x, cy: y, r: 3 + Math.sqrt(c.pop) / 3, fill: fill ? rgbStr(fill(i)) : 'white', stroke: 'black', 'stroke-width': 1.2 }); if (lab) T(g, x + 5 + Math.sqrt(c.pop) / 3, y - 6, c.name, 'tm ts', { 'font-weight': 700, stroke: 'var(--bg)', 'stroke-width': 3, 'paint-order': 'stroke' }); }); }
+  function arc(e, colr, wmax, op = 0.75) {
+    const [x1, y1] = mp(CT[e.i]), [x2, y2] = mp(CT[e.j]), dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), cx = (x1 + x2) / 2 - dy * 0.18, cy = (y1 + y2) / 2 + dx * 0.18;
+    const r2 = 4 + Math.sqrt(CT[e.j].pop) / 3, tx = x2 - cx, ty = y2 - cy, tl = Math.hypot(tx, ty), ex = x2 - tx / tl * r2, ey = y2 - ty / tl * r2, w = 1 + wmax * e.f / fmax;
+    S(g, 'path', { d: `M${x1.toFixed(1)},${y1.toFixed(1)}Q${cx.toFixed(1)},${cy.toFixed(1)} ${(ex - tx / tl * 6).toFixed(1)},${(ey - ty / tl * 6).toFixed(1)}`, fill: 'none', stroke: colr, 'stroke-width': w, 'stroke-opacity': op });
+    const ux = tx / tl, uy = ty / tl, hw = 2.5 + w * 0.6; S(g, 'path', { d: `M${ex.toFixed(1)},${ey.toFixed(1)}L${(ex - ux * 9 - uy * hw).toFixed(1)},${(ey - uy * 9 + ux * hw).toFixed(1)}L${(ex - ux * 9 + uy * hw).toFixed(1)},${(ey - uy * 9 - ux * hw).toFixed(1)}Z`, fill: colr, 'fill-opacity': op });
+    return L;
+  }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, `All ${LIST.length} flows between ${N} towns as straight lines (width ∝ moves)`);
+      base(); LIST.slice().reverse().forEach(e => { const [x1, y1] = mp(CT[e.i]), [x2, y2] = mp(CT[e.j]); S(g, 'line', { x1, y1, x2, y2, stroke: col(PAL.purple), 'stroke-width': 0.5 + 7 * e.f / fmax, 'stroke-opacity': 0.35 }); });
+      cities(null);
+      panelLines(panel, 650, 70, [['Straight lines: the hairball', 't', 700], [`${allX.pairs} town pairs, ${allX.c} line crossings`, 'tm ts', 700, col(PAL.red)], null, ['A→B and B→A lie on top of each', 'tm ts'], ['other, so direction is lost.', 'tm ts'], ['Long thin lines cover short', 'tm ts'], ['thick ones.', 'tm ts']]);
+    }
+    if (k === 1 || k === 4) {
+      const sh = k === 1 ? 50 : prm.P.share, E = topShare(sh), X = crossings(E);
+      title(g, 40, 22, `Curved, directed flows: the largest ${E.length} carry ${sh} % of all moves`);
+      base(); E.slice().reverse().forEach(e => arc(e, col(PAL.purple), 9)); cities(null);
+      panelLines(panel, 650, 70, [['Filter and curve', 't', 700], [`${E.length} of ${LIST.length} flows shown (${fmt(100 * E.length / LIST.length, 0)} %)`, 'tm ts', 700], [`${X.c} crossings among ${X.pairs} pairs`, 'tm ts'], null, ['Each arc bends to its right, so', 'tm ts'], ['A→B and B→A separate; the', 'tm ts'], ['arrowhead marks the destination.', 'tm ts'], null, ['Few large flows carry most of', 'tm ts'], ['the volume: say what was cut.', 'tm ts']]);
+    }
+    if (k === 2) {
+      title(g, 40, 22, 'Origin–destination matrix (towns ordered west → east)');
+      const cs = 23, x0 = 140, y0 = 70, lmax = Math.log10(fmax);
+      order.forEach((i, r) => { T(g, x0 - 6, y0 + r * cs + cs / 2 + 4, CT[i].name, 'tm ts', { 'text-anchor': 'end' }); T(g, x0 + r * cs + cs / 2 + 4, y0 - 6, CT[i].name, 'tm ts', { transform: `rotate(-60 ${x0 + r * cs + cs / 2 + 4} ${y0 - 6})` }); order.forEach((j, c) => { const f = F[i][j]; S(g, 'rect', { x: x0 + c * cs, y: y0 + r * cs, width: cs - 1, height: cs - 1, fill: i === j ? 'none' : rgbStr(BM.cmap('viridis', clamp(Math.log10(Math.max(f, 1)) / lmax, 0, 1))), stroke: i === j ? 'currentColor' : 'none', 'stroke-opacity': 0.2 }); }); });
+      T(g, x0 + N * cs / 2, y0 + N * cs + 22, 'destination →', 'tm ts', { 'text-anchor': 'middle' }); T(g, 40, y0 + N * cs + 22, 'origin ↓', 'tm ts');
+      for (let i = 0; i < 100; i++) S(g, 'rect', { x: 460 + i * 1.4, y: 340, width: 1.7, height: 9, fill: rgbStr(BM.cmap('viridis', i / 99)) }); T(g, 460, 362, '1', 'tm ts'); T(g, 600, 362, fmt(fmax, 0) + ' moves (log)', 'tm ts', { 'text-anchor': 'end' });
+      const e = CT.findIndex(c => c.name === 'Ely');
+      panelLines(panel, 650, 70, [['No geography, no clutter', 't', 700], ['row = origin, column = destination', 'tm ts'], ['every one of the 132 flows visible', 'tm ts'], null, [`Ely column: ${fmt(CT.reduce((a, c, j) => a + F[j][e], 0), 0)} moves in`, 'tm ts', 700], [`Ely row: ${fmt(F[e].reduce((a, b) => a + b, 0), 0)} moves out`, 'tm ts', 700], null, ['Distance is hidden: neighbours in', 'tm ts'], ['the matrix may be far apart.', 'tm ts'], ['OD maps nest such matrices in', 'tm ts'], ['a grid of the map.', 'tm ts']]);
+    }
+    if (k === 3) {
+      title(g, 40, 22, 'Net flows: arrows for the 15 largest net movements; towns coloured by balance');
+      base(); const nm = Math.max(...net.map(Math.abs)); const NE = NETL.slice(0, 15), nfm = NE[0].f;
+      NE.slice().reverse().forEach(e => arc({ i: e.i, j: e.j, f: e.f * fmax / nfm }, col(PAL.orange), 8, 0.85));
+      cities(i => BM.cmap('rdbu', clamp(0.5 - net[i] / (2 * nm), 0, 1)));
+      const gain = order.filter(i => net[i] > 0).map(i => CT[i].name);
+      panelLines(panel, 650, 70, [['Net = in − out', 't', 700], [`gross moves: ${fmt(TOT, 0)}`, 'tm ts'], [`net moves: ${fmt(grossPairs.n, 0)} (${fmt(100 * grossPairs.n / TOT, 0)} % of gross)`, 'tm ts', 700], null, ['blue towns gain, red towns lose', 'tm ts'], [`gaining: ${gain.join(', ')}`, 'tm ts', 700, col(PAL.blue)], null, ['Net maps are simpler but hide', 'tm ts'], ['most of the actual movement.', 'tm ts']]);
+    }
+  }
+  function text(k) {
+    const E50 = topShare(50), sh = prm.P.share, EU = topShare(sh);
+    return ([
+      { h: 'Flows between places: the hairball', p: `${N} towns exchange people in both directions: ${LIST.length} directed flows, ${fmt(TOT, 0)} moves in all. Drawn as straight lines, the ${allX.pairs} town pairs cross ${allX.c} times, opposite directions overlap, and long lines hide short ones.` },
+      { h: 'Filter, curve and show direction', p: `The largest ${E50.length} flows (${fmt(100 * E50.length / LIST.length, 0)} % of them) carry half of all moves. Drawing only these, as arcs that bend to the right of their direction with an arrowhead at the destination, separates A→B from B→A. Tobler’s flow maps used such filtering; always state what fraction was left out.` },
+      { h: 'The origin–destination matrix', p: 'A matrix shows every flow without overlap: rows are origins, columns destinations. Bright columns are attractive destinations; asymmetry between a cell and its mirror across the diagonal is net movement. Geography is lost, which OD maps recover by placing small matrices in a grid on the map.' },
+      { h: 'Net flows simplify, and hide', p: `Subtracting opposite flows leaves ${fmt(grossPairs.n, 0)} net moves, only ${fmt(100 * grossPairs.n / TOT, 0)} % of the ${fmt(TOT, 0)} gross moves. A net-flow map answers “where do people end up?” but not “how much do people move?”.` },
+      { h: 'Your turn', p: `Showing ${sh} % of the volume needs ${EU.length} of ${LIST.length} flows, with ${crossings(EU).c} crossings.` }
+    ])[k];
+  }
+  CSV.fig5 = () => 'origin,destination,moves\n' + LIST.map(e => `${CT[e.i].name},${CT[e.j].name},${e.f}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 6: aggregating movement trajectories ============================ */
+function initFig6() {
+  const fig = document.getElementById('fig6'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { hour: v => String(v).padStart(2, '0') + ':00 ± 1 h' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const NTR = 1500, HOMES = [[0.12, 0.5, 0.08], [0.25, 0.85, 0.07], [0.35, 0.12, 0.07]], CBD = [0.72, 0.45, 0.08];
+  const snap = v => clamp(0.05 + 0.1 * Math.round((v - 0.05) / 0.1), 0.05, 0.95);
+  const TRK = (() => { const r = rng(6060), out = []; const pick = Z => [snap(Z[0] + Z[2] * gauss(r)), snap(Z[1] + Z[2] * gauss(r))]; for (let n = 0; n < NTR; n++) { const u = r(); let a, b, h, kind; const home = HOMES[Math.floor(r() * 3)]; if (u < 0.4) { a = pick(home); b = pick(CBD); h = 8 + 0.6 * gauss(r); kind = 'am'; } else if (u < 0.8) { a = pick(CBD); b = pick(home); h = 17.5 + 0.7 * gauss(r); kind = 'pm'; } else { a = [snap(r()), snap(r())]; b = [snap(r()), snap(r())]; h = 6 + 16 * r(); kind = 'other'; } if (a[0] === b[0] && a[1] === b[1]) b = [snap(b[0] + 0.2), b[1]]; const xFirst = r() < 0.5, mid = xFirst ? [b[0], a[1]] : [a[0], b[1]]; const pts = []; [[a, mid], [mid, b]].forEach(([p, q]) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), m = Math.max(1, Math.round(L / 0.012)); for (let i = 0; i < m; i++) pts.push([p[0] + (q[0] - p[0]) * i / m + 0.004 * gauss(r), p[1] + (q[1] - p[1]) * i / m + 0.004 * gauss(r)]); }); pts.push([b[0], b[1]]); out.push({ pts, h: clamp(h, 5, 23), kind }); } return out; })();
+  const NPT = TRK.reduce((a, t) => a + t.pts.length, 0);
+  const NG = 60, DEN = (() => { const d = new Float32Array(NG * NG); TRK.forEach(t => t.pts.forEach(([x, y]) => { const i = Math.floor(clamp(x, 0, 0.9999) * NG), j = Math.floor(clamp(y, 0, 0.9999) * NG); d[j * NG + i]++; })); return d; })();
+  const dmax = Math.max(...DEN);
+  const busy = (() => { const s = Array.from(DEN).sort((a, b) => b - a), tot = s.reduce((a, b) => a + b, 0); let c = 0, k = 0; while (c < 0.5 * tot) c += s[k++]; return k; })();
+  const NC = 12;
+  function field(sel) { const sx = new Float32Array(NC * NC), sy = new Float32Array(NC * NC), n = new Float32Array(NC * NC); let ntr = 0; TRK.forEach(t => { if (!sel(t)) return; ntr++; const P = t.pts; for (let i = 1; i < P.length; i++) { const dx = P[i][0] - P[i - 1][0], dy = P[i][1] - P[i - 1][1], L = Math.hypot(dx, dy); if (L < 1e-6) continue; const mx = (P[i][0] + P[i - 1][0]) / 2, my = (P[i][1] + P[i - 1][1]) / 2, c = Math.floor(clamp(my, 0, 0.9999) * NC) * NC + Math.floor(clamp(mx, 0, 0.9999) * NC); sx[c] += dx / L; sy[c] += dy / L; n[c]++; } }); const R = [], A = []; for (let c = 0; c < NC * NC; c++) { if (n[c] >= 25) { R.push(Math.hypot(sx[c], sy[c]) / n[c]); A[c] = Math.atan2(sy[c], sx[c]); } else A[c] = null; } return { sx, sy, n, R, A, ntr, mR: R.length ? mean(R) : 0 }; }
+  const ALL = field(() => true), AM = field(t => t.h >= 7 && t.h < 10), PM = field(t => t.h >= 16 && t.h < 19);
+  const rev = (() => { let c = 0, m = 0; for (let q = 0; q < NC * NC; q++) if (AM.A[q] != null && PM.A[q] != null) { m++; let d = Math.abs(AM.A[q] - PM.A[q]); if (d > Math.PI) d = 2 * Math.PI - d; if (d > 2 * Math.PI / 3) c++; } return { c, m }; })();
+  const state = k => ({ k });
+  function frame(x0, y0, s) { S(g, 'rect', { x: x0, y: y0, width: s, height: s, fill: col(PAL.grey), 'fill-opacity': 0.06, stroke: 'currentColor', 'stroke-opacity': 0.3 }); }
+  function zones(x0, y0, s) { HOMES.forEach((z, q) => { S(g, 'circle', { cx: x0 + z[0] * s, cy: y0 + z[1] * s, r: z[2] * s * 1.4, fill: 'none', stroke: col(PAL.green), 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }); }); S(g, 'circle', { cx: x0 + CBD[0] * s, cy: y0 + CBD[1] * s, r: CBD[2] * s * 1.4, fill: 'none', stroke: col(PAL.red), 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }); T(g, x0 + CBD[0] * s, y0 + (CBD[1] - CBD[2] * 1.4) * s - 5, 'centre', 'tm ts', { 'text-anchor': 'middle', fill: col(PAL.red), 'font-weight': 700 }); T(g, x0 + HOMES[0][0] * s, y0 + (HOMES[0][1] - HOMES[0][2] * 1.4) * s - 5, 'homes', 'tm ts', { 'text-anchor': 'middle', fill: col(PAL.green), 'font-weight': 700 }); }
+  function arrows(F, x0, y0, s, colr) { const cs = s / NC; for (let c = 0; c < NC * NC; c++) { if (F.A[c] == null) continue; const R = Math.hypot(F.sx[c], F.sy[c]) / F.n[c], L = 0.45 * cs * Math.max(R, 0.08) * 2, cx = x0 + (c % NC + 0.5) * cs, cy = y0 + (Math.floor(c / NC) + 0.5) * cs, ux = Math.cos(F.A[c]), uy = Math.sin(F.A[c]); const x1 = cx - ux * L / 2, y1 = cy - uy * L / 2, x2 = cx + ux * L / 2, y2 = cy + uy * L / 2; S(g, 'line', { x1, y1, x2, y2, stroke: colr, 'stroke-width': 2.2 }); if (R > 0.2) S(g, 'path', { d: `M${x2.toFixed(1)},${y2.toFixed(1)}L${(x2 - ux * 6 - uy * 3.5).toFixed(1)},${(y2 - uy * 6 + ux * 3.5).toFixed(1)}L${(x2 - ux * 6 + uy * 3.5).toFixed(1)},${(y2 - uy * 6 - ux * 3.5).toFixed(1)}Z`, fill: colr }); else S(g, 'circle', { cx, cy, r: 2, fill: colr }); } }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, `${NTR.toLocaleString('en')} GPS tracks drawn as lines`);
+      frame(60, 44, 350); TRK.forEach(t => S(g, 'path', { d: 'M' + t.pts.map(p => (60 + p[0] * 350).toFixed(1) + ',' + (44 + p[1] * 350).toFixed(1)).join('L'), fill: 'none', stroke: col(PAL.blue), 'stroke-width': 0.6, 'stroke-opacity': 0.12 })); zones(60, 44, 350);
+      panelLines(panel, 650, 70, [['Spaghetti plot', 't', 700], [`${NTR.toLocaleString('en')} tracks, ${NPT.toLocaleString('en')} fixes`, 'tm ts'], null, ['Every street looks equally used,', 'tm ts', 700, col(PAL.red)], ['and the direction of travel', 'tm ts', 700, col(PAL.red)], ['cannot be seen at all.', 'tm ts', 700, col(PAL.red)], null, ['Time is lost too: each line', 'tm ts'], ['shows only where, not when.', 'tm ts']]);
+    }
+    if (k === 1) {
+      title(g, 40, 22, `Density: GPS fixes per cell (${NG} × ${NG} grid, log colour)`);
+      frame(60, 44, 350); pixImage(g, 60, 44, 350, 350).set(NG, NG, p => DEN[p] ? BM.cmap('viridis', Math.log1p(DEN[p]) / Math.log1p(dmax)) : null); zones(60, 44, 350);
+      panelLines(panel, 650, 70, [['Aggregate positions', 't', 700], [`busiest cell: ${fmt(dmax, 0)} fixes`, 'tm ts'], [`half of all fixes fall in ${busy} of`, 'tm ts', 700], [`${NG * NG} cells (${fmt(100 * busy / (NG * NG), 1)} %)`, 'tm ts', 700], null, ['The main corridors to the centre', 'tm ts'], ['stand out. Direction and time', 'tm ts'], ['are still averaged away.', 'tm ts']]);
+    }
+    if (k === 2) {
+      title(g, 40, 22, 'Mean direction per cell, all day (length = consistency R)');
+      frame(60, 44, 350); arrows(ALL, 60, 44, 350, col(PAL.purple)); zones(60, 44, 350);
+      panelLines(panel, 650, 70, [['Aggregate movement vectors', 't', 700], ['arrow = mean unit step direction', 'tm ts'], ['length ∝ R (0 = cancel, 1 = all same)', 'tm ts'], null, [`mean R over cells: ${fmt(ALL.mR, 2)}`, 'tm ts', 700, col(PAL.red)], null, ['Morning and evening trips go in', 'tm ts'], ['opposite directions and cancel', 'tm ts'], ['out: the arrows are short.', 'tm ts']]);
+    }
+    if (k === 3) {
+      title(g, 40, 22, 'Split by time of day: 07–10 h vs 16–19 h');
+      frame(40, 60, 290); arrows(AM, 40, 60, 290, col(PAL.orange)); zones(40, 60, 290); T(g, 40, 54, `morning: ${AM.ntr} tracks`, 'tm ts', { 'font-weight': 700, fill: col(PAL.orange) });
+      frame(345, 60, 290); arrows(PM, 345, 60, 290, col(PAL.blue)); zones(345, 60, 290); T(g, 345, 54, `evening: ${PM.ntr} tracks`, 'tm ts', { 'font-weight': 700, fill: col(PAL.blue) });
+      panelLines(panel, 655, 90, [['Time windows', 't', 700], [`mean R morning: ${fmt(AM.mR, 2)}`, 'tm ts', 700, col(PAL.orange)], [`mean R evening: ${fmt(PM.mR, 2)}`, 'tm ts', 700, col(PAL.blue)], [`direction flips by > 120° in`, 'tm ts'], [`${rev.c} of ${rev.m} cells (${fmt(100 * rev.c / rev.m, 0)} %)`, 'tm ts', 700], null, ['Aggregate in space and in time:', 'tm ts'], ['the right time window turns a', 'tm ts'], ['blur into a clear pattern.', 'tm ts']]);
+    }
+    if (k === 4) {
+      const h = prm.P.hour, F = field(t => Math.abs(t.h - h) <= 1);
+      title(g, 40, 22, `Movement between ${String(h - 1).padStart(2, '0')}:00 and ${String(h + 1).padStart(2, '0')}:00`);
+      frame(60, 44, 350); arrows(F, 60, 44, 350, col(PAL.purple)); zones(60, 44, 350);
+      const bins = Array.from({ length: 18 }, (_, q) => TRK.filter(t => t.h >= 5 + q && t.h < 6 + q).length), bm = Math.max(...bins);
+      const A = plotAxes(g, { x0: 690, y0: 230, w: 230, h: 120, xr: [5, 23], yr: [0, bm * 1.1], xt: [6, 12, 18], yt: [0, Math.round(bm / 2), bm], xl: 'hour', yl: 'tracks' });
+      bins.forEach((b, q) => S(g, 'rect', { x: A.px(5 + q) + 1, y: A.py(b), width: A.px(6) - A.px(5) - 2, height: A.py(0) - A.py(b), fill: Math.abs(5.5 + q - h) <= 1 ? col(PAL.purple) : col(PAL.grey), 'fill-opacity': 0.8 }));
+      panelLines(panel, 650, 70, [['Your turn: slide the window', 't', 700], [`${F.ntr} tracks in the window`, 'tm ts', 700], [`cells with ≥ 25 steps: ${F.R.length}`, 'tm ts'], [`mean R: ${fmt(F.mR, 2)}`, 'tm ts', 700], null, ['tracks per hour:', 'tm ts']]);
+    }
+  }
+  function text(k) {
+    const h = prm.P.hour, F = field(t => Math.abs(t.h - h) <= 1);
+    return ([
+      { h: 'Too many trajectories', p: `${NTR.toLocaleString('en')} synthetic GPS tracks of trips in a city with a street grid. Drawn as lines, they cover every street with the same blue haze: neither how many trips use a street nor which way they go can be read.` },
+      { h: 'Aggregate to a density grid', p: `Counting GPS fixes in grid cells shows where movement concentrates: half of all fixes fall in only ${fmt(100 * busy / (NG * NG), 1)} % of the cells, along the streets leading to the centre.` },
+      { h: 'Aggregate directions, carefully', p: `Averaging the unit direction of each step in coarser cells gives a vector field. Over the whole day the mean resultant length R is only ${fmt(ALL.mR, 2)}: trips into the centre in the morning and out of it in the evening cancel each other.` },
+      { h: 'Aggregate in time as well as space', p: `Splitting by time of day restores the pattern: mean R rises to ${fmt(AM.mR, 2)} in the morning and ${fmt(PM.mR, 2)} in the evening, and the direction flips by more than 120° in ${fmt(100 * rev.c / rev.m, 0)} % of the cells that have enough data in both windows.` },
+      { h: 'Your turn', p: `${F.ntr} tracks start within one hour of ${String(h).padStart(2, '0')}:00; ${F.R.length} cells have enough steps, with mean R = ${fmt(F.mR, 2)}.` }
+    ])[k];
+  }
+  CSV.fig6 = () => 'cell_x,cell_y,fixes\n' + Array.from(DEN, (v, p) => `${p % NG},${Math.floor(p / NG)},${v}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 7: space–time granularity ============================ */
+function initFig7() {
+  const fig = document.getElementById('fig7'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { cell: v => v + ' km', win: v => v + (v > 1 ? ' days' : ' day') }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const AR = 100, DAYS = 100, CL = { x: 47.5, y: 37.5, t0: 60.5, t1: 64.5, n: 25, s: 2.0 };
+  const EV = (() => { const r = rng(7070), E = []; for (let n = 0; n < 1500; n++) { const u = r(); let x, y; if (u < 0.5) { x = 60 + 14 * gauss(r); y = 45 + 14 * gauss(r); } else if (u < 0.7) { x = 25 + 8 * gauss(r); y = 72 + 8 * gauss(r); } else { x = AR * r(); y = AR * r(); } if (x < 0 || y < 0 || x >= AR || y >= AR) { n--; continue; } E.push({ x, y, t: DAYS * r(), c: 0 }); } for (let n = 0; n < CL.n; n++) E.push({ x: CL.x + CL.s * gauss(r), y: CL.y + CL.s * gauss(r), t: CL.t0 + (CL.t1 - CL.t0) * r(), c: 1 }); return E; })();
+  const NBG = EV.filter(e => !e.c).length;
+  function scan(S, W) {
+    const nx = Math.ceil(AR / S), nw = Math.ceil(DAYS / W), O = new Float32Array(nx * nx * nw), tot = new Float32Array(nx * nx);
+    EV.forEach(e => { const c = Math.floor(e.y / S) * nx + Math.floor(e.x / S), w = Math.floor(e.t / W); O[c * nw + w]++; tot[c]++; });
+    const Z = new Float32Array(nx * nx * nw); let best = { z: -1e9 }, fa = 0;
+    const cc = Math.floor(CL.y / S) * nx + Math.floor(CL.x / S);
+    const isHit = (c, w) => c === cc && w * W < CL.t1 && (w + 1) * W > CL.t0;
+    for (let c = 0; c < nx * nx; c++) for (let w = 0; w < nw; w++) { const dur = Math.min(W, DAYS - w * W), E = tot[c] * dur / DAYS, z = (O[c * nw + w] - E) / Math.sqrt(Math.max(E, 1)); Z[c * nw + w] = z; if (z > best.z) best = { z, c, w, o: O[c * nw + w], e: E }; if (z >= 3 && !isHit(c, w)) fa++; }
+    let hz = -1e9; for (let w = 0; w < nw; w++) if (isHit(cc, w)) hz = Math.max(hz, Z[cc * nw + w]);
+    return { S, W, nx, nw, O, Z, best, fa, tests: nx * nx * nw, hit: isHit(best.c, best.w), hz, cc };
+  }
+  const C1 = scan(25, 50), C2 = scan(5, 5);
+  const daily = (() => { const d = new Float32Array(DAYS); EV.forEach(e => d[Math.floor(e.t)]++); return d; })();
+  const state = k => ({ k });
+  const X0 = 40, Y0 = 44, SZ = 340, mp = (x, y) => [X0 + x / AR * SZ, Y0 + y / AR * SZ];
+  function frame() { S(g, 'rect', { x: X0, y: Y0, width: SZ, height: SZ, fill: col(PAL.grey), 'fill-opacity': 0.05, stroke: 'currentColor', 'stroke-opacity': 0.3 }); }
+  function truth() { const [x, y] = mp(CL.x, CL.y); S(g, 'circle', { cx: x, cy: y, r: 3 * CL.s / AR * SZ + 4, fill: 'none', stroke: 'black', 'stroke-width': 2, 'stroke-dasharray': '4 3' }); T(g, x + 3 * CL.s / AR * SZ + 8, y + 4, 'hidden cluster', 'tm ts', { 'font-weight': 700, fill: '#111', stroke: '#fff', 'stroke-width': 3, 'paint-order': 'stroke' }); }
+  function zmap(R) { const cs = SZ / R.nx; for (let c = 0; c < R.nx * R.nx; c++) { const z = R.Z[c * R.nw + R.best.w]; S(g, 'rect', { x: X0 + (c % R.nx) * cs, y: Y0 + Math.floor(c / R.nx) * cs, width: cs + 0.3, height: cs + 0.3, fill: rgbStr(BM.cmap('rdbu', clamp(0.5 + z / 12, 0, 1))) }); } const bc = R.best.c; S(g, 'rect', { x: X0 + (bc % R.nx) * cs, y: Y0 + Math.floor(bc / R.nx) * cs, width: cs, height: cs, fill: 'none', stroke: col(PAL.yellow), 'stroke-width': 3 }); frame(); for (let i = 0; i < 60; i++) S(g, 'rect', { x: X0 + i * 4, y: Y0 + SZ + 16, width: 4.3, height: 9, fill: rgbStr(BM.cmap('rdbu', i / 59)) }); T(g, X0, Y0 + SZ + 38, '−6', 'tm ts'); T(g, X0 + 240, Y0 + SZ + 38, 'z = +6', 'tm ts', { 'text-anchor': 'end' }); }
+  function series(R, x0, y0, w, h) { const c = R.best.c, ys = Array.from({ length: R.nw }, (_, q) => R.O[c * R.nw + q]), m = Math.max(...ys, 1); const A = plotAxes(g, { x0, y0, w, h, xr: [0, DAYS], yr: [0, m * 1.15], xt: [0, 50, 100], yt: [0, Math.round(m)], xl: 'day', yl: 'events' }); ys.forEach((v, q) => S(g, 'rect', { x: A.px(q * R.W) + 0.5, y: A.py(v), width: Math.max(1, A.px(Math.min(DAYS, (q + 1) * R.W)) - A.px(q * R.W) - 1), height: A.py(0) - A.py(v), fill: q === R.best.w ? col(PAL.yellow) : col(PAL.grey) })); }
+  function zpanel(R, head, extra) { panelLines(panel, 650, 70, [[head, 't', 700], [`${R.nx} × ${R.nx} cells × ${R.nw} windows = ${R.tests.toLocaleString('en')} tests`, 'tm ts'], [`highest z = ${fmt(R.best.z, 1)} (${fmt(R.best.o, 0)} events, ${fmt(R.best.e, 1)} expected)`, 'tm ts', 700], [R.hit ? 'it is the hidden cluster ✓' : 'it is not the hidden cluster ✗', 'tm ts', 700, R.hit ? col(PAL.green) : col(PAL.red)], [`other cell-windows with z ≥ 3: ${R.fa}`, 'tm ts'], extra ? [extra, 'tm ts'] : null, ['events in the yellow cell:', 'tm ts']]); series(R, 690, 230, 230, 120); }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, `${EV.length.toLocaleString('en')} events over ${DAYS} days in a 100 × 100 km area`);
+      frame(); EV.forEach(e => { const [x, y] = mp(e.x, e.y); S(g, 'circle', { cx: x, cy: y, r: 1.6, fill: 'currentColor', 'fill-opacity': 0.45 }); });
+      panelLines(panel, 650, 70, [['All events on one map', 't', 700], ['Dense areas follow population.', 'tm ts'], null, [`${CL.n} of the events form a short`, 'tm ts', 700, col(PAL.red)], ['outbreak. Can you see it?', 'tm ts', 700, col(PAL.red)]]);
+    }
+    if (k === 1) {
+      title(g, 40, 22, 'Coloured by day, with the daily count');
+      frame(); EV.forEach(e => { const [x, y] = mp(e.x, e.y); S(g, 'circle', { cx: x, cy: y, r: 1.8, fill: rgbStr(BM.cmap('viridis', e.t / DAYS)) }); });
+      for (let i = 0; i < 60; i++) S(g, 'rect', { x: X0 + i * 4, y: Y0 + SZ + 16, width: 4.3, height: 9, fill: rgbStr(BM.cmap('viridis', i / 59)) }); T(g, X0, Y0 + SZ + 38, 'day 0', 'tm ts'); T(g, X0 + 240, Y0 + SZ + 38, 'day 100', 'tm ts', { 'text-anchor': 'end' });
+      const m = Math.max(...daily), A = plotAxes(g, { x0: 690, y0: 225, w: 230, h: 125, xr: [0, DAYS], yr: [0, m * 1.1], xt: [0, 50, 100], yt: [0, Math.round(m / 2), m], xl: 'day', yl: 'events' });
+      daily.forEach((v, d) => S(g, 'rect', { x: A.px(d), y: A.py(v), width: Math.max(1, A.px(1) - A.px(0) - 0.4), height: A.py(0) - A.py(v), fill: col(PAL.grey) }));
+      panelLines(panel, 650, 70, [['Time as colour, time as a chart', 't', 700], [`mean ${fmt(mean(Array.from(daily)), 1)} events per day`, 'tm ts'], [`max ${fmt(m, 0)} on one day`, 'tm ts'], null, ['Neither view isolates the', 'tm ts'], ['outbreak from the background.', 'tm ts']]);
+    }
+    if (k === 2) { title(g, 40, 22, 'Space–time bins: 25 km cells, 50-day windows (z for the window with the highest z)'); zmap(C1); zpanel(C1, 'Coarse bins'); }
+    if (k === 3) { title(g, 40, 22, 'Space–time bins: 5 km cells, 5-day windows'); zmap(C2); truth(); zpanel(C2, 'Fine bins'); }
+    if (k === 4) { const R = scan(+prm.P.cell, prm.P.win); title(g, 40, 22, `Space–time bins: ${R.S} km cells, ${R.W}-day windows`); zmap(R); truth(); zpanel(R, 'Your turn', `z in the cluster cell: ${fmt(R.hz, 1)}`); }
+  }
+  function text(k) {
+    const R = scan(+prm.P.cell, prm.P.win);
+    return ([
+      { h: 'A short outbreak hidden in a long record', p: `${NBG.toLocaleString('en')} background events follow the population over ${DAYS} days; ${CL.n} more were added within a few kilometres and 4 days of each other. On a map of all events they disappear among the others.` },
+      { h: 'Colour and a daily count do not help', p: 'Colouring dots by day or counting events per day keeps time, but the outbreak is a small excess in a small area during a short period: in space only, or in time only, it is diluted.' },
+      { h: 'Coarse bins dilute the signal', p: `Counting events in 25 km cells and 50-day windows and comparing each count with the cell’s average rate gives z-scores. The highest is ${fmt(C1.best.z, 1)}, ${C1.hit ? 'at the cell with the cluster, but only weakly' : 'not at the cluster'}: the ${CL.n} outbreak events are mixed with ${fmt(C1.O[C1.cc * C1.nw + 1] - CL.n, 0)} background events in the same bin.` },
+      { h: 'Bins matched to the process reveal it', p: `With 5 km cells and 5-day windows the outbreak bin holds ${fmt(C2.best.o, 0)} events where ${fmt(C2.best.e, 1)} were expected (z = ${fmt(C2.best.z, 1)}). Finer bins mean more tests: ${C2.tests.toLocaleString('en')} here, with ${C2.fa} other bins at z ≥ 3, so a high z alone is not proof.` },
+      { h: 'Your turn', p: `${R.S} km × ${R.W} days: highest z = ${fmt(R.best.z, 1)} (${R.hit ? 'the hidden cluster' : 'a background bin'}); ${R.fa} other bins reach z ≥ 3 in ${R.tests.toLocaleString('en')} tests.` }
+    ])[k];
+  }
+  CSV.fig7 = () => 'x_km,y_km,day,outbreak\n' + EV.map(e => `${e.x.toFixed(2)},${e.y.toFixed(2)},${e.t.toFixed(2)},${e.c}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Figure 8: linked map and timeline (brushing) ============================ */
+function initFig8() {
+  const fig = document.getElementById('fig8'), svg = fig.querySelector('svg');
+  const g = S(svg, 'g'), panel = S(svg, 'g');
+  let st = null;
+  const prm = bindParams(fig, { t0: v => 'day ' + v, w: v => v + ' days' }, () => { if (st.k !== 4) st.goTo(4, { animate: false }); else st.refresh(0); });
+  const DAYS = 365, F0 = [10, 85], F1 = [90, 20];
+  const along = (s, off) => { const dx = F1[0] - F0[0], dy = F1[1] - F0[1], L = Math.hypot(dx, dy); return [F0[0] + dx * s / 100 + (-dy / L) * off, F0[1] + dy * s / 100 + (dx / L) * off]; };
+  const MAINS = [{ t: 80, s: 25, M: 6.0 }, { t: 200, s: 62, M: 5.6 }, { t: 290, s: 82, M: 5.9 }];
+  const SW = { t0: 140, t1: 170, s0: 38, v: 0.45, n: 70 };
+  const EQ = (() => { const r = rng(8080), E = []; const gr = () => 2 - Math.log10(1 - r() * 0.999); const add = (t, s, off, M, kind) => { const [x, y] = along(s, off); E.push({ t, s, x, y, M, kind }); };
+    for (let n = 0; n < 500; n++) add(DAYS * r(), 100 * r(), 3 * gauss(r), Math.min(gr(), 4.8), 'bg');
+    MAINS.forEach((m, q) => { add(m.t, m.s, 0, m.M, 'main'); const N = Math.round(130 * 10 ** (0.75 * (m.M - 6))), L = 10 ** (0.5 * m.M - 1.8), p = 1.1, c = 0.05, Tm = 120, a = c ** (1 - p), b = (c + Tm) ** (1 - p); for (let i = 0; i < N; i++) { const dt = (a - r() * (a - b)) ** (1 / (1 - p)) - c, t = m.t + dt; if (t >= DAYS) continue; add(t, m.s + L / 2 * gauss(r), 1.5 * gauss(r), Math.min(gr(), m.M - 1), 'after'); } });
+    for (let i = 0; i < SW.n; i++) { const t = SW.t0 + (SW.t1 - SW.t0) * r(); add(t, SW.s0 + SW.v * (t - SW.t0) + 1.2 * gauss(r), 1.2 * gauss(r), 2 + 1.3 * r(), 'swarm'); }
+    return E.filter(e => e.s >= 0 && e.s <= 100).sort((a, b) => a.t - b.t); })();
+  const N = EQ.length, bgRate = EQ.filter(e => e.kind === 'bg').length / DAYS;
+  /* migration speed estimated from all events inside the swarm box */
+  const swFit = (() => { const B = EQ.filter(e => e.t >= SW.t0 && e.t <= SW.t1 && e.s >= 33 && e.s <= 58); const xm = mean(B.map(e => e.t)), ym = mean(B.map(e => e.s)); let a = 0, b = 0; B.forEach(e => { a += (e.t - xm) * (e.s - ym); b += (e.t - xm) ** 2; }); return { v: a / b, n: B.length, xm, ym }; })();
+  const iqr = E => { if (E.length < 4) return 0; const v = E.map(e => e.s).sort((a, b) => a - b), q = f => v[Math.floor(f * (v.length - 1))]; return q(0.75) - q(0.25); };
+  const sel = (t0, w) => EQ.filter(e => e.t >= t0 && e.t < t0 + w);
+  const state = k => ({ k });
+  const rM = M => 1 + 0.9 * (M - 2) ** 1.6;
+  function mapv(x0, y0, s, hl) {
+    S(g, 'rect', { x: x0, y: y0, width: s, height: s, fill: col(PAL.grey), 'fill-opacity': 0.05, stroke: 'currentColor', 'stroke-opacity': 0.3 });
+    S(g, 'line', { x1: x0 + F0[0] / 100 * s, y1: y0 + F0[1] / 100 * s, x2: x0 + F1[0] / 100 * s, y2: y0 + F1[1] / 100 * s, stroke: col(PAL.red), 'stroke-width': 1.2, 'stroke-dasharray': '6 4' });
+    T(g, x0 + F1[0] / 100 * s - 4, y0 + F1[1] / 100 * s - 8, 'fault', 'tm ts', { fill: col(PAL.red), 'text-anchor': 'end' });
+    EQ.forEach(e => { const on = !hl || hl(e); if (on) return; S(g, 'circle', { cx: x0 + e.x / 100 * s, cy: y0 + e.y / 100 * s, r: rM(e.M) * s / 340, fill: col(PAL.grey), 'fill-opacity': 0.18 }); });
+    EQ.forEach(e => { const on = !hl || hl(e); if (!on) return; S(g, 'circle', { cx: x0 + e.x / 100 * s, cy: y0 + e.y / 100 * s, r: rM(e.M) * s / 340, fill: hl ? col(PAL.orange) : col(PAL.blue), 'fill-opacity': 0.35, stroke: hl ? col(PAL.orange) : col(PAL.blue), 'stroke-width': 0.6 }); });
+  }
+  function timeline(x0, y0, w, h, brush) {
+    const A = plotAxes(g, { x0, y0, w, h, xr: [0, DAYS], yr: [2, 6.5], xt: [0, 90, 180, 270, 365], yt: [2, 3, 4, 5, 6], xl: 'day', yl: 'magnitude' });
+    if (brush) S(g, 'rect', { x: A.px(brush[0]), y: y0, width: A.px(Math.min(DAYS, brush[0] + brush[1])) - A.px(brush[0]), height: h, fill: col(PAL.orange), 'fill-opacity': 0.18, stroke: col(PAL.orange), 'stroke-width': 1.5 });
+    EQ.forEach(e => { const on = !brush || (e.t >= brush[0] && e.t < brush[0] + brush[1]); S(g, 'line', { x1: A.px(e.t), x2: A.px(e.t), y1: A.py(2), y2: A.py(e.M), stroke: on ? (brush ? col(PAL.orange) : col(PAL.blue)) : col(PAL.grey), 'stroke-width': 0.8, 'stroke-opacity': on ? 0.8 : 0.4 }); });
+    return A;
+  }
+  function draw(s, k) {
+    clearG(g); clearG(panel);
+    if (k === 0) {
+      title(g, 40, 22, `One year of earthquakes along a fault (${N} events, circle size ∝ magnitude)`);
+      mapv(60, 44, 340, null);
+      panelLines(panel, 650, 70, [['Map only', 't', 700], [`${N} events, M ${fmt(Math.min(...EQ.map(e => e.M)), 1)}–${fmt(Math.max(...EQ.map(e => e.M)), 1)}`, 'tm ts'], null, ['Clusters overlap the background,', 'tm ts'], ['and nothing says which events', 'tm ts'], ['happened together in time.', 'tm ts']]);
+    }
+    if (k === 1) {
+      title(g, 40, 22, 'Timeline only: magnitude against day');
+      timeline(80, 60, 520, 280, null);
+      MAINS.forEach((m, q) => T(g, 80 + m.t / DAYS * 520 + 5, 60 + (6.5 - m.M) / 4.5 * 280 - 4, 'M' + fmt(m.M, 1), 'tm ts', { 'font-weight': 700 }));
+      panelLines(panel, 650, 70, [['Time only', 't', 700], [`${MAINS.length} large shocks, each followed by`, 'tm ts'], ['a burst of smaller ones', 'tm ts'], [`background: ${fmt(bgRate, 1)} events per day`, 'tm ts'], null, ['Where were the bursts? The', 'tm ts'], ['timeline cannot say.', 'tm ts']]);
+    }
+    if (k === 2 || k === 4) {
+      const t0 = k === 2 ? 195 : prm.P.t0, w = k === 2 ? 40 : prm.P.w, E = sel(t0, w), mx = E.reduce((a, b) => b.M > a.M ? b : a, { M: 0 });
+      title(g, 40, 22, k === 2 ? 'Brushing: select days 195–235 on the timeline, the map highlights them' : `Your brush: days ${t0}–${Math.min(DAYS, t0 + w)}`);
+      mapv(40, 44, 300, e => e.t >= t0 && e.t < t0 + w);
+      timeline(390, 60, 240, 230, [t0, w]);
+      const sp = iqr(E);
+      panelLines(panel, 655, 70, [['Linked views', 't', 700], [`${E.length} events selected`, 'tm ts', 700], [`rate: ${fmt(E.length / Math.max(1, Math.min(w, DAYS - t0)), 1)} per day (background ${fmt(bgRate, 1)})`, 'tm ts'], [E.length ? `largest: M ${fmt(mx.M, 1)} on day ${fmt(mx.t, 0)}` : 'no events', 'tm ts'], [E.length ? `middle 50 % within ${fmt(sp, 0)} km` : '', 'tm ts'], ['(uniform along the fault: 50 km)', 'tm ts'], null, ['Brushing one view filters the', 'tm ts'], ['other: the burst in time is a', 'tm ts'], ['compact patch in space.', 'tm ts']]);
+    }
+    if (k === 3) {
+      title(g, 40, 22, 'Distance along the fault against time');
+      const A = plotAxes(g, { x0: 80, y0: 50, w: 520, h: 300, xr: [0, DAYS], yr: [100, 0], xt: [0, 90, 180, 270, 365], yt: [0, 25, 50, 75, 100], xl: 'day', yl: 'km along fault' });
+      EQ.forEach(e => S(g, 'circle', { cx: A.px(e.t), cy: A.py(e.s), r: 1.6 + 0.7 * (e.M - 2) ** 1.6, fill: col(e.kind === 'swarm' ? PAL.purple : PAL.blue), 'fill-opacity': 0.5 }));
+      S(g, 'line', { x1: A.px(SW.t0), y1: A.py(swFit.ym + swFit.v * (SW.t0 - swFit.xm)), x2: A.px(SW.t1), y2: A.py(swFit.ym + swFit.v * (SW.t1 - swFit.xm)), stroke: col(PAL.red), 'stroke-width': 2.5, 'stroke-dasharray': '6 3' });
+      T(g, A.px(SW.t1) + 6, A.py(swFit.ym + swFit.v * (SW.t1 - swFit.xm)) + 4, 'migrating swarm', 'tm ts', { 'font-weight': 700, fill: col(PAL.red) });
+      panelLines(panel, 650, 70, [['A space–time plot of events', 't', 700], ['vertical streaks: aftershocks,', 'tm ts'], ['same place, many times', 'tm ts'], ['tilted band: activity that moves', 'tm ts'], null, [`fitted migration: ${fmt(swFit.v, 2)} km/day`, 'tm ts', 700, col(PAL.red)], [`(${swFit.n} events in the box)`, 'tm ts'], null, ['Seen on the map alone, the swarm', 'tm ts'], ['is just another cluster.', 'tm ts']]);
+    }
+  }
+  function text(k) {
+    const E2 = sel(195, 40), t0 = prm.P.t0, w = prm.P.w, EU = sel(t0, w);
+    return ([
+      { h: 'A map of events hides time', p: `A synthetic catalogue of ${N} earthquakes along one fault in a year. On the map, aftershock clusters overlap the steady background activity, and whether nearby events happened on the same day or months apart is invisible.` },
+      { h: 'A timeline hides space', p: `Plotting magnitude against time shows ${MAINS.length} large shocks, each followed by a burst of smaller events that decays over weeks, but not where they happened.` },
+      { h: 'Link the views and brush', p: `Selecting days 195–235 on the timeline highlights the same events on the map: ${E2.length} events, ${fmt(E2.length / 40, 1)} per day against a background of ${fmt(bgRate, 1)}, with the middle half of them within ${fmt(iqr(E2), 0)} km along the fault instead of the 50 km expected for uniform activity. Brushing and linking lets each view answer the question the other cannot.` },
+      { h: 'Space–time plot along a line', p: `Because the events lie along a fault, distance along it is a natural one-dimensional space axis. Aftershock sequences form vertical streaks; one swarm forms a tilted band, migrating at ${fmt(swFit.v, 2)} km per day, which neither the map nor the timeline shows.` },
+      { h: 'Your turn', p: `Days ${t0}–${Math.min(DAYS, t0 + w)}: ${EU.length} events, ${fmt(EU.length / Math.max(1, Math.min(w, DAYS - t0)), 1)} per day.` }
+    ])[k];
+  }
+  CSV.fig8 = () => 'day,km_along_fault,x_km,y_km,magnitude,type\n' + EQ.map(e => `${e.t.toFixed(3)},${e.s.toFixed(2)},${e.x.toFixed(2)},${e.y.toFixed(2)},${e.M.toFixed(2)},${e.kind}`).join('\n') + '\n';
+  st = new Stepper(fig, { count: () => 5, state, draw, text, dwell: 5500, dur: 0, onReset: () => prm.reset() });
+  return st;
+}
+/* ============================ Quiz ============================ */
+function initQuiz() {
+  const Q = [
+  { q: 'Two people’s paths cross on a map. What does a space-time cube add?', o: ['Their speed only', 'Whether they were at the crossing at the same time', 'The street names', 'Nothing; the map already shows it'], a: 1, e: 'Time is the vertical axis: paths that cross on the map but at different heights did not meet.' },
+  { q: 'In a Hovmöller diagram (longitude on x, time on y), a feature moving east at constant speed appears as…', o: ['a horizontal stripe', 'a vertical stripe', 'a sloping straight stripe', 'a circle'], a: 2, e: 'Position changes linearly with time, so the feature draws a straight line whose slope gives the speed.' },
+  { q: 'Why is a difference map better than two maps side by side for showing change?', o: ['It uses fewer colours', 'Readers compare colours in two places poorly, and a small change is hidden by large spatial patterns', 'It needs no colour scale', 'It removes noise automatically'], a: 1, e: 'Computing the change and mapping it on a diverging scale shows it directly instead of asking the eye to subtract.' },
+  { q: 'Thirty yearly maps are available. Why is a trend map usually better than the difference between the first and last year?', o: ['It uses all years, so year-to-year noise largely averages out', 'It is always larger', 'It needs no statistics', 'It shows the first year more clearly'], a: 0, e: 'Two single years carry their own weather; a least-squares slope through all years is far less noisy.' },
+  { q: 'Gauges along a river record water level. Which display measures the speed of a flood wave most directly?', o: ['A pie chart of peaks', 'A distance–time diagram of the gauges', 'A map of the gauges only', 'A histogram of levels'], a: 1, e: 'The wave becomes a diagonal band; speed is distance divided by time along it.' },
+  { q: 'What is the main drawback of a net-flow map compared with gross flows?', o: ['It cannot show direction', 'It hides most of the movement, because opposite flows cancel', 'It needs a matrix', 'It always has more crossings'], a: 1, e: 'Large flows in both directions can leave a small net flow; a net map says where people end up, not how much they move.' },
+  { q: 'Mean movement directions are averaged over a whole day in a commuter city, and the arrows are short. Why?', o: ['GPS errors', 'Morning and evening trips go in opposite directions and cancel', 'The grid is too fine', 'Too few tracks'], a: 1, e: 'Aggregating in time as well as space (e.g. morning and evening windows) restores consistent directions.' },
+  { q: 'A disease outbreak lasts 4 days within 2 km. Counting cases in 25 km cells and 50-day windows will most likely…', o: ['reveal it clearly', 'dilute it among background cases', 'produce exactly one false alarm', 'show it twice'], a: 1, e: 'Bins much larger than the cluster mix its few cases with many background cases, so the excess is small.' },
+  { q: 'Making space–time bins much smaller has which side effect?', o: ['Fewer tests', 'More tests and therefore more high scores by chance', 'Lower resolution', 'No effect on statistics'], a: 1, e: 'Many small bins with few events each multiply the number of comparisons; scan statistics correct for this.' },
+  { q: 'What is brushing in linked views?', o: ['Smoothing a map', 'Selecting items in one view so the same items are highlighted in the others', 'Changing the colour map', 'Removing outliers permanently'], a: 1, e: 'Brushing a time window on a timeline highlights where those events happened on the map, and vice versa.' }
+];
+
+  const root = document.getElementById('quiz'); let answered = {}, score = 0;
+  const scoreEl = document.createElement('div'); scoreEl.className = 'quiz-score';
+  const upd = () => { scoreEl.innerHTML = `<span>Score: ${score} / ${Q.length} (answered ${Object.keys(answered).length})</span>`; scoreEl.appendChild(resetBtn); };
+  const resetBtn = document.createElement('button'); resetBtn.type = 'button'; resetBtn.className = 'btn'; resetBtn.textContent = 'Reset quiz';
+  resetBtn.addEventListener('click', () => { answered = {}; score = 0; root.querySelectorAll('input').forEach(i => { i.checked = false; i.disabled = false; }); root.querySelectorAll('label').forEach(l => l.classList.remove('right', 'wrong')); root.querySelectorAll('.fb').forEach(f => (f.innerHTML = '')); upd(); });
+  Q.forEach((it, qi) => {
+    const fs = document.createElement('fieldset'), lg = document.createElement('legend'); lg.textContent = `${qi + 1}. ${it.q}`; fs.appendChild(lg);
+    const fb = document.createElement('div'); fb.className = 'fb'; fb.setAttribute('aria-live', 'polite');
+    it.o.forEach((op, oi) => {
+      const lab = document.createElement('label'), inp = document.createElement('input');
+      inp.type = 'radio'; inp.name = 'q' + qi; inp.value = oi;
+      inp.addEventListener('change', () => {
+        if (answered[qi] !== undefined) return;
+        answered[qi] = oi; const ok = oi === it.a; if (ok) score++;
+        fs.querySelectorAll('input').forEach(x => (x.disabled = true));
+        fs.querySelectorAll('label')[it.a].classList.add('right'); if (!ok) lab.classList.add('wrong');
+        fb.innerHTML = `<b>${ok ? 'Correct!' : 'Not quite.'}</b> ${it.e}`; upd();
+      });
+      lab.appendChild(inp); lab.appendChild(document.createTextNode(op)); fs.appendChild(lab);
+    });
+    fs.appendChild(fb); root.appendChild(fs);
+  });
+  root.appendChild(scoreEl); upd();
+}
+/* ============================ Boot ============================ */
+(function boot() {
+  initChrome();
+  const steppers = {};
+  [['fig1', initFig1], ['fig2', initFig2], ['fig3', initFig3], ['fig4', initFig4], ['fig5', initFig5], ['fig6', initFig6], ['fig7', initFig7], ['fig8', initFig8]].forEach(([id, f]) => {
+    try { steppers[id] = f(); } catch (e) { console.error('Figure init failed:', id, e); }
+  });
+  try { initQuiz(); } catch (e) { console.error('Quiz init failed', e); }
+  initToolbars();
+  document.getElementById('themeBtn').addEventListener('click', () => setTimeout(() => Object.values(steppers).forEach(st => st.refresh(0)), 30));
+  window.__RNN = steppers;
+})();
+</script>
+</body>
+</html>
